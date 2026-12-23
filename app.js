@@ -123,6 +123,17 @@ function getTotalAmount(inputAmount, installments, mode) {
     : inputAmount;
 }
 
+function sharingLoadErrorMessage(error) {
+  const message = String(error?.message || "");
+  if (error?.code === "failed-precondition" || message.includes("COLLECTION_GROUP_ASC index")) {
+    return "Ortak hesapları bulmak için Firebase dizini hazırlanıyor. Birkaç dakika sonra sayfayı yenileyip tekrar dene.";
+  }
+  if (error?.code === "permission-denied") {
+    return "Firebase erişim izni vermedi. Oturumunu ve Firestore kurallarını kontrol edip tekrar dene.";
+  }
+  return "Firebase paylaşım verileri yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.";
+}
+
 async function loadUserData() {
   const [transactionSnapshot, recurringSnapshot, plannedSnapshot] = await Promise.all([
     collection("transactions").orderBy("date", "desc").get(),
@@ -157,7 +168,7 @@ async function loadWorkspaces() {
     workspaces = [personalWorkspace, ...sharedWorkspaces];
   } catch (error) {
     console.error("HesapKitap workspace load error:", error);
-    sharingError = "Paylaşım için güncel Firestore kuralları gerekir. Bu özellik bulut kuralları yayımlandıktan sonra çalışır.";
+    sharingError = sharingLoadErrorMessage(error);
     workspaces = [personalWorkspace];
   }
 
@@ -189,6 +200,7 @@ function updateWorkspaceAccess() {
   const sharedNotice = document.getElementById("sharedWorkspaceNotice");
   const accessNotice = document.getElementById("workspaceAccessNotice");
   const sharingErrorNotice = document.getElementById("sharingRulesNotice");
+  const retrySharingButton = document.getElementById("retrySharingButton");
   const previewNotice = document.getElementById("localPreviewNotice");
 
   previewNotice.hidden = !localPreview;
@@ -208,6 +220,7 @@ function updateWorkspaceAccess() {
     : "Bu paylaşılan hesabı görüntüleyebilirsin; kayıt ekleme ve silme yetkin yok.";
   sharingErrorNotice.hidden = !sharingError;
   sharingErrorNotice.textContent = sharingError;
+  retrySharingButton.hidden = !sharingError;
   document.getElementById("workspaceSharingControls").hidden = !personalWorkspace;
   document.querySelectorAll("#inviteForm input, #inviteForm select, #inviteForm button").forEach(control => {
     control.disabled = localPreview || Boolean(sharingError);
@@ -702,12 +715,32 @@ async function loadSharingData() {
     sharingError = "";
   } catch (error) {
     console.error("HesapKitap sharing load error:", error);
-    sharingError = "Paylaşım bilgileri yüklenemedi. Firestore kurallarını ve bağlantını kontrol et.";
+    sharingError = sharingLoadErrorMessage(error);
     outgoingInvitations = [];
     incomingInvitations = [];
     sharedMembers = [];
   }
   updateWorkspaceAccess();
+}
+
+async function retrySharingData() {
+  const button = document.getElementById("retrySharingButton");
+  button.disabled = true;
+  try {
+    await loadWorkspaces();
+    if (sharingError) {
+      showToast("Paylaşım bilgileri henüz yüklenemedi. Biraz sonra tekrar dene.");
+      return;
+    }
+    await loadUserData();
+    await loadSharingData();
+    showToast(sharingError ? "Paylaşım bilgileri yüklenemedi." : "Paylaşım bilgileri güncellendi.");
+  } catch (error) {
+    console.error("HesapKitap sharing retry error:", error);
+    showToast("Hesap verileri yenilenemedi. Bağlantını kontrol edip tekrar dene.");
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function sendInvitation(event) {
@@ -916,6 +949,8 @@ async function deleteRecord(button) {
 }
 
 function bindEvents() {
+  window.addEventListener("hashchange", updatePageView);
+  updatePageView();
   document.getElementById("signInButton").addEventListener("click", async () => {
     if (!auth) return;
     try {
@@ -938,6 +973,7 @@ function bindEvents() {
     activateWorkspace(event.target.value);
   });
   document.getElementById("inviteForm").addEventListener("submit", sendInvitation);
+  document.getElementById("retrySharingButton").addEventListener("click", retrySharingData);
   document.getElementById("transactionForm").addEventListener("submit", event => handleSubmit(
     event,
     "transactions",
@@ -1032,6 +1068,16 @@ function bindEvents() {
     if (button) await deleteRecord(button);
   });
   updatePlannedInstallmentEntry();
+}
+
+function updatePageView() {
+  const activeView = window.location.hash === "#sharing" ? "sharing" : "dashboard";
+  document.getElementById("dashboardView").hidden = activeView !== "dashboard";
+  document.getElementById("sharingView").hidden = activeView !== "sharing";
+  document.querySelectorAll("[data-view-link]").forEach(link => {
+    if (link.dataset.viewLink === activeView) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
 }
 
 function configureFirebase() {

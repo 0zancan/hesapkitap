@@ -20,9 +20,9 @@ The Firebase browser configuration is visible to visitors by design. Access cont
 
 Financial documents remain beneath the account owner's `users/{uid}` path. The owner can invite another Google account as a viewer or editor; the invitee must sign in with the invited email and accept the invitation. Existing transactions without a `budgetMonth` continue to use their transaction date's month.
 
-The local sharing implementation requires the updated `firestore.rules` to be published alongside the app before cloud invitations and shared access can work. Those updated rules have not been published yet.
+Cloud invitations and shared access require both `firestore.rules` and `firestore.indexes.json` to be deployed. The `members.memberUid` collection-group index powers the list of accounts shared with a signed-in user.
 
-Transactions and the 12-month forecast are displayed as tables. Expenses can be entered as either a total split across installments or a per-installment amount multiplied by the number of installments. Transactions, recurring costs, and planned costs can be edited.
+Account sharing is managed on its own page. Transactions and the 12-month forecast are displayed as tables. Expenses can be entered as either a total split across installments or a per-installment amount multiplied by the number of installments. Transactions, recurring costs, and planned costs can be edited.
 
 On `localhost` or `127.0.0.1`, newly added, edited, or deleted financial records stay in the current browser tab and do not change Firestore data. Sharing actions are disabled in local preview.
 

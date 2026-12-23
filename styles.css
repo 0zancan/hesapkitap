@@ -41,12 +41,16 @@ h1, h2, h3, p { margin-top: 0; }
 .app-shell { min-height: 100vh; }
 .topbar { height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 max(28px, calc((100% - 1240px) / 2)); border-bottom: 1px solid var(--line); background: rgba(255,255,255,.82); }
 .wordmark { display: flex; align-items: center; gap: 10px; color: var(--ink); font-family: Manrope, sans-serif; font-size: 16px; font-weight: 800; text-decoration: none; }
+.app-nav { display: flex; align-items: center; gap: 4px; margin-left: auto; margin-right: 18px; }
+.app-nav a { padding: 8px 11px; border-radius: 8px; color: var(--muted); font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.app-nav a:hover, .app-nav a[aria-current="page"] { background: var(--green-soft); color: var(--green-dark); }
 .account-actions { display: flex; align-items: center; gap: 14px; }
 .workspace-picker { display: grid; gap: 3px; color: var(--muted); font-size: 9px; font-weight: 700; }
 .workspace-picker select, .member-role-select { min-width: 150px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 11px; }
 .account-label { max-width: 230px; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .quiet-button { padding: 0 13px; border: 1px solid var(--line); background: #fff; color: var(--muted); }
 .dashboard { width: min(100% - 56px, 1240px); margin: 0 auto; padding: 38px 0 32px; }
+.local-preview-notice { width: min(100% - 56px, 1240px); margin: 14px auto -18px; }
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
 .page-heading h1 { margin: 0; font-family: Manrope, sans-serif; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.055em; }
 .subheading { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
@@ -169,7 +173,9 @@ h1, h2, h3, p { margin-top: 0; }
   .topbar { height: auto; min-height: 62px; flex-wrap: wrap; gap: 9px; padding: 10px 14px; }
   .wordmark { gap: 8px; font-size: 14px; }
   .brand-mark.small { width: 29px; height: 29px; }
-  .account-actions { width: 100%; justify-content: space-between; gap: 7px; }
+  .app-nav { width: 100%; justify-content: center; margin: 0; order: 3; }
+  .account-actions { width: 100%; justify-content: space-between; gap: 7px; order: 2; }
+  .local-preview-notice { width: calc(100% - 24px); margin: 10px auto -10px; }
   .workspace-picker { flex: 1; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; }
   .workspace-picker select { min-width: 0; width: 100%; }
   .account-label { max-width: 110px; font-size: 10px; }

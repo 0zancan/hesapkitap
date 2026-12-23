@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=4" />
+    <link rel="stylesheet" href="styles.css?v=6" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -30,6 +30,10 @@
     <div id="appView" class="app-shell" hidden>
       <header class="topbar">
         <a class="wordmark" href="#" aria-label="HesapKitap ana sayfa"><span class="brand-mark small">H</span>HesapKitap</a>
+        <nav class="app-nav" aria-label="Ana gezinme">
+          <a href="#dashboard" data-view-link="dashboard" aria-current="page">Genel bakış</a>
+          <a href="#sharing" data-view-link="sharing">Hesap paylaşımı</a>
+        </nav>
         <div class="account-actions">
           <label class="workspace-picker">
             <span>Hesap</span>
@@ -40,7 +44,9 @@
         </div>
       </header>
 
-      <main class="dashboard">
+      <p id="localPreviewNotice" class="sharing-message local-preview-notice" hidden></p>
+
+      <main id="dashboardView" class="dashboard view-page">
         <section class="page-heading">
           <div>
             <p class="eyebrow">NAKİT AKIŞIN</p>
@@ -52,51 +58,6 @@
             <input id="startMonth" type="month" />
           </label>
         </section>
-
-        <p id="localPreviewNotice" class="sharing-message" hidden></p>
-
-        <section id="sharingPanel" class="panel sharing-panel">
-          <div class="section-heading">
-            <div><p class="eyebrow">ORTAK HESAP</p><h2>Hesabını paylaş</h2></div>
-            <span id="workspaceRoleBadge" class="role-badge"></span>
-          </div>
-          <p id="sharingRulesNotice" class="sharing-message" role="status" hidden></p>
-          <p id="sharedWorkspaceNotice" class="sharing-message" hidden></p>
-          <div id="workspaceSharingControls">
-            <p class="sharing-intro">Davet, eklediğin e-posta HesapKitap'a Google ile giriş yaptığında görünür. Otomatik e-posta gönderilmez.</p>
-            <form id="inviteForm" class="entry-form sharing-form">
-              <label class="input-field"><span>Google hesabı e-postası</span><input id="inviteEmail" type="email" autocomplete="email" placeholder="ornek@gmail.com" required /></label>
-              <div class="form-row">
-                <label class="input-field">
-                  <span>Erişim yetkisi</span>
-                  <select id="inviteRole">
-                    <option value="viewer">Sadece görüntüleme</option>
-                    <option value="editor">Görüntüleme ve düzenleme</option>
-                  </select>
-                </label>
-                <div class="sharing-action">
-                  <button class="secondary-button" type="submit">Davet gönder</button>
-                </div>
-              </div>
-            </form>
-            <div class="sharing-lists">
-              <section>
-                <h3>Bekleyen davetler</h3>
-                <div id="outgoingInvitations" class="data-list compact-list"></div>
-              </section>
-              <section>
-                <h3>Hesaba erişimi olanlar</h3>
-                <div id="sharedMembers" class="data-list compact-list"></div>
-              </section>
-            </div>
-          </div>
-          <section id="incomingInvitationsSection" class="incoming-invitations" hidden>
-            <h3>Sana gelen davetler</h3>
-            <div id="incomingInvitations" class="data-list compact-list"></div>
-          </section>
-        </section>
-
-        <p id="workspaceAccessNotice" class="sharing-message access-notice" hidden></p>
 
         <section class="metric-grid" aria-label="Seçili ay özeti">
           <article class="metric-card income-metric">
@@ -214,6 +175,58 @@
 
         <p class="disclaimer">Projeksiyonlar seçtiğin bütçe ayları ve mevcut kayıtlarına göre tahmindir.</p>
       </main>
+
+      <main id="sharingView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">ORTAK HESAP</p>
+            <h1>Hesap paylaşımı</h1>
+            <p class="subheading">Eşini veya güvendiğin birini hesabına ekle, erişim yetkisini buradan yönet.</p>
+          </div>
+        </section>
+        <section id="sharingPanel" class="panel sharing-panel">
+          <div class="section-heading">
+            <div><p class="eyebrow">ERİŞİM YÖNETİMİ</p><h2>Hesabını paylaş</h2></div>
+            <span id="workspaceRoleBadge" class="role-badge"></span>
+          </div>
+          <p id="sharingRulesNotice" class="sharing-message" role="status" hidden></p>
+          <button id="retrySharingButton" class="table-action sharing-retry" type="button" hidden>Tekrar dene</button>
+          <p id="sharedWorkspaceNotice" class="sharing-message" hidden></p>
+          <div id="workspaceSharingControls">
+            <p class="sharing-intro">Davet, eklediğin e-posta HesapKitap'a Google ile giriş yaptığında görünür. Otomatik e-posta gönderilmez.</p>
+            <form id="inviteForm" class="entry-form sharing-form">
+              <label class="input-field"><span>Google hesabı e-postası</span><input id="inviteEmail" type="email" autocomplete="email" placeholder="ornek@gmail.com" required /></label>
+              <div class="form-row">
+                <label class="input-field">
+                  <span>Erişim yetkisi</span>
+                  <select id="inviteRole">
+                    <option value="viewer">Sadece görüntüleme</option>
+                    <option value="editor">Görüntüleme ve düzenleme</option>
+                  </select>
+                </label>
+                <div class="sharing-action">
+                  <button class="secondary-button" type="submit">Davet gönder</button>
+                </div>
+              </div>
+            </form>
+            <div class="sharing-lists">
+              <section>
+                <h3>Bekleyen davetler</h3>
+                <div id="outgoingInvitations" class="data-list compact-list"></div>
+              </section>
+              <section>
+                <h3>Hesaba erişimi olanlar</h3>
+                <div id="sharedMembers" class="data-list compact-list"></div>
+              </section>
+            </div>
+          </div>
+          <section id="incomingInvitationsSection" class="incoming-invitations" hidden>
+            <h3>Sana gelen davetler</h3>
+            <div id="incomingInvitations" class="data-list compact-list"></div>
+          </section>
+        </section>
+        <p id="workspaceAccessNotice" class="sharing-message access-notice" hidden></p>
+      </main>
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -221,6 +234,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="app.js?v=4"></script>
+    <script src="app.js?v=6"></script>
   </body>
 </html>
