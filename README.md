@@ -4,21 +4,25 @@ HesapKitap is a Turkish personal cash-flow planner based on the structure of the
 
 The workbook itself contains private financial information. It is intentionally excluded from Git with the `*.xlsx` and `*.xls` ignore rules and must not be uploaded to the public repository.
 
+## Live site
+
+https://0zancan.github.io/hesapkitap/
+
 ## Local preview
 
 Open `index.html` through a local static web server. The app has no build step or package dependencies.
 
 ## Firebase setup
 
-Firebase project `hesapkitap-7f6d2c` is registered with a Web app. Google Authentication is enabled, the default Cloud Firestore database is created, and `firestore.rules` has been published. The Web app config is stored in `firebase-config.js`.
+Firebase project `hesapkitap-7f6d2c` is registered with a Web app. Google Authentication is enabled, the default Cloud Firestore database is created, `firestore.rules` has been published, and `0zancan.github.io` is authorized. The Web app config is stored in `firebase-config.js`.
 
-After publishing to GitHub Pages, add the generated `*.github.io` domain to Authentication's authorized domains.
+The Firebase browser configuration is visible to visitors by design. Access control is enforced by Authentication and Firestore rules, not by hiding the config.
 
-Each signed-in user's documents are stored beneath `users/{uid}`. The Firestore rules restrict reads and writes to that authenticated UID. Firebase's browser configuration is visible to visitors by design; access control is enforced by Authentication and Firestore rules, not by hiding the config.
+Each signed-in user's documents are stored beneath `users/{uid}`. The Firestore rules restrict reads and writes to that authenticated UID.
 
 ## GitHub Pages
 
-Publish the repository root from the `main` branch in the repository's **Settings → Pages** section. After publishing, add the generated `*.github.io` domain to Firebase Authentication's authorized domains.
+The public repository `0zancan/hesapkitap` publishes the repository root from the `main` branch. Pushes to `main` trigger a Pages rebuild.
 
 ## Workbook mapping
 
