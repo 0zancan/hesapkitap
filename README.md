@@ -10,11 +10,9 @@ Open `index.html` through a local static web server. The app has no build step o
 
 ## Firebase setup
 
-1. Create a Firebase project and register a Web app.
-2. Enable **Authentication → Google** and add the GitHub Pages domain to Authentication's authorized domains.
-3. Create a Cloud Firestore database.
-4. Copy the Web app config values to `firebase-config.js`.
-5. Publish the rules in `firestore.rules` using the Firebase console or Firebase CLI.
+Firebase project `hesapkitap-7f6d2c` is registered with a Web app. Google Authentication is enabled, the default Cloud Firestore database is created, and `firestore.rules` has been published. The Web app config is stored in `firebase-config.js`.
+
+After publishing to GitHub Pages, add the generated `*.github.io` domain to Authentication's authorized domains.
 
 Each signed-in user's documents are stored beneath `users/{uid}`. The Firestore rules restrict reads and writes to that authenticated UID. Firebase's browser configuration is visible to visitors by design; access control is enforced by Authentication and Firestore rules, not by hiding the config.
 
