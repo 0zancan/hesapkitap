@@ -89,6 +89,7 @@ h1, h2, h3, p { margin-top: 0; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .input-field { min-width: 0; display: grid; gap: 6px; color: var(--muted); font-size: 10px; font-weight: 700; }
 .input-field input, .input-field select { width: 100%; }
+.form-hint { margin: -4px 0 0; color: var(--green-dark); font-size: 11px; line-height: 1.5; }
 .secondary-button { width: 100%; border: 1px solid #cfe0d4; background: var(--green-soft); color: var(--green-dark); }
 .secondary-button:hover { background: #dcebe1; }
 .list-heading { display: flex; align-items: center; gap: 8px; margin: 25px 0 10px; }

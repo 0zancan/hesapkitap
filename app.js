@@ -15,6 +15,11 @@ const currency = new Intl.NumberFormat("tr-TR", {
   currency: "TRY",
   maximumFractionDigits: 0
 });
+const installmentCurrency = new Intl.NumberFormat("tr-TR", {
+  style: "currency",
+  currency: "TRY",
+  maximumFractionDigits: 2
+});
 
 let auth = null;
 let db = null;
@@ -181,16 +186,22 @@ function renderTransactions() {
   const list = document.getElementById("transactionList");
   const recent = [...transactions].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 8);
   document.getElementById("transactionCount").textContent = transactions.length;
-  list.innerHTML = recent.length ? recent.map(item => `
-    <div class="data-row">
-      <div class="data-row-main">
-        <div class="data-row-title">${escapeHtml(item.description || "Hareket")}</div>
-        <div class="data-row-meta">${escapeHtml(item.date || "")}${Number(item.installments) > 1 ? ` · ${escapeHtml(item.installments)} taksit` : ""}</div>
+  list.innerHTML = recent.length ? recent.map(item => {
+    const installments = Math.max(1, Number(item.installments) || 1);
+    const installmentDetail = item.type === "expense" && installments > 1
+      ? ` · ${installments} taksit · ${installmentCurrency.format((Number(item.amount) || 0) / installments)}/ay`
+      : "";
+    return `
+      <div class="data-row">
+        <div class="data-row-main">
+          <div class="data-row-title">${escapeHtml(item.description || "Hareket")}</div>
+          <div class="data-row-meta">${escapeHtml(item.date || "")}${installmentDetail}</div>
+        </div>
+        <span class="data-row-amount ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "+" : "−"}${escapeHtml(currency.format(Number(item.amount) || 0))}</span>
+        <button class="delete-entry" type="button" data-collection="transactions" data-id="${escapeHtml(item.id)}" aria-label="Hareketi sil">×</button>
       </div>
-      <span class="data-row-amount ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "+" : "−"}${escapeHtml(currency.format(Number(item.amount) || 0))}</span>
-      <button class="delete-entry" type="button" data-collection="transactions" data-id="${escapeHtml(item.id)}" aria-label="Hareketi sil">×</button>
-    </div>
-  `).join("") : '<p class="empty-list">Henüz hareket eklenmedi.</p>';
+    `;
+  }).join("") : '<p class="empty-list">Henüz hareket eklenmedi.</p>';
 }
 
 function renderSimpleList(elementId, entries, kind) {
@@ -247,6 +258,28 @@ function setFormDefaults() {
   document.getElementById("recurringStart").value = localMonth();
   document.getElementById("plannedStart").value = monthInput.value || localMonth();
   document.getElementById("plannedInstallments").value = "1";
+  updateInstallmentEntry();
+}
+
+function updateInstallmentEntry() {
+  const type = document.getElementById("transactionType").value;
+  const amount = Number(document.getElementById("transactionAmount").value);
+  const installmentsInput = document.getElementById("transactionInstallments");
+  const installments = Number(installmentsInput.value);
+  const isExpense = type === "expense";
+  const preview = document.getElementById("installmentPreview");
+
+  installmentsInput.disabled = !isExpense;
+  document.getElementById("transactionAmountLabel").textContent = isExpense ? "Toplam tutar (₺)" : "Tutar (₺)";
+  document.getElementById("transactionSubmit").textContent = !isExpense
+    ? "Geliri kaydet"
+    : installments > 1 ? "Taksitli gideri ekle" : "Gideri kaydet";
+
+  const showPreview = isExpense && amount > 0 && Number.isInteger(installments) && installments > 1;
+  preview.hidden = !showPreview;
+  preview.textContent = showPreview
+    ? `${installments} ay boyunca ${installmentCurrency.format(amount / installments)} · Toplam ${installmentCurrency.format(amount)}`
+    : "";
 }
 
 async function deleteRecord(button) {
@@ -312,9 +345,10 @@ function bindEvents() {
       startMonth: document.getElementById("plannedStart").value
     })
   ));
-  document.getElementById("transactionType").addEventListener("change", event => {
-    document.getElementById("transactionInstallments").disabled = event.target.value === "income";
-  });
+  document.getElementById("transactionType").addEventListener("change", updateInstallmentEntry);
+  document.getElementById("transactionAmount").addEventListener("input", updateInstallmentEntry);
+  document.getElementById("transactionInstallments").addEventListener("input", updateInstallmentEntry);
+  updateInstallmentEntry();
   monthInput.addEventListener("change", render);
   document.addEventListener("click", event => {
     const button = event.target.closest(".delete-entry");
