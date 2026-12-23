@@ -110,6 +110,10 @@ h1, h2, h3, p { margin-top: 0; }
 .forecast-table { min-width: 560px; }
 .forecast-table-wrap { margin-top: 12px; border-top: 1px solid #f0f1ee; }
 .transactions-table { min-width: 790px; }
+.transactions-panel > .section-heading { margin-bottom: 14px; }
+.form-page-panel { max-width: 760px; }
+.form-page-panel > .section-heading { margin-bottom: 18px; }
+.form-page-panel > .data-list { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
 .transaction-type { display: inline-flex; padding: 4px 7px; border-radius: 20px; font-size: 9px; font-weight: 700; }
 .transaction-type.income { background: var(--green-soft); color: var(--green-dark); }
 .transaction-type.expense { background: var(--red-soft); color: var(--red); }
@@ -167,13 +171,20 @@ h1, h2, h3, p { margin-top: 0; }
   .workspace-grid { grid-template-columns: 1fr; }
   .side-stack { grid-template-columns: 1fr 1fr; align-items: start; }
 }
+@media (max-width: 1100px) {
+  .topbar { height: auto; flex-wrap: wrap; gap: 9px 16px; padding-top: 12px; padding-bottom: 12px; }
+  .app-nav { width: 100%; justify-content: flex-start; margin: 0; order: 3; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .app-nav::-webkit-scrollbar { display: none; }
+  .app-nav a { flex: 0 0 auto; }
+  .account-actions { margin-left: auto; }
+}
 @media (max-width: 600px) {
   .auth-card { padding: 32px 25px; }
   .brand-mark { margin-bottom: 23px; }
   .topbar { height: auto; min-height: 62px; flex-wrap: wrap; gap: 9px; padding: 10px 14px; }
   .wordmark { gap: 8px; font-size: 14px; }
   .brand-mark.small { width: 29px; height: 29px; }
-  .app-nav { width: 100%; justify-content: center; margin: 0; order: 3; }
+  .app-nav { justify-content: flex-start; }
   .account-actions { width: 100%; justify-content: space-between; gap: 7px; order: 2; }
   .local-preview-notice { width: calc(100% - 24px); margin: 10px auto -10px; }
   .workspace-picker { flex: 1; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; }

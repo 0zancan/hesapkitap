@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=6" />
+    <link rel="stylesheet" href="styles.css?v=7" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -29,9 +29,12 @@
 
     <div id="appView" class="app-shell" hidden>
       <header class="topbar">
-        <a class="wordmark" href="#" aria-label="HesapKitap ana sayfa"><span class="brand-mark small">H</span>HesapKitap</a>
+        <a class="wordmark" href="#dashboard" aria-label="HesapKitap ana sayfa"><span class="brand-mark small">H</span>HesapKitap</a>
         <nav class="app-nav" aria-label="Ana gezinme">
           <a href="#dashboard" data-view-link="dashboard" aria-current="page">Genel bakış</a>
+          <a href="#transactions" data-view-link="transactions">Hareket ekle</a>
+          <a href="#recurring" data-view-link="recurring">Sabit giderler</a>
+          <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
           <a href="#sharing" data-view-link="sharing">Hesap paylaşımı</a>
         </nav>
         <div class="account-actions">
@@ -98,82 +101,108 @@
           </div>
         </section>
 
-        <section class="workspace-grid">
-          <article class="panel form-panel">
-            <div class="section-heading">
-              <div><p class="eyebrow">HAREKETLER</p><h2>Gelir veya gider ekle</h2></div>
-            </div>
-            <form id="transactionForm" class="entry-form">
-              <div class="form-row">
-                <label class="input-field"><span>Tür</span><select id="transactionType"><option value="income">Gelir</option><option value="expense">Gider</option></select></label>
-                <label class="input-field"><span>Tarih</span><input id="transactionDate" type="date" required /></label>
-              </div>
-              <label class="input-field">
-                <span>Bütçe ayı</span>
-                <input id="transactionBudgetMonth" type="month" required />
-                <small class="input-help">Örneğin 31 Aralık'ta yatan maaş Ocak borçlarını karşılıyorsa burada Ocak'ı seç.</small>
-              </label>
-              <label class="input-field"><span>Açıklama</span><input id="transactionDescription" maxlength="100" placeholder="Örn. Maaş, market, fatura" required /></label>
-              <div class="form-row transaction-amount-row">
-                <label class="input-field"><span id="transactionAmountLabel">Tutar (₺)</span><input id="transactionAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
-                <label id="transactionInstallmentsField" class="input-field"><span>Taksit sayısı</span><input id="transactionInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
-              </div>
-              <fieldset id="transactionAmountModeField" class="input-field installment-mode">
-                <legend>Taksitli gider tutarını nasıl gireceksin?</legend>
-                <div class="radio-options">
-                  <label class="radio-option"><input type="radio" name="transactionAmountMode" value="total" checked /> Toplam tutar</label>
-                  <label class="radio-option"><input type="radio" name="transactionAmountMode" value="perInstallment" /> Taksit başına tutar</label>
-                </div>
-              </fieldset>
-              <p id="installmentPreview" class="form-hint" aria-live="polite" hidden></p>
-              <button id="transactionSubmit" class="primary-button" type="submit">Hareketi kaydet</button>
-              <button id="cancelTransactionEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
-            </form>
-            <div class="list-heading"><h3>Tüm işlemler</h3><span id="transactionCount" class="count-pill">0</span></div>
-            <div id="transactionList"></div>
-          </article>
-
-          <div class="side-stack">
-            <article class="panel">
-              <div class="section-heading"><div><p class="eyebrow">HER AY TEKRARLANAN</p><h2>Sabit gider ekle</h2></div></div>
-              <form id="recurringForm" class="entry-form compact-form">
-                <label class="input-field"><span>Açıklama</span><input id="recurringDescription" maxlength="100" placeholder="Örn. Kira, internet" required /></label>
-                <div class="form-row">
-                  <label class="input-field"><span>Aylık tutar (₺)</span><input id="recurringAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
-                  <label class="input-field"><span>Başlangıç</span><input id="recurringStart" type="month" required /></label>
-                </div>
-                <button class="secondary-button" type="submit">Sabit gider ekle</button>
-                <button id="cancelRecurringEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
-              </form>
-              <div id="recurringList" class="data-list compact-list"></div>
-            </article>
-
-            <article class="panel">
-              <div class="section-heading"><div><p class="eyebrow">GELECEK PLANLARI</p><h2>Planlanan harcama</h2></div></div>
-              <form id="plannedForm" class="entry-form compact-form">
-                <label class="input-field"><span>Açıklama</span><input id="plannedDescription" maxlength="100" placeholder="Örn. Tatil, elektronik" required /></label>
-                <div class="form-row">
-                  <label class="input-field"><span id="plannedAmountLabel">Toplam tutar (₺)</span><input id="plannedAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
-                  <label class="input-field"><span>Taksit</span><input id="plannedInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
-                </div>
-                <fieldset class="input-field installment-mode">
-                  <legend>Harcama tutarını nasıl gireceksin?</legend>
-                  <div class="radio-options">
-                    <label class="radio-option"><input type="radio" name="plannedAmountMode" value="total" checked /> Toplam tutar</label>
-                    <label class="radio-option"><input type="radio" name="plannedAmountMode" value="perInstallment" /> Taksit başına tutar</label>
-                  </div>
-                </fieldset>
-                <p id="plannedInstallmentPreview" class="form-hint" aria-live="polite" hidden></p>
-                <label class="input-field"><span>Başlangıç ayı</span><input id="plannedStart" type="month" required /></label>
-                <button class="secondary-button" type="submit">Plana ekle</button>
-                <button id="cancelPlannedEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
-              </form>
-              <div id="plannedList" class="data-list compact-list"></div>
-            </article>
+        <section class="panel transactions-panel">
+          <div class="section-heading">
+            <div><p class="eyebrow">HAREKETLER</p><h2>Tüm işlemler</h2></div>
+            <span id="transactionCount" class="count-pill">0</span>
           </div>
+          <div id="transactionList"></div>
         </section>
 
         <p class="disclaimer">Projeksiyonlar seçtiğin bütçe ayları ve mevcut kayıtlarına göre tahmindir.</p>
+      </main>
+
+      <main id="transactionsView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">HAREKETLER</p>
+            <h1>Gelir veya gider ekle</h1>
+            <p class="subheading">Tek seferlik gelir ve giderlerini, taksitleriyle birlikte kaydet.</p>
+          </div>
+        </section>
+        <section class="panel form-panel form-page-panel">
+          <form id="transactionForm" class="entry-form">
+            <div class="form-row">
+              <label class="input-field"><span>Tür</span><select id="transactionType"><option value="income">Gelir</option><option value="expense">Gider</option></select></label>
+              <label class="input-field"><span>Tarih</span><input id="transactionDate" type="date" required /></label>
+            </div>
+            <label class="input-field">
+              <span>Bütçe ayı</span>
+              <input id="transactionBudgetMonth" type="month" required />
+              <small class="input-help">Örneğin 31 Aralık'ta yatan maaş Ocak borçlarını karşılıyorsa burada Ocak'ı seç.</small>
+            </label>
+            <label class="input-field"><span>Açıklama</span><input id="transactionDescription" maxlength="100" placeholder="Örn. Maaş, market, fatura" required /></label>
+            <div class="form-row transaction-amount-row">
+              <label class="input-field"><span id="transactionAmountLabel">Tutar (₺)</span><input id="transactionAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
+              <label id="transactionInstallmentsField" class="input-field"><span>Taksit sayısı</span><input id="transactionInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
+            </div>
+            <fieldset id="transactionAmountModeField" class="input-field installment-mode">
+              <legend>Taksitli gider tutarını nasıl gireceksin?</legend>
+              <div class="radio-options">
+                <label class="radio-option"><input type="radio" name="transactionAmountMode" value="total" checked /> Toplam tutar</label>
+                <label class="radio-option"><input type="radio" name="transactionAmountMode" value="perInstallment" /> Taksit başına tutar</label>
+              </div>
+            </fieldset>
+            <p id="installmentPreview" class="form-hint" aria-live="polite" hidden></p>
+            <button id="transactionSubmit" class="primary-button" type="submit">Hareketi kaydet</button>
+            <button id="cancelTransactionEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
+          </form>
+        </section>
+      </main>
+
+      <main id="recurringView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">HER AY TEKRARLANAN</p>
+            <h1>Sabit giderler</h1>
+            <p class="subheading">Kira ve abonelikler gibi her ay tekrarlanan giderlerini yönet.</p>
+          </div>
+        </section>
+        <section class="panel form-panel form-page-panel">
+          <div class="section-heading"><div><p class="eyebrow">YENİ KAYIT</p><h2>Sabit gider ekle</h2></div></div>
+          <form id="recurringForm" class="entry-form compact-form">
+            <label class="input-field"><span>Açıklama</span><input id="recurringDescription" maxlength="100" placeholder="Örn. Kira, internet" required /></label>
+            <div class="form-row">
+              <label class="input-field"><span>Aylık tutar (₺)</span><input id="recurringAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
+              <label class="input-field"><span>Başlangıç</span><input id="recurringStart" type="month" required /></label>
+            </div>
+            <button class="secondary-button" type="submit">Sabit gider ekle</button>
+            <button id="cancelRecurringEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
+          </form>
+          <div id="recurringList" class="data-list compact-list"></div>
+        </section>
+      </main>
+
+      <main id="plannedView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">GELECEK PLANLARI</p>
+            <h1>Planlanan harcamalar</h1>
+            <p class="subheading">Gelecekte yapmayı düşündüğün harcamaları ve taksitlerini planla.</p>
+          </div>
+        </section>
+        <section class="panel form-panel form-page-panel">
+          <div class="section-heading"><div><p class="eyebrow">YENİ PLAN</p><h2>Planlanan harcama ekle</h2></div></div>
+          <form id="plannedForm" class="entry-form compact-form">
+            <label class="input-field"><span>Açıklama</span><input id="plannedDescription" maxlength="100" placeholder="Örn. Tatil, elektronik" required /></label>
+            <div class="form-row">
+              <label class="input-field"><span id="plannedAmountLabel">Toplam tutar (₺)</span><input id="plannedAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
+              <label class="input-field"><span>Taksit</span><input id="plannedInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
+            </div>
+            <fieldset class="input-field installment-mode">
+              <legend>Harcama tutarını nasıl gireceksin?</legend>
+              <div class="radio-options">
+                <label class="radio-option"><input type="radio" name="plannedAmountMode" value="total" checked /> Toplam tutar</label>
+                <label class="radio-option"><input type="radio" name="plannedAmountMode" value="perInstallment" /> Taksit başına tutar</label>
+              </div>
+            </fieldset>
+            <p id="plannedInstallmentPreview" class="form-hint" aria-live="polite" hidden></p>
+            <label class="input-field"><span>Başlangıç ayı</span><input id="plannedStart" type="month" required /></label>
+            <button class="secondary-button" type="submit">Plana ekle</button>
+            <button id="cancelPlannedEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
+          </form>
+          <div id="plannedList" class="data-list compact-list"></div>
+        </section>
       </main>
 
       <main id="sharingView" class="dashboard view-page" hidden>
@@ -234,6 +263,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="app.js?v=6"></script>
+    <script src="app.js?v=7"></script>
   </body>
 </html>

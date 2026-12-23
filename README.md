@@ -22,7 +22,7 @@ Financial documents remain beneath the account owner's `users/{uid}` path. The o
 
 Cloud invitations and shared access require both `firestore.rules` and `firestore.indexes.json` to be deployed. The `members.memberUid` collection-group index powers the list of accounts shared with a signed-in user.
 
-Account sharing is managed on its own page. Transactions and the 12-month forecast are displayed as tables. Expenses can be entered as either a total split across installments or a per-installment amount multiplied by the number of installments. Transactions, recurring costs, and planned costs can be edited.
+The home page focuses on cash-flow metrics, the 12-month forecast, and all transactions in a table. Transaction entry, recurring costs, planned expenses, and account sharing each have their own page. Expenses can be entered as either a total split across installments or a per-installment amount multiplied by the number of installments. Transactions, recurring costs, and planned costs can be edited.
 
 On `localhost` or `127.0.0.1`, newly added, edited, or deleted financial records stay in the current browser tab and do not change Firestore data. Sharing actions are disabled in local preview.
 

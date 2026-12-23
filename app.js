@@ -663,6 +663,15 @@ function beginEdit(collectionName, recordId) {
     recurringCosts: "cancelRecurringEdit",
     plannedCosts: "cancelPlannedEdit"
   }[collectionName]).hidden = false;
+  const targetView = {
+    transactions: "transactions",
+    recurringCosts: "recurring",
+    plannedCosts: "planned"
+  }[collectionName];
+  if (targetView && window.location.hash !== `#${targetView}`) {
+    window.location.hash = targetView;
+    updatePageView();
+  }
   form.scrollIntoView?.({ behavior: "smooth", block: "center" });
 }
 
@@ -1071,9 +1080,12 @@ function bindEvents() {
 }
 
 function updatePageView() {
-  const activeView = window.location.hash === "#sharing" ? "sharing" : "dashboard";
-  document.getElementById("dashboardView").hidden = activeView !== "dashboard";
-  document.getElementById("sharingView").hidden = activeView !== "sharing";
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing"];
+  const requestedView = window.location.hash.slice(1);
+  const activeView = views.includes(requestedView) ? requestedView : "dashboard";
+  views.forEach(view => {
+    document.getElementById(`${view}View`).hidden = view !== activeView;
+  });
   document.querySelectorAll("[data-view-link]").forEach(link => {
     if (link.dataset.viewLink === activeView) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
