@@ -1,8 +1,89 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function memberPath(ownerUid) {
+      return /databases/$(database)/documents/users/$(ownerUid)/members/$(request.auth.uid);
+    }
+
+    function canReadWorkspace(ownerUid) {
+      return signedIn() && (
+        request.auth.uid == ownerUid ||
+        exists(memberPath(ownerUid))
+      );
+    }
+
+    function canWriteWorkspace(ownerUid) {
+      return signedIn() && (
+        request.auth.uid == ownerUid ||
+        (
+          exists(memberPath(ownerUid)) &&
+          get(memberPath(ownerUid)).data.role == "editor"
+        )
+      );
+    }
+
+    match /users/{ownerUid}/members/{memberUid} {
+      allow get, list: if signedIn() &&
+        (request.auth.uid == ownerUid || request.auth.uid == memberUid);
+
+      allow create: if signedIn() &&
+        request.auth.uid == memberUid &&
+        request.resource.data.ownerUid == ownerUid &&
+        request.resource.data.memberUid == memberUid &&
+        request.resource.data.role in ["viewer", "editor"] &&
+        request.resource.data.invitationId is string &&
+        existsAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)) &&
+        getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.ownerUid == ownerUid &&
+        getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.inviteeEmail == request.auth.token.email &&
+        getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.role == request.resource.data.role &&
+        getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.status == "accepted";
+
+      allow update: if signedIn() &&
+        request.auth.uid == ownerUid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["role"]) &&
+        request.resource.data.role in ["viewer", "editor"];
+
+      allow delete: if signedIn() &&
+        (request.auth.uid == ownerUid || request.auth.uid == memberUid);
+    }
+
+    match /{path=**}/members/{memberUid} {
+      allow get, list: if signedIn() &&
+        resource.data.memberUid == request.auth.uid;
+    }
+
+    match /users/{ownerUid}/{collectionName}/{document=**} {
+      allow read: if collectionName in ["transactions", "recurringCosts", "plannedCosts"] &&
+        canReadWorkspace(ownerUid);
+      allow write: if collectionName in ["transactions", "recurringCosts", "plannedCosts"] &&
+        canWriteWorkspace(ownerUid);
+    }
+
+    match /invitations/{invitationId} {
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.inviteeEmail is string &&
+        request.resource.data.inviteeEmail != request.auth.token.email &&
+        request.resource.data.role in ["viewer", "editor"] &&
+        request.resource.data.status == "pending";
+
+      allow get, list: if signedIn() &&
+        (resource.data.ownerUid == request.auth.uid ||
+         resource.data.inviteeEmail == request.auth.token.email);
+
+      allow update: if signedIn() &&
+        request.auth.token.email == resource.data.inviteeEmail &&
+        resource.data.status == "pending" &&
+        request.resource.data.status == "accepted" &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "acceptedAt"]);
+
+      allow delete: if signedIn() &&
+        request.auth.uid == resource.data.ownerUid &&
+        resource.data.status == "pending";
     }
   }
 }

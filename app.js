@@ -10,6 +10,7 @@ const authView = document.getElementById("authView");
 const setupMessage = document.getElementById("firebaseSetupMessage");
 const toast = document.getElementById("toast");
 const monthInput = document.getElementById("startMonth");
+const localPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 const currency = new Intl.NumberFormat("tr-TR", {
   style: "currency",
   currency: "TRY",
@@ -24,9 +25,20 @@ const installmentCurrency = new Intl.NumberFormat("tr-TR", {
 let auth = null;
 let db = null;
 let currentUser = null;
+let activeWorkspaceUid = null;
+let activeWorkspaceRole = "owner";
+let workspaces = [];
 let transactions = [];
 let recurringCosts = [];
 let plannedCosts = [];
+let outgoingInvitations = [];
+let incomingInvitations = [];
+let sharedMembers = [];
+let sharingError = "";
+let transactionBudgetMonthCustomized = false;
+let transactionAmountMode = "total";
+let plannedAmountMode = "total";
+let editingRecord = null;
 let toastTimer;
 
 function localMonth(date = new Date()) {
@@ -39,6 +51,7 @@ function localDate(date = new Date()) {
 
 monthInput.value = localMonth();
 document.getElementById("transactionDate").value = localDate();
+document.getElementById("transactionBudgetMonth").value = localMonth();
 document.getElementById("recurringStart").value = localMonth();
 document.getElementById("plannedStart").value = localMonth();
 
@@ -73,9 +86,41 @@ function monthLabel(month, year = false) {
   }).format(new Date(yyyy, mm - 1, 1));
 }
 
-function collection(name) {
+function userCollection(ownerUid, name) {
   if (!currentUser || !db) throw new Error("Oturum açık değil.");
-  return db.collection("users").doc(currentUser.uid).collection(name);
+  return db.collection("users").doc(ownerUid).collection(name);
+}
+
+function collection(name) {
+  if (!activeWorkspaceUid) throw new Error("Aktif hesap seçili değil.");
+  return userCollection(activeWorkspaceUid, name);
+}
+
+function canEditWorkspace() {
+  return activeWorkspaceRole === "owner" || activeWorkspaceRole === "editor";
+}
+
+function isPersonalWorkspace() {
+  return currentUser && activeWorkspaceUid === currentUser.uid;
+}
+
+function getAmountMode(formName) {
+  return formName === "transaction" ? transactionAmountMode : plannedAmountMode;
+}
+
+function setAmountMode(formName, mode) {
+  const safeMode = mode === "perInstallment" ? "perInstallment" : "total";
+  if (formName === "transaction") transactionAmountMode = safeMode;
+  else plannedAmountMode = safeMode;
+  document.querySelectorAll(`input[name="${formName}AmountMode"]`).forEach(input => {
+    input.checked = input.value === safeMode;
+  });
+}
+
+function getTotalAmount(inputAmount, installments, mode) {
+  return mode === "perInstallment"
+    ? Number((inputAmount * installments).toFixed(2))
+    : inputAmount;
 }
 
 async function loadUserData() {
@@ -90,6 +135,93 @@ async function loadUserData() {
   render();
 }
 
+async function loadWorkspaces() {
+  const personalWorkspace = {
+    ownerUid: currentUser.uid,
+    role: "owner",
+    ownerName: "Kişisel hesabım"
+  };
+  sharingError = "";
+  try {
+    const snapshot = await db.collectionGroup("members")
+      .where("memberUid", "==", currentUser.uid)
+      .get();
+    const sharedWorkspaces = snapshot.docs
+      .map(doc => doc.data())
+      .filter(member => member.ownerUid && member.ownerUid !== currentUser.uid)
+      .map(member => ({
+        ownerUid: member.ownerUid,
+        ownerName: member.ownerName || member.ownerEmail || "Ortak hesap",
+        role: member.role === "editor" ? "editor" : "viewer"
+      }));
+    workspaces = [personalWorkspace, ...sharedWorkspaces];
+  } catch (error) {
+    console.error("HesapKitap workspace load error:", error);
+    sharingError = "Paylaşım için güncel Firestore kuralları gerekir. Bu özellik bulut kuralları yayımlandıktan sonra çalışır.";
+    workspaces = [personalWorkspace];
+  }
+
+  const savedWorkspaceUid = localStorage.getItem(`hesapkitap:workspace:${currentUser.uid}`);
+  const activeWorkspace = workspaces.find(workspace => workspace.ownerUid === savedWorkspaceUid)
+    || personalWorkspace;
+  activeWorkspaceUid = activeWorkspace.ownerUid;
+  activeWorkspaceRole = activeWorkspace.role;
+  renderWorkspaceSelector();
+  updateWorkspaceAccess();
+}
+
+function renderWorkspaceSelector() {
+  const selector = document.getElementById("workspaceSelect");
+  selector.innerHTML = workspaces.map(workspace => {
+    const label = workspace.ownerUid === currentUser.uid
+      ? "Kişisel hesabım"
+      : `${workspace.ownerName} · ${workspace.role === "editor" ? "Düzenleme" : "Görüntüleme"}`;
+    return `<option value="${escapeHtml(workspace.ownerUid)}">${escapeHtml(label)}</option>`;
+  }).join("");
+  selector.value = activeWorkspaceUid;
+}
+
+function updateWorkspaceAccess() {
+  const personalWorkspace = isPersonalWorkspace();
+  const canEdit = canEditWorkspace();
+  const workspace = workspaces.find(item => item.ownerUid === activeWorkspaceUid);
+  const roleBadge = document.getElementById("workspaceRoleBadge");
+  const sharedNotice = document.getElementById("sharedWorkspaceNotice");
+  const accessNotice = document.getElementById("workspaceAccessNotice");
+  const sharingErrorNotice = document.getElementById("sharingRulesNotice");
+  const previewNotice = document.getElementById("localPreviewNotice");
+
+  previewNotice.hidden = !localPreview;
+  previewNotice.textContent = localPreview
+    ? "Yerel önizleme: yeni hareketler yalnızca bu sekmede tutulur; bulut verin değiştirilmez. Davet ve yetki işlemleri yerel önizlemede kapalıdır."
+    : "";
+  roleBadge.textContent = personalWorkspace
+    ? "Kişisel hesap"
+    : workspace?.role === "editor" ? "Düzenleme yetkisi" : "Görüntüleme yetkisi";
+  sharedNotice.hidden = personalWorkspace;
+  sharedNotice.textContent = personalWorkspace
+    ? ""
+    : "Paylaşılan hesabın paylaşım ayarlarını yalnızca hesap sahibi yönetebilir.";
+  accessNotice.hidden = canEdit;
+  accessNotice.textContent = canEdit
+    ? ""
+    : "Bu paylaşılan hesabı görüntüleyebilirsin; kayıt ekleme ve silme yetkin yok.";
+  sharingErrorNotice.hidden = !sharingError;
+  sharingErrorNotice.textContent = sharingError;
+  document.getElementById("workspaceSharingControls").hidden = !personalWorkspace;
+  document.querySelectorAll("#inviteForm input, #inviteForm select, #inviteForm button").forEach(control => {
+    control.disabled = localPreview || Boolean(sharingError);
+  });
+
+  document.querySelectorAll(".workspace-grid .entry-form").forEach(form => {
+    Array.from(form.elements).forEach(control => {
+      control.disabled = !canEdit;
+    });
+  });
+  updateInstallmentEntry();
+  renderSharing();
+}
+
 function calculateForecast() {
   const start = monthInput.value || localMonth();
   return Array.from({ length: 12 }, (_, index) => {
@@ -98,7 +230,7 @@ function calculateForecast() {
     let expenses = 0;
 
     transactions.forEach(transaction => {
-      const transactionMonth = transaction.date?.slice(0, 7);
+      const transactionMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
       if (transaction.type === "income") {
         if (transactionMonth === month) income += Number(transaction.amount) || 0;
         return;
@@ -173,35 +305,44 @@ function renderChart(forecast) {
 }
 
 function renderForecast(forecast) {
-  document.getElementById("forecastGrid").innerHTML = forecast.slice(0, 6).map(item => `
-    <article class="forecast-month">
-      <span>${escapeHtml(monthLabel(item.month, true))}</span>
-      <strong class="${item.net < 0 ? "negative" : ""}">${escapeHtml(currency.format(item.net))}</strong>
-      <small>Net kalan</small>
-    </article>
+  document.getElementById("forecastTableBody").innerHTML = forecast.map(item => `
+    <tr>
+      <td>${escapeHtml(monthLabel(item.month, true))}</td>
+      <td class="numeric-cell amount-cell income">${escapeHtml(installmentCurrency.format(item.income))}</td>
+      <td class="numeric-cell amount-cell expense">${escapeHtml(installmentCurrency.format(item.expenses))}</td>
+      <td class="numeric-cell ${item.net < 0 ? "amount-cell expense" : "amount-cell income"}">${escapeHtml(installmentCurrency.format(item.net))}</td>
+    </tr>
   `).join("");
 }
 
 function renderTransactions() {
   const list = document.getElementById("transactionList");
-  const recent = [...transactions].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 8);
   document.getElementById("transactionCount").textContent = transactions.length;
-  list.innerHTML = recent.length ? recent.map(item => {
+  const rows = [...transactions].sort((a, b) => String(b.date).localeCompare(String(a.date))).map(item => {
     const installments = Math.max(1, Number(item.installments) || 1);
+    const actualMonth = item.date?.slice(0, 7);
+    const budgetMonth = item.budgetMonth || actualMonth;
     const installmentDetail = item.type === "expense" && installments > 1
-      ? ` · ${installments} taksit · ${installmentCurrency.format((Number(item.amount) || 0) / installments)}/ay`
+      ? `<span class="transaction-detail">${installments} taksit × ${escapeHtml(installmentCurrency.format((Number(item.amount) || 0) / installments))}/ay</span>`
       : "";
     return `
-      <div class="data-row">
-        <div class="data-row-main">
-          <div class="data-row-title">${escapeHtml(item.description || "Hareket")}</div>
-          <div class="data-row-meta">${escapeHtml(item.date || "")}${installmentDetail}</div>
-        </div>
-        <span class="data-row-amount ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "+" : "−"}${escapeHtml(currency.format(Number(item.amount) || 0))}</span>
-        <button class="delete-entry" type="button" data-collection="transactions" data-id="${escapeHtml(item.id)}" aria-label="Hareketi sil">×</button>
-      </div>
+      <tr>
+        <td><span class="transaction-type ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "Gelir" : "Gider"}</span></td>
+        <td>${escapeHtml(item.date || "")}<span class="transaction-detail">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
+        <td>${escapeHtml(item.description || "Hareket")}</td>
+        <td class="numeric-cell amount-cell ${item.type === "income" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))}${installmentDetail}</td>
+        <td class="numeric-cell">${item.type === "expense" ? installments : "—"}</td>
+        <td>${canEditWorkspace() ? `<div class="table-actions">
+          <button class="table-action" type="button" data-edit-collection="transactions" data-id="${escapeHtml(item.id)}">Düzenle</button>
+          <button class="table-action delete delete-entry" type="button" data-collection="transactions" data-id="${escapeHtml(item.id)}">Sil</button>
+        </div>` : ""}</td>
+      </tr>
     `;
-  }).join("") : '<p class="empty-list">Henüz hareket eklenmedi.</p>';
+  }).join("");
+  list.innerHTML = `<div class="table-scroll"><table class="data-table transactions-table">
+    <thead><tr><th>Tür</th><th>Tarih / bütçe ayı</th><th>Açıklama</th><th class="numeric-cell">Tutar</th><th class="numeric-cell">Taksit</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td class="table-empty" colspan="6">Henüz işlem eklenmedi.</td></tr>'}</tbody>
+  </table></div>`;
 }
 
 function renderSimpleList(elementId, entries, kind) {
@@ -217,10 +358,62 @@ function renderSimpleList(elementId, entries, kind) {
         <div class="data-row-title">${escapeHtml(item.description || "Harcama")}</div>
         <div class="data-row-meta">${escapeHtml(detail)}</div>
       </div>
-      <span class="data-row-amount expense">${escapeHtml(currency.format(kind === "recurringCosts" ? amount : amount / installments))}<small>${kind === "recurringCosts" ? "/ay" : "/taksit"}</small></span>
-      <button class="delete-entry" type="button" data-collection="${kind}" data-id="${escapeHtml(item.id)}" aria-label="Kaydı sil">×</button>
+      <span class="data-row-amount expense">${escapeHtml(installmentCurrency.format(kind === "recurringCosts" ? amount : amount / installments))}<small>${kind === "recurringCosts" ? "/ay" : "/taksit"}</small></span>
+      ${canEditWorkspace() ? `<div class="row-actions">
+        <button class="table-action" type="button" data-edit-collection="${kind}" data-id="${escapeHtml(item.id)}">Düzenle</button>
+        <button class="table-action delete delete-entry" type="button" data-collection="${kind}" data-id="${escapeHtml(item.id)}">Sil</button>
+      </div>` : ""}
     </div>`;
   }).join("") : '<p class="empty-list">Henüz kayıt eklenmedi.</p>';
+}
+
+function roleTitle(role) {
+  return role === "editor" ? "Görüntüleme ve düzenleme" : "Sadece görüntüleme";
+}
+
+function renderSharing() {
+  if (!currentUser) return;
+
+  document.getElementById("outgoingInvitations").innerHTML = outgoingInvitations.length
+    ? outgoingInvitations.map(invitation => `
+      <div class="data-row">
+        <div class="data-row-main">
+          <div class="data-row-title">${escapeHtml(invitation.inviteeEmail)}</div>
+          <div class="data-row-meta">Bekliyor · ${escapeHtml(roleTitle(invitation.role))}</div>
+        </div>
+        <button class="delete-entry" type="button" data-sharing-action="cancel-invitation" data-id="${escapeHtml(invitation.id)}" aria-label="Daveti iptal et" ${localPreview || sharingError ? "disabled" : ""}>×</button>
+      </div>
+    `).join("")
+    : `<p class="empty-list">${sharingError ? "Paylaşım kuralları yayımlandığında davetler burada görünür." : "Bekleyen davet yok."}</p>`;
+
+  document.getElementById("sharedMembers").innerHTML = sharedMembers.length
+    ? sharedMembers.map(member => `
+      <div class="data-row">
+        <div class="data-row-main">
+          <div class="data-row-title">${escapeHtml(member.displayName || member.email || "Hesap üyesi")}</div>
+          <div class="data-row-meta">${escapeHtml(member.email || "")}</div>
+        </div>
+        <div class="member-access-controls">
+          <select class="member-role-select" data-member-id="${escapeHtml(member.id)}" aria-label="${escapeHtml(member.email || "Üye")} yetkisi" ${localPreview || sharingError ? "disabled" : ""}>
+            <option value="viewer" ${member.role === "viewer" ? "selected" : ""}>Sadece görüntüleme</option>
+            <option value="editor" ${member.role === "editor" ? "selected" : ""}>Düzenleme</option>
+          </select>
+          <button class="delete-entry" type="button" data-sharing-action="remove-member" data-id="${escapeHtml(member.id)}" aria-label="${escapeHtml(member.email || "Üye")} erişimini kaldır" ${localPreview || sharingError ? "disabled" : ""}>×</button>
+        </div>
+      </div>
+    `).join("")
+    : `<p class="empty-list">${sharingError ? "Paylaşım kuralları yayımlandığında üyeler burada görünür." : "Henüz kimse eklenmedi."}</p>`;
+
+  document.getElementById("incomingInvitationsSection").hidden = incomingInvitations.length === 0;
+  document.getElementById("incomingInvitations").innerHTML = incomingInvitations.map(invitation => `
+    <div class="data-row">
+      <div class="data-row-main">
+        <div class="data-row-title">${escapeHtml(invitation.ownerName || invitation.ownerEmail || "Ortak hesap")}</div>
+        <div class="data-row-meta">${escapeHtml(roleTitle(invitation.role))}</div>
+      </div>
+      <button class="secondary-button invitation-accept" type="button" data-sharing-action="accept-invitation" data-id="${escapeHtml(invitation.id)}" ${localPreview || sharingError ? "disabled" : ""}>Kabul et</button>
+    </div>
+  `).join("");
 }
 
 function render() {
@@ -237,28 +430,90 @@ async function handleSubmit(event, collectionName, createRecord) {
   event.preventDefault();
   const form = event.currentTarget;
   if (!form.reportValidity()) return;
-  try {
-    await collection(collectionName).add({
-      ...createRecord(),
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
+  if (editingRecord && editingRecord.collection !== collectionName) {
+    showToast("Önce açık düzenlemeyi kaydet veya iptal et.");
+    return;
+  }
+  const recordData = createRecord();
+  const editing = editingRecord?.collection === collectionName ? editingRecord : null;
+  if (localPreview) {
+    const entries = recordsForCollection(collectionName);
+    if (editing) {
+      const index = entries.findIndex(entry => entry.id === editing.id);
+      if (index < 0) {
+        showToast("Düzenlenecek kayıt bulunamadı.");
+        return;
+      }
+      entries[index] = { ...entries[index], ...recordData };
+    } else {
+      entries.push({
+        id: `preview-${Date.now()}-${Math.random()}`,
+        ...recordData
+      });
+    }
+    editingRecord = null;
     form.reset();
-    setFormDefaults();
+    setFormDefaults(collectionName);
+    render();
+    showToast(editing
+      ? "Yerel önizlemede değişiklik yapıldı; bulut kaydın değişmedi."
+      : "Yerel önizleme: kayıt yalnızca bu sekmede tutuldu.");
+    return;
+  }
+  try {
+    if (editing) {
+      await collection(collectionName).doc(editing.id).update({
+        ...recordData,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } else {
+      await collection(collectionName).add({
+        ...recordData,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    editingRecord = null;
+    form.reset();
+    setFormDefaults(collectionName);
     await loadUserData();
-    showToast("Kaydedildi.");
+    showToast(editing ? "Değişiklikler kaydedildi." : "Kaydedildi.");
   } catch (error) {
     console.error("HesapKitap save error:", error);
-    showToast("Kaydedilemedi. Bağlantını ve Firebase kurallarını kontrol et.");
+    showToast(editing
+      ? "Değişiklikler kaydedilemedi. Bağlantını ve Firebase kurallarını kontrol et."
+      : "Kaydedilemedi. Bağlantını ve Firebase kurallarını kontrol et.");
   }
 }
 
-function setFormDefaults() {
-  document.getElementById("transactionDate").value = localDate();
-  document.getElementById("transactionInstallments").value = "1";
-  document.getElementById("recurringStart").value = localMonth();
-  document.getElementById("plannedStart").value = monthInput.value || localMonth();
-  document.getElementById("plannedInstallments").value = "1";
-  updateInstallmentEntry();
+function recordsForCollection(collectionName) {
+  if (collectionName === "transactions") return transactions;
+  if (collectionName === "recurringCosts") return recurringCosts;
+  if (collectionName === "plannedCosts") return plannedCosts;
+  throw new Error(`Unknown record collection: ${collectionName}`);
+}
+
+function setFormDefaults(collectionName) {
+  if (collectionName === "transactions") {
+    document.getElementById("transactionDate").value = localDate();
+    document.getElementById("transactionBudgetMonth").value = monthInput.value || localMonth();
+    document.getElementById("transactionInstallments").value = "1";
+    transactionBudgetMonthCustomized = false;
+    setAmountMode("transaction", "total");
+    updateInstallmentEntry();
+  } else if (collectionName === "recurringCosts") {
+    document.getElementById("recurringStart").value = localMonth();
+    document.querySelector("#recurringForm button[type='submit']").textContent = "Sabit gider ekle";
+  } else if (collectionName === "plannedCosts") {
+    document.getElementById("plannedStart").value = monthInput.value || localMonth();
+    document.getElementById("plannedInstallments").value = "1";
+    setAmountMode("planned", "total");
+    updatePlannedInstallmentEntry();
+  }
+  document.getElementById({
+    transactions: "cancelTransactionEdit",
+    recurringCosts: "cancelRecurringEdit",
+    plannedCosts: "cancelPlannedEdit"
+  }[collectionName]).hidden = true;
 }
 
 function updateInstallmentEntry() {
@@ -268,22 +523,388 @@ function updateInstallmentEntry() {
   const installments = Number(installmentsInput.value);
   const isExpense = type === "expense";
   const preview = document.getElementById("installmentPreview");
+  const mode = getAmountMode("transaction");
+  const total = getTotalAmount(amount, installments, mode);
+  const perInstallment = installments > 0 ? total / installments : 0;
+  const modeField = document.getElementById("transactionAmountModeField");
 
-  installmentsInput.disabled = !isExpense;
-  document.getElementById("transactionAmountLabel").textContent = isExpense ? "Toplam tutar (₺)" : "Tutar (₺)";
-  document.getElementById("transactionSubmit").textContent = !isExpense
-    ? "Geliri kaydet"
-    : installments > 1 ? "Taksitli gideri ekle" : "Gideri kaydet";
+  installmentsInput.disabled = !isExpense || !canEditWorkspace();
+  document.getElementById("transactionInstallmentsField").hidden = !isExpense;
+  document.querySelector(".transaction-amount-row").classList.toggle("single-column", !isExpense);
+  modeField.hidden = !isExpense;
+  modeField.disabled = !isExpense || !canEditWorkspace();
+  document.getElementById("transactionAmountLabel").textContent = !isExpense
+    ? "Tutar (₺)"
+    : mode === "perInstallment" ? "Taksit başına tutar (₺)" : "Toplam tutar (₺)";
+  document.getElementById("transactionSubmit").textContent = editingRecord?.collection === "transactions"
+    ? "Değişiklikleri kaydet"
+    : !isExpense ? "Geliri kaydet" : installments > 1 ? "Taksitli gideri ekle" : "Gideri kaydet";
 
   const showPreview = isExpense && amount > 0 && Number.isInteger(installments) && installments > 1;
   preview.hidden = !showPreview;
   preview.textContent = showPreview
-    ? `${installments} ay boyunca ${installmentCurrency.format(amount / installments)} · Toplam ${installmentCurrency.format(amount)}`
+    ? mode === "perInstallment"
+      ? `${installments} taksit × ${installmentCurrency.format(amount)} = Toplam ${installmentCurrency.format(total)}`
+      : `Toplam ${installmentCurrency.format(total)} ÷ ${installments} = ${installmentCurrency.format(perInstallment)}/ay`
     : "";
+}
+
+function updatePlannedInstallmentEntry() {
+  const amount = Number(document.getElementById("plannedAmount").value);
+  const installments = Number(document.getElementById("plannedInstallments").value);
+  const mode = getAmountMode("planned");
+  const total = getTotalAmount(amount, installments, mode);
+  const perInstallment = installments > 0 ? total / installments : 0;
+  document.getElementById("plannedAmountLabel").textContent = mode === "perInstallment"
+    ? "Taksit başına tutar (₺)"
+    : "Toplam tutar (₺)";
+  const submit = document.querySelector("#plannedForm button[type='submit']");
+  submit.textContent = editingRecord?.collection === "plannedCosts" ? "Değişiklikleri kaydet" : "Plana ekle";
+  const preview = document.getElementById("plannedInstallmentPreview");
+  const showPreview = amount > 0 && Number.isInteger(installments) && installments > 1;
+  preview.hidden = !showPreview;
+  preview.textContent = !showPreview
+    ? ""
+    : mode === "perInstallment"
+      ? `${installments} taksit × ${installmentCurrency.format(amount)} = Toplam ${installmentCurrency.format(total)}`
+      : `Toplam ${installmentCurrency.format(total)} ÷ ${installments} = ${installmentCurrency.format(perInstallment)}/ay`;
+}
+
+function changeAmountMode(formName, nextMode) {
+  const previousMode = getAmountMode(formName);
+  const amountInput = document.getElementById(`${formName}Amount`);
+  const installmentsInput = document.getElementById(formName === "transaction" ? "transactionInstallments" : "plannedInstallments");
+  const amount = Number(amountInput.value);
+  const installments = Number(installmentsInput.value);
+  if (previousMode !== nextMode && amount > 0 && Number.isInteger(installments) && installments > 0) {
+    const total = getTotalAmount(amount, installments, previousMode);
+    const nextAmount = nextMode === "perInstallment" ? total / installments : total;
+    amountInput.value = String(Number(nextAmount.toFixed(2)));
+  }
+  setAmountMode(formName, nextMode);
+  if (formName === "transaction") updateInstallmentEntry();
+  else updatePlannedInstallmentEntry();
+}
+
+function beginEdit(collectionName, recordId) {
+  if (!canEditWorkspace()) return;
+  const record = recordsForCollection(collectionName).find(item => item.id === recordId);
+  if (!record) {
+    showToast("Düzenlenecek kayıt bulunamadı.");
+    return;
+  }
+  if (editingRecord) {
+    const previousCollection = editingRecord.collection;
+    editingRecord = null;
+    const previousForm = document.getElementById({
+      transactions: "transactionForm",
+      recurringCosts: "recurringForm",
+      plannedCosts: "plannedForm"
+    }[previousCollection]);
+    previousForm.reset();
+    setFormDefaults(previousCollection);
+  }
+
+  const form = document.getElementById({
+    transactions: "transactionForm",
+    recurringCosts: "recurringForm",
+    plannedCosts: "plannedForm"
+  }[collectionName]);
+  form.reset();
+  editingRecord = { collection: collectionName, id: recordId };
+  setFormDefaults(collectionName);
+
+  if (collectionName === "transactions") {
+    const installments = Math.max(1, Number(record.installments) || 1);
+    const mode = record.installmentInputMode === "perInstallment" ? "perInstallment" : "total";
+    document.getElementById("transactionType").value = record.type || "expense";
+    document.getElementById("transactionDate").value = record.date || localDate();
+    document.getElementById("transactionBudgetMonth").value = record.budgetMonth || record.date?.slice(0, 7) || localMonth();
+    document.getElementById("transactionDescription").value = record.description || "";
+    document.getElementById("transactionInstallments").value = String(installments);
+    document.getElementById("transactionAmount").value = String(
+      mode === "perInstallment" ? (Number(record.amount) || 0) / installments : Number(record.amount) || 0
+    );
+    setAmountMode("transaction", mode);
+    updateInstallmentEntry();
+  } else if (collectionName === "recurringCosts") {
+    document.getElementById("recurringDescription").value = record.description || "";
+    document.getElementById("recurringAmount").value = String(Number(record.amount) || 0);
+    document.getElementById("recurringStart").value = record.startMonth || localMonth();
+    document.querySelector("#recurringForm button[type='submit']").textContent = "Değişiklikleri kaydet";
+  } else {
+    const installments = Math.max(1, Number(record.installments) || 1);
+    const mode = record.installmentInputMode === "perInstallment" ? "perInstallment" : "total";
+    document.getElementById("plannedDescription").value = record.description || "";
+    document.getElementById("plannedInstallments").value = String(installments);
+    document.getElementById("plannedAmount").value = String(
+      mode === "perInstallment" ? (Number(record.amount) || 0) / installments : Number(record.amount) || 0
+    );
+    document.getElementById("plannedStart").value = record.startMonth || localMonth();
+    setAmountMode("planned", mode);
+    updatePlannedInstallmentEntry();
+  }
+
+  document.getElementById({
+    transactions: "cancelTransactionEdit",
+    recurringCosts: "cancelRecurringEdit",
+    plannedCosts: "cancelPlannedEdit"
+  }[collectionName]).hidden = false;
+  form.scrollIntoView?.({ behavior: "smooth", block: "center" });
+}
+
+function cancelEdit(collectionName) {
+  if (editingRecord?.collection !== collectionName) return;
+  editingRecord = null;
+  const form = document.getElementById({
+    transactions: "transactionForm",
+    recurringCosts: "recurringForm",
+    plannedCosts: "plannedForm"
+  }[collectionName]);
+  form.reset();
+  setFormDefaults(collectionName);
+}
+
+function normalizeEmail(email) {
+  return String(email || "").trim().toLowerCase();
+}
+
+async function loadSharingData() {
+  if (!currentUser) return;
+  if (sharingError) {
+    outgoingInvitations = [];
+    incomingInvitations = [];
+    sharedMembers = [];
+    renderSharing();
+    return;
+  }
+
+  const email = normalizeEmail(currentUser.email);
+  if (!email) {
+    sharingError = "Google hesabının e-posta adresi alınamadı; paylaşım kullanılamıyor.";
+    updateWorkspaceAccess();
+    return;
+  }
+
+  try {
+    const [membersSnapshot, sentSnapshot, receivedSnapshot] = await Promise.all([
+      userCollection(currentUser.uid, "members").get(),
+      db.collection("invitations").where("ownerUid", "==", currentUser.uid).get(),
+      db.collection("invitations").where("inviteeEmail", "==", email).get()
+    ]);
+    sharedMembers = membersSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    outgoingInvitations = sentSnapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() }))
+      .filter(invitation => invitation.status === "pending");
+    incomingInvitations = receivedSnapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() }))
+      .filter(invitation => invitation.status === "pending");
+    sharingError = "";
+  } catch (error) {
+    console.error("HesapKitap sharing load error:", error);
+    sharingError = "Paylaşım bilgileri yüklenemedi. Firestore kurallarını ve bağlantını kontrol et.";
+    outgoingInvitations = [];
+    incomingInvitations = [];
+    sharedMembers = [];
+  }
+  updateWorkspaceAccess();
+}
+
+async function sendInvitation(event) {
+  event.preventDefault();
+  if (localPreview) {
+    showToast("Davet göndermek için yayımlanan uygulamayı kullan.");
+    return;
+  }
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+  if (!isPersonalWorkspace()) {
+    showToast("Davetleri yalnızca kendi hesabından yönetebilirsin.");
+    return;
+  }
+  if (sharingError) {
+    showToast("Paylaşım için güncel Firestore kuralları yayımlanmalı.");
+    return;
+  }
+
+  const inviteeEmail = normalizeEmail(document.getElementById("inviteEmail").value);
+  const role = document.getElementById("inviteRole").value;
+  if (inviteeEmail === normalizeEmail(currentUser.email)) {
+    showToast("Kendi hesabına davet gönderemezsin.");
+    return;
+  }
+  if (sharedMembers.some(member => normalizeEmail(member.email) === inviteeEmail)) {
+    showToast("Bu kişi zaten hesabına erişebiliyor.");
+    return;
+  }
+  if (outgoingInvitations.some(invitation => invitation.inviteeEmail === inviteeEmail)) {
+    showToast("Bu kişiye zaten bekleyen bir davetin var.");
+    return;
+  }
+
+  try {
+    await db.collection("invitations").add({
+      ownerUid: currentUser.uid,
+      ownerName: currentUser.displayName || currentUser.email || "HesapKitap kullanıcısı",
+      ownerEmail: normalizeEmail(currentUser.email),
+      inviteeEmail,
+      role,
+      status: "pending",
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    form.reset();
+    document.getElementById("inviteRole").value = "viewer";
+    await loadSharingData();
+    showToast("Davet oluşturuldu. Karşı taraf HesapKitap'ta kabul edebilir.");
+  } catch (error) {
+    console.error("HesapKitap invitation create error:", error);
+    showToast(error.code === "permission-denied"
+      ? "Davet gönderilemedi. Güncel Firestore kuralları henüz yayımlanmamış olabilir."
+      : "Davet gönderilemedi. Lütfen tekrar dene.");
+  }
+}
+
+async function acceptInvitation(invitationId) {
+  if (localPreview) {
+    showToast("Davet kabul etmek için yayımlanan uygulamayı kullan.");
+    return;
+  }
+  const invitationRef = db.collection("invitations").doc(invitationId);
+  try {
+    let ownerUid = "";
+    await db.runTransaction(async transaction => {
+      const invitationSnapshot = await transaction.get(invitationRef);
+      if (!invitationSnapshot.exists) throw new Error("Davet artık mevcut değil.");
+      const invitation = invitationSnapshot.data();
+      if (
+        invitation.status !== "pending" ||
+        normalizeEmail(invitation.inviteeEmail) !== normalizeEmail(currentUser.email)
+      ) {
+        throw new Error("Bu davet artık kullanılamıyor.");
+      }
+
+      ownerUid = invitation.ownerUid;
+      const memberRef = userCollection(ownerUid, "members").doc(currentUser.uid);
+      const memberSnapshot = await transaction.get(memberRef);
+      if (memberSnapshot.exists) throw new Error("Bu ortak hesaba zaten katılmışsın.");
+
+      transaction.update(invitationRef, {
+        status: "accepted",
+        acceptedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      transaction.set(memberRef, {
+        ownerUid,
+        memberUid: currentUser.uid,
+        role: invitation.role === "editor" ? "editor" : "viewer",
+        invitationId,
+        ownerName: invitation.ownerName || invitation.ownerEmail || "Ortak hesap",
+        ownerEmail: invitation.ownerEmail || "",
+        email: normalizeEmail(currentUser.email),
+        displayName: currentUser.displayName || "",
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    });
+
+    localStorage.setItem(`hesapkitap:workspace:${currentUser.uid}`, ownerUid);
+    await loadWorkspaces();
+    await loadUserData();
+    await loadSharingData();
+    showToast("Ortak hesaba katıldın.");
+  } catch (error) {
+    console.error("HesapKitap invitation accept error:", error);
+    showToast(error.code === "permission-denied"
+      ? "Davet kabul edilemedi. Güncel Firestore kuralları henüz yayımlanmamış olabilir."
+      : error.message || "Davet kabul edilemedi. Lütfen tekrar dene.");
+  }
+}
+
+async function cancelInvitation(invitationId) {
+  if (localPreview) {
+    showToast("Davetleri yerel önizlemede yönetemezsin.");
+    return;
+  }
+  if (!confirm("Bekleyen daveti iptal etmek istiyor musun?")) return;
+  try {
+    await db.collection("invitations").doc(invitationId).delete();
+    await loadSharingData();
+    showToast("Davet iptal edildi.");
+  } catch (error) {
+    console.error("HesapKitap invitation cancel error:", error);
+    showToast("Davet iptal edilemedi. Lütfen tekrar dene.");
+  }
+}
+
+async function updateMemberRole(select) {
+  if (localPreview) {
+    showToast("Üye yetkileri yerel önizlemede değiştirilemez.");
+    return;
+  }
+  const role = select.value;
+  if (!["viewer", "editor"].includes(role)) return;
+  try {
+    await userCollection(currentUser.uid, "members").doc(select.dataset.memberId).update({ role });
+    await loadSharingData();
+    showToast("Üye yetkisi güncellendi.");
+  } catch (error) {
+    console.error("HesapKitap member role update error:", error);
+    await loadSharingData();
+    showToast("Üye yetkisi güncellenemedi. Lütfen tekrar dene.");
+  }
+}
+
+async function removeMember(memberId) {
+  if (localPreview) {
+    showToast("Üye erişimi yerel önizlemede değiştirilemez.");
+    return;
+  }
+  if (!confirm("Bu kişinin ortak hesaba erişimini kaldırmak istiyor musun?")) return;
+  try {
+    await userCollection(currentUser.uid, "members").doc(memberId).delete();
+    await loadWorkspaces();
+    await loadSharingData();
+    showToast("Hesap erişimi kaldırıldı.");
+  } catch (error) {
+    console.error("HesapKitap member removal error:", error);
+    showToast("Hesap erişimi kaldırılamadı. Lütfen tekrar dene.");
+  }
+}
+
+async function activateWorkspace(ownerUid) {
+  const workspace = workspaces.find(item => item.ownerUid === ownerUid);
+  if (!workspace) return;
+  activeWorkspaceUid = workspace.ownerUid;
+  activeWorkspaceRole = workspace.role;
+  localStorage.setItem(`hesapkitap:workspace:${currentUser.uid}`, workspace.ownerUid);
+  transactions = [];
+  recurringCosts = [];
+  plannedCosts = [];
+  renderWorkspaceSelector();
+  updateWorkspaceAccess();
+  render();
+  try {
+    await loadUserData();
+  } catch (error) {
+    console.error("HesapKitap workspace data load error:", error);
+    showToast("Bu hesabın kayıtları yüklenemedi. Erişim yetkini kontrol et.");
+  }
 }
 
 async function deleteRecord(button) {
   if (!confirm("Bu kaydı silmek istediğine emin misin?")) return;
+  if (localPreview) {
+    const entries = {
+      transactions,
+      recurringCosts,
+      plannedCosts
+    }[button.dataset.collection];
+    if (entries) {
+      const index = entries.findIndex(entry => entry.id === button.dataset.id);
+      if (index >= 0) entries.splice(index, 1);
+      render();
+      showToast("Yerel önizlemede kaldırıldı; bulut kaydın değişmedi.");
+    }
+    return;
+  }
   try {
     await collection(button.dataset.collection).doc(button.dataset.id).delete();
     await loadUserData();
@@ -313,14 +934,30 @@ function bindEvents() {
       showToast("Çıkış yapılamadı. Lütfen tekrar dene.");
     }
   });
+  document.getElementById("workspaceSelect").addEventListener("change", event => {
+    activateWorkspace(event.target.value);
+  });
+  document.getElementById("inviteForm").addEventListener("submit", sendInvitation);
   document.getElementById("transactionForm").addEventListener("submit", event => handleSubmit(
     event,
     "transactions",
     () => ({
       type: document.getElementById("transactionType").value,
       date: document.getElementById("transactionDate").value,
+      budgetMonth: document.getElementById("transactionBudgetMonth").value,
       description: document.getElementById("transactionDescription").value.trim(),
-      amount: Number(document.getElementById("transactionAmount").value),
+      amount: getTotalAmount(
+        Number(document.getElementById("transactionAmount").value),
+        document.getElementById("transactionType").value === "expense"
+          ? Number(document.getElementById("transactionInstallments").value)
+          : 1,
+        document.getElementById("transactionType").value === "expense"
+          ? getAmountMode("transaction")
+          : "total"
+      ),
+      installmentInputMode: document.getElementById("transactionType").value === "expense"
+        ? getAmountMode("transaction")
+        : "total",
       installments: document.getElementById("transactionType").value === "expense"
         ? Number(document.getElementById("transactionInstallments").value)
         : 1
@@ -340,7 +977,12 @@ function bindEvents() {
     "plannedCosts",
     () => ({
       description: document.getElementById("plannedDescription").value.trim(),
-      amount: Number(document.getElementById("plannedAmount").value),
+      amount: getTotalAmount(
+        Number(document.getElementById("plannedAmount").value),
+        Number(document.getElementById("plannedInstallments").value),
+        getAmountMode("planned")
+      ),
+      installmentInputMode: getAmountMode("planned"),
       installments: Number(document.getElementById("plannedInstallments").value),
       startMonth: document.getElementById("plannedStart").value
     })
@@ -348,12 +990,48 @@ function bindEvents() {
   document.getElementById("transactionType").addEventListener("change", updateInstallmentEntry);
   document.getElementById("transactionAmount").addEventListener("input", updateInstallmentEntry);
   document.getElementById("transactionInstallments").addEventListener("input", updateInstallmentEntry);
-  updateInstallmentEntry();
-  monthInput.addEventListener("change", render);
-  document.addEventListener("click", event => {
-    const button = event.target.closest(".delete-entry");
-    if (button) deleteRecord(button);
+  document.getElementById("transactionBudgetMonth").addEventListener("input", () => {
+    transactionBudgetMonthCustomized = true;
   });
+  document.querySelectorAll('input[name="transactionAmountMode"]').forEach(input => {
+    input.addEventListener("change", () => changeAmountMode("transaction", input.value));
+  });
+  document.getElementById("plannedAmount").addEventListener("input", updatePlannedInstallmentEntry);
+  document.getElementById("plannedInstallments").addEventListener("input", updatePlannedInstallmentEntry);
+  document.querySelectorAll('input[name="plannedAmountMode"]').forEach(input => {
+    input.addEventListener("change", () => changeAmountMode("planned", input.value));
+  });
+  document.getElementById("cancelTransactionEdit").addEventListener("click", () => cancelEdit("transactions"));
+  document.getElementById("cancelRecurringEdit").addEventListener("click", () => cancelEdit("recurringCosts"));
+  document.getElementById("cancelPlannedEdit").addEventListener("click", () => cancelEdit("plannedCosts"));
+  document.addEventListener("change", event => {
+    if (event.target.matches(".member-role-select")) updateMemberRole(event.target);
+  });
+  updateInstallmentEntry();
+  monthInput.addEventListener("change", () => {
+    if (!transactionBudgetMonthCustomized) {
+      document.getElementById("transactionBudgetMonth").value = monthInput.value || localMonth();
+    }
+    render();
+  });
+  document.addEventListener("click", async event => {
+    const sharingButton = event.target.closest("[data-sharing-action]");
+    if (sharingButton) {
+      const { sharingAction, id } = sharingButton.dataset;
+      if (sharingAction === "accept-invitation") await acceptInvitation(id);
+      if (sharingAction === "cancel-invitation") await cancelInvitation(id);
+      if (sharingAction === "remove-member") await removeMember(id);
+      return;
+    }
+    const editButton = event.target.closest("[data-edit-collection]");
+    if (editButton) {
+      beginEdit(editButton.dataset.editCollection, editButton.dataset.id);
+      return;
+    }
+    const button = event.target.closest(".delete-entry");
+    if (button) await deleteRecord(button);
+  });
+  updatePlannedInstallmentEntry();
 }
 
 function configureFirebase() {
@@ -371,9 +1049,16 @@ function configureFirebase() {
   auth.onAuthStateChanged(async user => {
     currentUser = user;
     if (!user) {
+      activeWorkspaceUid = null;
+      activeWorkspaceRole = "owner";
+      workspaces = [];
       transactions = [];
       recurringCosts = [];
       plannedCosts = [];
+      outgoingInvitations = [];
+      incomingInvitations = [];
+      sharedMembers = [];
+      sharingError = "";
       appView.hidden = true;
       authView.hidden = false;
       return;
@@ -382,7 +1067,9 @@ function configureFirebase() {
     authView.hidden = true;
     appView.hidden = false;
     try {
+      await loadWorkspaces();
       await loadUserData();
+      await loadSharingData();
     } catch (error) {
       console.error("HesapKitap load error:", error);
       showToast("Kayıtlar yüklenemedi. Firestore ve erişim kurallarını kontrol et.");

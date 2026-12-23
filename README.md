@@ -14,11 +14,17 @@ Open `index.html` through a local static web server. The app has no build step o
 
 ## Firebase setup
 
-Firebase project `hesapkitap-7f6d2c` is registered with a Web app. Google Authentication is enabled, the default Cloud Firestore database is created, `firestore.rules` has been published, and `0zancan.github.io` is authorized. The Web app config is stored in `firebase-config.js`.
+Firebase project `hesapkitap-7f6d2c` is registered with a Web app. Google Authentication is enabled, the default Cloud Firestore database is created, and `0zancan.github.io` is authorized. The Web app config is stored in `firebase-config.js`.
 
 The Firebase browser configuration is visible to visitors by design. Access control is enforced by Authentication and Firestore rules, not by hiding the config.
 
-Each signed-in user's documents are stored beneath `users/{uid}`. The Firestore rules restrict reads and writes to that authenticated UID.
+Financial documents remain beneath the account owner's `users/{uid}` path. The owner can invite another Google account as a viewer or editor; the invitee must sign in with the invited email and accept the invitation. Existing transactions without a `budgetMonth` continue to use their transaction date's month.
+
+The local sharing implementation requires the updated `firestore.rules` to be published alongside the app before cloud invitations and shared access can work. Those updated rules have not been published yet.
+
+Transactions and the 12-month forecast are displayed as tables. Expenses can be entered as either a total split across installments or a per-installment amount multiplied by the number of installments. Transactions, recurring costs, and planned costs can be edited.
+
+On `localhost` or `127.0.0.1`, newly added, edited, or deleted financial records stay in the current browser tab and do not change Firestore data. Sharing actions are disabled in local preview.
 
 ## GitHub Pages
 

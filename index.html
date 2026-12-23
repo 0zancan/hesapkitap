@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=1" />
+    <link rel="stylesheet" href="styles.css?v=4" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -23,7 +23,7 @@
           Google ile giriş yap
         </button>
         <p id="firebaseSetupMessage" class="setup-message" hidden></p>
-        <p class="privacy-note">Hesabındaki finans kayıtları yalnızca sana özeldir.</p>
+        <p class="privacy-note">Kişisel hesabını kullanabilir, erişim verilen ortak hesaplara katılabilirsin.</p>
       </section>
     </main>
 
@@ -31,6 +31,10 @@
       <header class="topbar">
         <a class="wordmark" href="#" aria-label="HesapKitap ana sayfa"><span class="brand-mark small">H</span>HesapKitap</a>
         <div class="account-actions">
+          <label class="workspace-picker">
+            <span>Hesap</span>
+            <select id="workspaceSelect" aria-label="Aktif hesap"></select>
+          </label>
           <span id="accountLabel" class="account-label"></span>
           <button id="signOutButton" class="quiet-button" type="button">Çıkış yap</button>
         </div>
@@ -48,6 +52,51 @@
             <input id="startMonth" type="month" />
           </label>
         </section>
+
+        <p id="localPreviewNotice" class="sharing-message" hidden></p>
+
+        <section id="sharingPanel" class="panel sharing-panel">
+          <div class="section-heading">
+            <div><p class="eyebrow">ORTAK HESAP</p><h2>Hesabını paylaş</h2></div>
+            <span id="workspaceRoleBadge" class="role-badge"></span>
+          </div>
+          <p id="sharingRulesNotice" class="sharing-message" role="status" hidden></p>
+          <p id="sharedWorkspaceNotice" class="sharing-message" hidden></p>
+          <div id="workspaceSharingControls">
+            <p class="sharing-intro">Davet, eklediğin e-posta HesapKitap'a Google ile giriş yaptığında görünür. Otomatik e-posta gönderilmez.</p>
+            <form id="inviteForm" class="entry-form sharing-form">
+              <label class="input-field"><span>Google hesabı e-postası</span><input id="inviteEmail" type="email" autocomplete="email" placeholder="ornek@gmail.com" required /></label>
+              <div class="form-row">
+                <label class="input-field">
+                  <span>Erişim yetkisi</span>
+                  <select id="inviteRole">
+                    <option value="viewer">Sadece görüntüleme</option>
+                    <option value="editor">Görüntüleme ve düzenleme</option>
+                  </select>
+                </label>
+                <div class="sharing-action">
+                  <button class="secondary-button" type="submit">Davet gönder</button>
+                </div>
+              </div>
+            </form>
+            <div class="sharing-lists">
+              <section>
+                <h3>Bekleyen davetler</h3>
+                <div id="outgoingInvitations" class="data-list compact-list"></div>
+              </section>
+              <section>
+                <h3>Hesaba erişimi olanlar</h3>
+                <div id="sharedMembers" class="data-list compact-list"></div>
+              </section>
+            </div>
+          </div>
+          <section id="incomingInvitationsSection" class="incoming-invitations" hidden>
+            <h3>Sana gelen davetler</h3>
+            <div id="incomingInvitations" class="data-list compact-list"></div>
+          </section>
+        </section>
+
+        <p id="workspaceAccessNotice" class="sharing-message access-notice" hidden></p>
 
         <section class="metric-grid" aria-label="Seçili ay özeti">
           <article class="metric-card income-metric">
@@ -78,7 +127,14 @@
           <div class="chart-wrap">
             <svg id="cashFlowChart" viewBox="0 0 900 250" role="img" aria-label="Aylık gelir ve gider grafiği"></svg>
           </div>
-          <div id="forecastGrid" class="forecast-grid"></div>
+          <div class="table-scroll forecast-table-wrap">
+            <table class="data-table forecast-table">
+              <thead>
+                <tr><th>Ay</th><th>Gelir</th><th>Çıkış</th><th>Net kalan</th></tr>
+              </thead>
+              <tbody id="forecastTableBody"></tbody>
+            </table>
+          </div>
         </section>
 
         <section class="workspace-grid">
@@ -91,16 +147,29 @@
                 <label class="input-field"><span>Tür</span><select id="transactionType"><option value="income">Gelir</option><option value="expense">Gider</option></select></label>
                 <label class="input-field"><span>Tarih</span><input id="transactionDate" type="date" required /></label>
               </div>
+              <label class="input-field">
+                <span>Bütçe ayı</span>
+                <input id="transactionBudgetMonth" type="month" required />
+                <small class="input-help">Örneğin 31 Aralık'ta yatan maaş Ocak borçlarını karşılıyorsa burada Ocak'ı seç.</small>
+              </label>
               <label class="input-field"><span>Açıklama</span><input id="transactionDescription" maxlength="100" placeholder="Örn. Maaş, market, fatura" required /></label>
-              <div class="form-row">
+              <div class="form-row transaction-amount-row">
                 <label class="input-field"><span id="transactionAmountLabel">Tutar (₺)</span><input id="transactionAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
-                <label class="input-field"><span>Taksit sayısı</span><input id="transactionInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
+                <label id="transactionInstallmentsField" class="input-field"><span>Taksit sayısı</span><input id="transactionInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
               </div>
+              <fieldset id="transactionAmountModeField" class="input-field installment-mode">
+                <legend>Taksitli gider tutarını nasıl gireceksin?</legend>
+                <div class="radio-options">
+                  <label class="radio-option"><input type="radio" name="transactionAmountMode" value="total" checked /> Toplam tutar</label>
+                  <label class="radio-option"><input type="radio" name="transactionAmountMode" value="perInstallment" /> Taksit başına tutar</label>
+                </div>
+              </fieldset>
               <p id="installmentPreview" class="form-hint" aria-live="polite" hidden></p>
               <button id="transactionSubmit" class="primary-button" type="submit">Hareketi kaydet</button>
+              <button id="cancelTransactionEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
             </form>
-            <div class="list-heading"><h3>Son hareketler</h3><span id="transactionCount" class="count-pill">0</span></div>
-            <div id="transactionList" class="data-list"></div>
+            <div class="list-heading"><h3>Tüm işlemler</h3><span id="transactionCount" class="count-pill">0</span></div>
+            <div id="transactionList"></div>
           </article>
 
           <div class="side-stack">
@@ -113,6 +182,7 @@
                   <label class="input-field"><span>Başlangıç</span><input id="recurringStart" type="month" required /></label>
                 </div>
                 <button class="secondary-button" type="submit">Sabit gider ekle</button>
+                <button id="cancelRecurringEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
               </form>
               <div id="recurringList" class="data-list compact-list"></div>
             </article>
@@ -122,18 +192,27 @@
               <form id="plannedForm" class="entry-form compact-form">
                 <label class="input-field"><span>Açıklama</span><input id="plannedDescription" maxlength="100" placeholder="Örn. Tatil, elektronik" required /></label>
                 <div class="form-row">
-                  <label class="input-field"><span>Toplam (₺)</span><input id="plannedAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
+                  <label class="input-field"><span id="plannedAmountLabel">Toplam tutar (₺)</span><input id="plannedAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
                   <label class="input-field"><span>Taksit</span><input id="plannedInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
                 </div>
+                <fieldset class="input-field installment-mode">
+                  <legend>Harcama tutarını nasıl gireceksin?</legend>
+                  <div class="radio-options">
+                    <label class="radio-option"><input type="radio" name="plannedAmountMode" value="total" checked /> Toplam tutar</label>
+                    <label class="radio-option"><input type="radio" name="plannedAmountMode" value="perInstallment" /> Taksit başına tutar</label>
+                  </div>
+                </fieldset>
+                <p id="plannedInstallmentPreview" class="form-hint" aria-live="polite" hidden></p>
                 <label class="input-field"><span>Başlangıç ayı</span><input id="plannedStart" type="month" required /></label>
                 <button class="secondary-button" type="submit">Plana ekle</button>
+                <button id="cancelPlannedEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
               </form>
               <div id="plannedList" class="data-list compact-list"></div>
             </article>
           </div>
         </section>
 
-        <p class="disclaimer">Tutarlar yalnızca senin hesabında saklanır. Projeksiyonlar mevcut kayıtlarına göre tahmindir.</p>
+        <p class="disclaimer">Projeksiyonlar seçtiğin bütçe ayları ve mevcut kayıtlarına göre tahmindir.</p>
       </main>
     </div>
 
@@ -142,6 +221,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="app.js?v=1"></script>
+    <script src="app.js?v=4"></script>
   </body>
 </html>
