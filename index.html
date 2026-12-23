@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f4ef" />
+    <meta name="description" content="Gelirlerini, harcamalarını ve gelecek nakit akışını tek yerde takip et." />
+    <title>HesapKitap — Kişisel nakit akışı</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css?v=1" />
+  </head>
+  <body>
+    <main id="authView" class="auth-screen">
+      <section class="auth-card">
+        <div class="brand-mark" aria-hidden="true">H</div>
+        <p class="eyebrow">KİŞİSEL FİNANS</p>
+        <h1>HesapKitap</h1>
+        <p class="auth-description">Gelirini, düzenli giderlerini ve gelecek planlarını tek bir nakit akışında gör.</p>
+        <button id="signInButton" class="primary-button google-button" type="button">
+          <span class="google-g" aria-hidden="true">G</span>
+          Google ile giriş yap
+        </button>
+        <p id="firebaseSetupMessage" class="setup-message" hidden></p>
+        <p class="privacy-note">Hesabındaki finans kayıtları yalnızca sana özeldir.</p>
+      </section>
+    </main>
+
+    <div id="appView" class="app-shell" hidden>
+      <header class="topbar">
+        <a class="wordmark" href="#" aria-label="HesapKitap ana sayfa"><span class="brand-mark small">H</span>HesapKitap</a>
+        <div class="account-actions">
+          <span id="accountLabel" class="account-label"></span>
+          <button id="signOutButton" class="quiet-button" type="button">Çıkış yap</button>
+        </div>
+      </header>
+
+      <main class="dashboard">
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">NAKİT AKIŞIN</p>
+            <h1>Paranın yönünü gör.</h1>
+            <p class="subheading">Bu ay ve önümüzdeki aylarda bütçeni nelerin etkilediğini takip et.</p>
+          </div>
+          <label class="month-picker">
+            <span>Başlangıç ayı</span>
+            <input id="startMonth" type="month" />
+          </label>
+        </section>
+
+        <section class="metric-grid" aria-label="Seçili ay özeti">
+          <article class="metric-card income-metric">
+            <span class="metric-label">Toplam gelir</span>
+            <strong id="incomeTotal">₺0</strong>
+            <span id="incomeHint" class="metric-hint">Seçili ay</span>
+          </article>
+          <article class="metric-card expense-metric">
+            <span class="metric-label">Toplam çıkış</span>
+            <strong id="expenseTotal">₺0</strong>
+            <span class="metric-hint">Gider + sabit + planlanan</span>
+          </article>
+          <article class="metric-card net-metric">
+            <span class="metric-label">Ay sonu net</span>
+            <strong id="netTotal">₺0</strong>
+            <span class="metric-hint">Gelir − tüm çıkışlar</span>
+          </article>
+        </section>
+
+        <section class="panel forecast-panel">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ÖNÜMÜZDEKİ 12 AY</p>
+              <h2>Nakit akışı tahmini</h2>
+            </div>
+            <div class="chart-legend"><span><i class="legend-dot income-dot"></i>Gelir</span><span><i class="legend-dot expense-dot"></i>Çıkış</span></div>
+          </div>
+          <div class="chart-wrap">
+            <svg id="cashFlowChart" viewBox="0 0 900 250" role="img" aria-label="Aylık gelir ve gider grafiği"></svg>
+          </div>
+          <div id="forecastGrid" class="forecast-grid"></div>
+        </section>
+
+        <section class="workspace-grid">
+          <article class="panel form-panel">
+            <div class="section-heading">
+              <div><p class="eyebrow">HAREKETLER</p><h2>Gelir veya gider ekle</h2></div>
+            </div>
+            <form id="transactionForm" class="entry-form">
+              <div class="form-row">
+                <label class="input-field"><span>Tür</span><select id="transactionType"><option value="income">Gelir</option><option value="expense">Gider</option></select></label>
+                <label class="input-field"><span>Tarih</span><input id="transactionDate" type="date" required /></label>
+              </div>
+              <label class="input-field"><span>Açıklama</span><input id="transactionDescription" maxlength="100" placeholder="Örn. Maaş, market, fatura" required /></label>
+              <div class="form-row">
+                <label class="input-field"><span>Tutar (₺)</span><input id="transactionAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
+                <label class="input-field"><span>Taksit</span><input id="transactionInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
+              </div>
+              <button class="primary-button" type="submit">Hareketi kaydet</button>
+            </form>
+            <div class="list-heading"><h3>Son hareketler</h3><span id="transactionCount" class="count-pill">0</span></div>
+            <div id="transactionList" class="data-list"></div>
+          </article>
+
+          <div class="side-stack">
+            <article class="panel">
+              <div class="section-heading"><div><p class="eyebrow">HER AY TEKRARLANAN</p><h2>Sabit gider ekle</h2></div></div>
+              <form id="recurringForm" class="entry-form compact-form">
+                <label class="input-field"><span>Açıklama</span><input id="recurringDescription" maxlength="100" placeholder="Örn. Kira, internet" required /></label>
+                <div class="form-row">
+                  <label class="input-field"><span>Aylık tutar (₺)</span><input id="recurringAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
+                  <label class="input-field"><span>Başlangıç</span><input id="recurringStart" type="month" required /></label>
+                </div>
+                <button class="secondary-button" type="submit">Sabit gider ekle</button>
+              </form>
+              <div id="recurringList" class="data-list compact-list"></div>
+            </article>
+
+            <article class="panel">
+              <div class="section-heading"><div><p class="eyebrow">GELECEK PLANLARI</p><h2>Planlanan harcama</h2></div></div>
+              <form id="plannedForm" class="entry-form compact-form">
+                <label class="input-field"><span>Açıklama</span><input id="plannedDescription" maxlength="100" placeholder="Örn. Tatil, elektronik" required /></label>
+                <div class="form-row">
+                  <label class="input-field"><span>Toplam (₺)</span><input id="plannedAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
+                  <label class="input-field"><span>Taksit</span><input id="plannedInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
+                </div>
+                <label class="input-field"><span>Başlangıç ayı</span><input id="plannedStart" type="month" required /></label>
+                <button class="secondary-button" type="submit">Plana ekle</button>
+              </form>
+              <div id="plannedList" class="data-list compact-list"></div>
+            </article>
+          </div>
+        </section>
+
+        <p class="disclaimer">Tutarlar yalnızca senin hesabında saklanır. Projeksiyonlar mevcut kayıtlarına göre tahmindir.</p>
+      </main>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script src="firebase-config.js?v=1"></script>
+    <script src="app.js?v=1"></script>
+  </body>
+</html>
