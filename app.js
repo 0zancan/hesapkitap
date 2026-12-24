@@ -31,6 +31,7 @@ let workspaces = [];
 let transactions = [];
 let recurringCosts = [];
 let plannedCosts = [];
+let percentageCalculations = [];
 let outgoingInvitations = [];
 let incomingInvitations = [];
 let sharedMembers = [];
@@ -143,6 +144,18 @@ async function loadUserData() {
   transactions = transactionSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   recurringCosts = recurringSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   plannedCosts = plannedSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  if (!localPreview) {
+    try {
+      const percentageSnapshot = await collection("percentageCalculations").orderBy("createdAt", "desc").get();
+      percentageCalculations = percentageSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    } catch (error) {
+      percentageCalculations = [];
+      console.error("HesapKitap percentage calculations load error:", error);
+      showToast(error.code === "permission-denied"
+        ? "Yüzde hesapları için Firestore kuralları güncellenmeli."
+        : "Yüzde hesapları yüklenemedi. Bağlantını kontrol edip tekrar dene.");
+    }
+  }
   render();
 }
 
@@ -226,7 +239,7 @@ function updateWorkspaceAccess() {
     control.disabled = localPreview || Boolean(sharingError);
   });
 
-  document.querySelectorAll(".workspace-grid .entry-form").forEach(form => {
+  document.querySelectorAll("#transactionsView .entry-form, #recurringView .entry-form, #plannedView .entry-form, #percentageView .entry-form").forEach(form => {
     Array.from(form.elements).forEach(control => {
       control.disabled = !canEdit;
     });
@@ -285,6 +298,24 @@ function renderMetrics(forecast) {
   document.getElementById("incomeHint").textContent = monthLabel(current.month, true);
 }
 
+function renderActuals(month) {
+  const totals = transactions.reduce((result, transaction) => {
+    const date = transaction.date || "";
+    if (date.slice(0, 7) !== month || date > localDate()) return result;
+    const amount = Number(transaction.amount) || 0;
+    if (transaction.type === "income") result.income += amount;
+    else result.expenses += amount;
+    return result;
+  }, { income: 0, expenses: 0 });
+  const net = totals.income - totals.expenses;
+  document.getElementById("actualIncomeTotal").textContent = currency.format(totals.income);
+  document.getElementById("actualExpenseTotal").textContent = currency.format(totals.expenses);
+  const netElement = document.getElementById("actualNetTotal");
+  netElement.textContent = currency.format(net);
+  netElement.classList.toggle("negative", net < 0);
+  document.getElementById("actualMonthHint").textContent = monthLabel(month, true);
+}
+
 function renderChart(forecast) {
   const svg = document.getElementById("cashFlowChart");
   const width = 900;
@@ -340,21 +371,26 @@ function renderTransactions() {
       : "";
     return `
       <tr>
-        <td><span class="transaction-type ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "Gelir" : "Gider"}</span></td>
-        <td>${escapeHtml(item.date || "")}<span class="transaction-detail">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
-        <td>${escapeHtml(item.description || "Hareket")}</td>
-        <td class="numeric-cell amount-cell ${item.type === "income" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))}${installmentDetail}</td>
-        <td class="numeric-cell">${item.type === "expense" ? installments : "—"}</td>
-        <td>${canEditWorkspace() ? `<div class="table-actions">
+        <td data-label="Tür"><span class="transaction-type ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "Gelir" : "Gider"}</span></td>
+        <td data-label="Tarih / bütçe">${escapeHtml(item.date || "")}<span class="transaction-detail">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
+        <td data-label="Açıklama">${escapeHtml(item.description || "Hareket")}</td>
+        <td data-label="Tutar" class="numeric-cell amount-cell ${item.type === "income" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))}${installmentDetail}</td>
+        <td data-label="Taksit" class="numeric-cell">${item.type === "expense" ? installments : "—"}</td>
+        <td data-label="Gerçekleşti"><label class="realized-checkbox">
+          <input type="checkbox" data-realized-transaction="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.description || "Hareket")} gerçekleşti" ${item.realized === true ? "checked" : ""} ${canEditWorkspace() ? "" : "disabled"} />
+          <span>Gerçekleşti</span>
+        </label></td>
+        <td data-label="İşlemler">${canEditWorkspace() ? `<div class="table-actions">
           <button class="table-action" type="button" data-edit-collection="transactions" data-id="${escapeHtml(item.id)}">Düzenle</button>
+          <button class="table-action" type="button" data-duplicate-transaction="${escapeHtml(item.id)}">Çoğalt</button>
           <button class="table-action delete delete-entry" type="button" data-collection="transactions" data-id="${escapeHtml(item.id)}">Sil</button>
         </div>` : ""}</td>
       </tr>
     `;
   }).join("");
   list.innerHTML = `<div class="table-scroll"><table class="data-table transactions-table">
-    <thead><tr><th>Tür</th><th>Tarih / bütçe ayı</th><th>Açıklama</th><th class="numeric-cell">Tutar</th><th class="numeric-cell">Taksit</th><th></th></tr></thead>
-    <tbody>${rows || '<tr><td class="table-empty" colspan="6">Henüz işlem eklenmedi.</td></tr>'}</tbody>
+    <thead><tr><th>Tür</th><th>Tarih / bütçe ayı</th><th>Açıklama</th><th class="numeric-cell">Tutar</th><th class="numeric-cell">Taksit</th><th>Gerçekleşti</th><th></th></tr></thead>
+    <tbody>${rows || '<tr><td class="table-empty" colspan="7">Henüz işlem eklenmedi.</td></tr>'}</tbody>
   </table></div>`;
 }
 
@@ -429,14 +465,55 @@ function renderSharing() {
   `).join("");
 }
 
+function renderPercentageResults() {
+  const amount = Number(document.getElementById("percentageAmount").value);
+  const direction = document.querySelector('input[name="percentageDirection"]:checked')?.value || "increase";
+  const body = document.getElementById("percentageResultsBody");
+  document.getElementById("percentageResultsTitle").textContent =
+    document.getElementById("percentageName").value.trim() || "Hesaplama sonuçları";
+  document.getElementById("percentageResultLabel").textContent =
+    direction === "increase" ? "Artış sonrası tutar" : "Azalış sonrası tutar";
+  if (!Number.isFinite(amount) || amount <= 0) {
+    body.innerHTML = '<tr><td class="table-empty" colspan="2">Tutar girince yüzde sonuçları burada görünecek.</td></tr>';
+    return;
+  }
+  body.innerHTML = Array.from({ length: 100 }, (_, index) => {
+    const percent = index + 1;
+    const multiplier = direction === "increase" ? 1 + percent / 100 : 1 - percent / 100;
+    const result = Number((amount * multiplier).toFixed(2));
+    return `<tr><td>${percent}%</td><td class="numeric-cell amount-cell ${direction === "increase" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(result))}</td></tr>`;
+  }).join("");
+}
+
+function renderPercentageCalculations() {
+  const list = document.getElementById("percentageCalculationList");
+  list.innerHTML = percentageCalculations.length
+    ? percentageCalculations.map(item => `
+      <article class="data-row">
+        <div class="data-row-main">
+          <div class="data-row-title">${escapeHtml(item.name || "İsimsiz hesap")}</div>
+          <div class="data-row-meta">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))} · ${item.direction === "decrease" ? "Azalış" : "Artış"}</div>
+        </div>
+        <div class="row-actions">
+          <button class="table-action" type="button" data-open-percentage="${escapeHtml(item.id)}">Sonuçları gör</button>
+          ${canEditWorkspace() ? `<button class="table-action delete delete-entry" type="button" data-collection="percentageCalculations" data-id="${escapeHtml(item.id)}">Sil</button>` : ""}
+        </div>
+      </article>
+    `).join("")
+    : '<p class="empty-list">Henüz kaydedilmiş hesap yok.</p>';
+}
+
 function render() {
   const forecast = calculateForecast();
   renderMetrics(forecast);
+  renderActuals(forecast[0].month);
   renderChart(forecast);
   renderForecast(forecast);
   renderTransactions();
   renderSimpleList("recurringList", recurringCosts, "recurringCosts");
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
+  renderPercentageCalculations();
+  renderPercentageResults();
 }
 
 async function handleSubmit(event, collectionName, createRecord) {
@@ -449,6 +526,9 @@ async function handleSubmit(event, collectionName, createRecord) {
   }
   const recordData = createRecord();
   const editing = editingRecord?.collection === collectionName ? editingRecord : null;
+  if (editing && collectionName === "transactions") {
+    recordData.realized = transactions.find(item => item.id === editing.id)?.realized === true;
+  }
   if (localPreview) {
     const entries = recordsForCollection(collectionName);
     if (editing) {
@@ -464,9 +544,7 @@ async function handleSubmit(event, collectionName, createRecord) {
         ...recordData
       });
     }
-    editingRecord = null;
-    form.reset();
-    setFormDefaults(collectionName);
+    finishEntryForm(form, collectionName, editing);
     render();
     showToast(editing
       ? "Yerel önizlemede değişiklik yapıldı; bulut kaydın değişmedi."
@@ -485,9 +563,7 @@ async function handleSubmit(event, collectionName, createRecord) {
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
     }
-    editingRecord = null;
-    form.reset();
-    setFormDefaults(collectionName);
+    finishEntryForm(form, collectionName, editing);
     await loadUserData();
     showToast(editing ? "Değişiklikler kaydedildi." : "Kaydedildi.");
   } catch (error) {
@@ -498,10 +574,99 @@ async function handleSubmit(event, collectionName, createRecord) {
   }
 }
 
+function finishEntryForm(form, collectionName, wasEditing) {
+  editingRecord = null;
+  if (wasEditing) {
+    form.reset();
+    setFormDefaults(collectionName);
+    return;
+  }
+  document.getElementById({
+    transactions: "cancelTransactionEdit",
+    recurringCosts: "cancelRecurringEdit",
+    plannedCosts: "cancelPlannedEdit"
+  }[collectionName]).hidden = true;
+  if (collectionName === "transactions") updateInstallmentEntry();
+  if (collectionName === "plannedCosts") updatePlannedInstallmentEntry();
+}
+
+function resetEntryForm(collectionName) {
+  if (editingRecord?.collection === collectionName) editingRecord = null;
+  const form = document.getElementById({
+    transactions: "transactionForm",
+    recurringCosts: "recurringForm",
+    plannedCosts: "plannedForm"
+  }[collectionName]);
+  form.reset();
+  setFormDefaults(collectionName);
+}
+
+async function savePercentageCalculation(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (!form.reportValidity()) return;
+  if (!canEditWorkspace()) {
+    showToast("Bu ortak hesapta kaydetme yetkin yok.");
+    return;
+  }
+  const record = {
+    name: document.getElementById("percentageName").value.trim(),
+    amount: Number(document.getElementById("percentageAmount").value),
+    direction: document.querySelector('input[name="percentageDirection"]:checked').value
+  };
+  if (!record.name) {
+    showToast("Hesaplama için bir ad gir.");
+    return;
+  }
+  if (localPreview) {
+    percentageCalculations.unshift({
+      id: `preview-${Date.now()}-${Math.random()}`,
+      ...record,
+      createdAt: localDate()
+    });
+    renderPercentageCalculations();
+    showToast("Yerel önizlemede hesap kaydedildi; bulut verin değişmedi.");
+    return;
+  }
+  const saveButton = document.getElementById("savePercentageButton");
+  saveButton.disabled = true;
+  try {
+    await collection("percentageCalculations").add({
+      ...record,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await loadUserData();
+    showToast("Yüzde hesabı kaydedildi.");
+  } catch (error) {
+    console.error("HesapKitap percentage calculation save error:", error);
+    showToast(error.code === "permission-denied"
+      ? "Yüzde hesabı için güncel Firestore kurallarının dağıtılması gerekiyor."
+      : "Yüzde hesabı kaydedilemedi. Bağlantını kontrol edip tekrar dene.");
+  } finally {
+    saveButton.disabled = false;
+  }
+}
+
+function openPercentageCalculation(recordId) {
+  const record = percentageCalculations.find(item => item.id === recordId);
+  if (!record) {
+    showToast("Kaydedilmiş hesap bulunamadı.");
+    return;
+  }
+  document.getElementById("percentageName").value = record.name || "";
+  document.getElementById("percentageAmount").value = String(Number(record.amount) || "");
+  document.querySelectorAll('input[name="percentageDirection"]').forEach(input => {
+    input.checked = input.value === (record.direction === "decrease" ? "decrease" : "increase");
+  });
+  renderPercentageResults();
+  document.getElementById("percentageResultsPanel").scrollIntoView?.({ behavior: "smooth", block: "start" });
+}
+
 function recordsForCollection(collectionName) {
   if (collectionName === "transactions") return transactions;
   if (collectionName === "recurringCosts") return recurringCosts;
   if (collectionName === "plannedCosts") return plannedCosts;
+  if (collectionName === "percentageCalculations") return percentageCalculations;
   throw new Error(`Unknown record collection: ${collectionName}`);
 }
 
@@ -673,6 +838,42 @@ function beginEdit(collectionName, recordId) {
     updatePageView();
   }
   form.scrollIntoView?.({ behavior: "smooth", block: "center" });
+}
+
+function duplicateTransaction(recordId) {
+  if (!canEditWorkspace()) return;
+  if (editingRecord) {
+    showToast("Önce açık düzenlemeyi kaydet veya iptal et.");
+    return;
+  }
+  const record = transactions.find(item => item.id === recordId);
+  if (!record) {
+    showToast("Çoğaltılacak hareket bulunamadı.");
+    return;
+  }
+  const form = document.getElementById("transactionForm");
+  form.reset();
+  setFormDefaults("transactions");
+  const installments = Math.max(1, Number(record.installments) || 1);
+  const mode = record.installmentInputMode === "perInstallment" ? "perInstallment" : "total";
+  document.getElementById("transactionType").value = record.type || "expense";
+  document.getElementById("transactionDate").value = localDate();
+  document.getElementById("transactionBudgetMonth").value = monthInput.value || localMonth();
+  document.getElementById("transactionDescription").value = record.description || "";
+  document.getElementById("transactionInstallments").value = String(installments);
+  document.getElementById("transactionAmount").value = String(
+    mode === "perInstallment" ? (Number(record.amount) || 0) / installments : Number(record.amount) || 0
+  );
+  transactionBudgetMonthCustomized = false;
+  setAmountMode("transaction", mode);
+  updateInstallmentEntry();
+  if (window.location.hash !== "#transactions") {
+    window.location.hash = "transactions";
+    updatePageView();
+  }
+  form.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  document.getElementById("transactionDescription").focus({ preventScroll: true });
+  showToast("Hareket forma kopyalandı; yeni kayıt olarak kaydedebilirsin.");
 }
 
 function cancelEdit(collectionName) {
@@ -920,6 +1121,7 @@ async function activateWorkspace(ownerUid) {
   transactions = [];
   recurringCosts = [];
   plannedCosts = [];
+  percentageCalculations = [];
   renderWorkspaceSelector();
   updateWorkspaceAccess();
   render();
@@ -934,11 +1136,7 @@ async function activateWorkspace(ownerUid) {
 async function deleteRecord(button) {
   if (!confirm("Bu kaydı silmek istediğine emin misin?")) return;
   if (localPreview) {
-    const entries = {
-      transactions,
-      recurringCosts,
-      plannedCosts
-    }[button.dataset.collection];
+    const entries = recordsForCollection(button.dataset.collection);
     if (entries) {
       const index = entries.findIndex(entry => entry.id === button.dataset.id);
       if (index >= 0) entries.splice(index, 1);
@@ -954,6 +1152,37 @@ async function deleteRecord(button) {
   } catch (error) {
     console.error("HesapKitap delete error:", error);
     showToast("Kayıt silinemedi. Lütfen tekrar dene.");
+  }
+}
+
+async function updateTransactionRealized(input) {
+  if (!canEditWorkspace()) return;
+  const transaction = transactions.find(item => item.id === input.dataset.realizedTransaction);
+  if (!transaction) {
+    showToast("İşlem bulunamadı.");
+    return;
+  }
+  const previousValue = transaction.realized === true;
+  const realized = input.checked;
+  if (localPreview) {
+    transaction.realized = realized;
+    renderTransactions();
+    return;
+  }
+  input.disabled = true;
+  try {
+    await collection("transactions").doc(transaction.id).update({
+      realized,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    transaction.realized = realized;
+    renderTransactions();
+  } catch (error) {
+    console.error("HesapKitap transaction realization update error:", error);
+    input.checked = previousValue;
+    showToast("Gerçekleşme durumu kaydedilemedi. Lütfen tekrar dene.");
+  } finally {
+    input.disabled = false;
   }
 }
 
@@ -983,6 +1212,12 @@ function bindEvents() {
   });
   document.getElementById("inviteForm").addEventListener("submit", sendInvitation);
   document.getElementById("retrySharingButton").addEventListener("click", retrySharingData);
+  document.getElementById("percentageForm").addEventListener("submit", savePercentageCalculation);
+  document.getElementById("percentageAmount").addEventListener("input", renderPercentageResults);
+  document.getElementById("percentageName").addEventListener("input", renderPercentageResults);
+  document.querySelectorAll('input[name="percentageDirection"]').forEach(input => {
+    input.addEventListener("change", renderPercentageResults);
+  });
   document.getElementById("transactionForm").addEventListener("submit", event => handleSubmit(
     event,
     "transactions",
@@ -991,6 +1226,7 @@ function bindEvents() {
       date: document.getElementById("transactionDate").value,
       budgetMonth: document.getElementById("transactionBudgetMonth").value,
       description: document.getElementById("transactionDescription").value.trim(),
+      realized: false,
       amount: getTotalAmount(
         Number(document.getElementById("transactionAmount").value),
         document.getElementById("transactionType").value === "expense"
@@ -1049,8 +1285,12 @@ function bindEvents() {
   document.getElementById("cancelTransactionEdit").addEventListener("click", () => cancelEdit("transactions"));
   document.getElementById("cancelRecurringEdit").addEventListener("click", () => cancelEdit("recurringCosts"));
   document.getElementById("cancelPlannedEdit").addEventListener("click", () => cancelEdit("plannedCosts"));
+  document.getElementById("resetTransactionForm").addEventListener("click", () => resetEntryForm("transactions"));
+  document.getElementById("resetRecurringForm").addEventListener("click", () => resetEntryForm("recurringCosts"));
+  document.getElementById("resetPlannedForm").addEventListener("click", () => resetEntryForm("plannedCosts"));
   document.addEventListener("change", event => {
     if (event.target.matches(".member-role-select")) updateMemberRole(event.target);
+    if (event.target.matches("[data-realized-transaction]")) updateTransactionRealized(event.target);
   });
   updateInstallmentEntry();
   monthInput.addEventListener("change", () => {
@@ -1068,9 +1308,19 @@ function bindEvents() {
       if (sharingAction === "remove-member") await removeMember(id);
       return;
     }
+    const duplicateButton = event.target.closest("[data-duplicate-transaction]");
+    if (duplicateButton) {
+      duplicateTransaction(duplicateButton.dataset.duplicateTransaction);
+      return;
+    }
     const editButton = event.target.closest("[data-edit-collection]");
     if (editButton) {
       beginEdit(editButton.dataset.editCollection, editButton.dataset.id);
+      return;
+    }
+    const openPercentageButton = event.target.closest("[data-open-percentage]");
+    if (openPercentageButton) {
+      openPercentageCalculation(openPercentageButton.dataset.openPercentage);
       return;
     }
     const button = event.target.closest(".delete-entry");
@@ -1080,7 +1330,7 @@ function bindEvents() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -1113,6 +1363,7 @@ function configureFirebase() {
       transactions = [];
       recurringCosts = [];
       plannedCosts = [];
+      percentageCalculations = [];
       outgoingInvitations = [];
       incomingInvitations = [];
       sharedMembers = [];

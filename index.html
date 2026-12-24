@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=7" />
+    <link rel="stylesheet" href="styles.css?v=9" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -35,6 +35,7 @@
           <a href="#transactions" data-view-link="transactions">Hareket ekle</a>
           <a href="#recurring" data-view-link="recurring">Sabit giderler</a>
           <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
+          <a href="#percentage" data-view-link="percentage">YüzdeHesap</a>
           <a href="#sharing" data-view-link="sharing">Hesap paylaşımı</a>
         </nav>
         <div class="account-actions">
@@ -62,22 +63,44 @@
           </label>
         </section>
 
-        <section class="metric-grid" aria-label="Seçili ay özeti">
+        <section class="metric-grid" aria-label="Seçili ay projeksiyonu">
           <article class="metric-card income-metric">
-            <span class="metric-label">Toplam gelir</span>
+            <span class="metric-label">Öngörülen gelir</span>
             <strong id="incomeTotal">₺0</strong>
-            <span id="incomeHint" class="metric-hint">Seçili ay</span>
+            <span id="incomeHint" class="metric-hint">Seçili bütçe ayı</span>
           </article>
           <article class="metric-card expense-metric">
-            <span class="metric-label">Toplam çıkış</span>
+            <span class="metric-label">Öngörülen çıkış</span>
             <strong id="expenseTotal">₺0</strong>
             <span class="metric-hint">Gider + sabit + planlanan</span>
           </article>
           <article class="metric-card net-metric">
-            <span class="metric-label">Ay sonu net</span>
+            <span class="metric-label">Öngörülen ay sonu net</span>
             <strong id="netTotal">₺0</strong>
             <span class="metric-hint">Gelir − tüm çıkışlar</span>
           </article>
+        </section>
+
+        <section class="panel actuals-panel" aria-label="Gerçekleşen hareketler">
+          <div class="section-heading">
+            <div><p class="eyebrow">GERÇEKLEŞENLER</p><h2>Gelir ve gider gerçekleşmeleri</h2></div>
+            <span id="actualMonthHint" class="metric-hint"></span>
+          </div>
+          <div class="metric-grid actual-metric-grid">
+            <article class="metric-card income-metric">
+              <span class="metric-label">Gerçekleşen gelir</span>
+              <strong id="actualIncomeTotal">₺0</strong>
+            </article>
+            <article class="metric-card expense-metric">
+              <span class="metric-label">Gerçekleşen gider</span>
+              <strong id="actualExpenseTotal">₺0</strong>
+            </article>
+            <article class="metric-card net-metric">
+              <span class="metric-label">Gerçekleşen net</span>
+              <strong id="actualNetTotal">₺0</strong>
+            </article>
+          </div>
+          <p class="actuals-note">İşlem tarihi seçili ay olan kaydedilmiş gelir ve giderlerdir. Gelecek projeksiyonları bu toplama dahil değildir.</p>
         </section>
 
         <section class="panel forecast-panel">
@@ -145,6 +168,7 @@
             </fieldset>
             <p id="installmentPreview" class="form-hint" aria-live="polite" hidden></p>
             <button id="transactionSubmit" class="primary-button" type="submit">Hareketi kaydet</button>
+            <button id="resetTransactionForm" class="form-reset-button" type="button">Formu sıfırla</button>
             <button id="cancelTransactionEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
           </form>
         </section>
@@ -167,6 +191,7 @@
               <label class="input-field"><span>Başlangıç</span><input id="recurringStart" type="month" required /></label>
             </div>
             <button class="secondary-button" type="submit">Sabit gider ekle</button>
+            <button id="resetRecurringForm" class="form-reset-button" type="button">Formu sıfırla</button>
             <button id="cancelRecurringEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
           </form>
           <div id="recurringList" class="data-list compact-list"></div>
@@ -199,6 +224,7 @@
             <p id="plannedInstallmentPreview" class="form-hint" aria-live="polite" hidden></p>
             <label class="input-field"><span>Başlangıç ayı</span><input id="plannedStart" type="month" required /></label>
             <button class="secondary-button" type="submit">Plana ekle</button>
+            <button id="resetPlannedForm" class="form-reset-button" type="button">Formu sıfırla</button>
             <button id="cancelPlannedEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
           </form>
           <div id="plannedList" class="data-list compact-list"></div>
@@ -256,6 +282,46 @@
         </section>
         <p id="workspaceAccessNotice" class="sharing-message access-notice" hidden></p>
       </main>
+
+      <main id="percentageView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">YÜZDE HESAP</p>
+            <h1>Artış ve azalış senaryoları</h1>
+            <p class="subheading">Bir tutarın %1'den %100'e kadar değişmiş hâlini gör ve hesaplamalarını kaydet.</p>
+          </div>
+        </section>
+        <section class="panel form-panel form-page-panel">
+          <div class="section-heading"><div><p class="eyebrow">YENİ HESAPLAMA</p><h2>Hesaplama bilgileri</h2></div></div>
+          <form id="percentageForm" class="entry-form compact-form">
+            <label class="input-field"><span>Hesaplama adı</span><input id="percentageName" maxlength="100" placeholder="Örn. Maaş artışı" required /></label>
+            <label class="input-field"><span>Tutar (₺)</span><input id="percentageAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
+            <fieldset class="input-field installment-mode">
+              <legend>Değişim yönü</legend>
+              <div class="radio-options">
+                <label class="radio-option"><input type="radio" name="percentageDirection" value="increase" checked /> Artış</label>
+                <label class="radio-option"><input type="radio" name="percentageDirection" value="decrease" /> Azalış</label>
+              </div>
+            </fieldset>
+            <button id="savePercentageButton" class="secondary-button" type="submit">Hesabı kaydet</button>
+          </form>
+        </section>
+        <section id="percentageResultsPanel" class="panel percentage-results-panel">
+          <div class="section-heading">
+            <div><p class="eyebrow">1–100%</p><h2 id="percentageResultsTitle">Hesaplama sonuçları</h2></div>
+          </div>
+          <div class="table-scroll percentage-table-wrap">
+            <table class="data-table percentage-table">
+              <thead><tr><th>Değişim oranı</th><th id="percentageResultLabel">Artış sonrası tutar</th></tr></thead>
+              <tbody id="percentageResultsBody"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="section-heading"><div><p class="eyebrow">KAYITLARIN</p><h2>Kaydedilmiş hesaplamalar</h2></div></div>
+          <div id="percentageCalculationList" class="data-list compact-list"></div>
+        </section>
+      </main>
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -263,6 +329,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="app.js?v=7"></script>
+    <script src="app.js?v=9"></script>
   </body>
 </html>

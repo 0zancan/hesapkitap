@@ -22,9 +22,11 @@ Financial documents remain beneath the account owner's `users/{uid}` path. The o
 
 Cloud invitations and shared access require both `firestore.rules` and `firestore.indexes.json` to be deployed. The `members.memberUid` collection-group index powers the list of accounts shared with a signed-in user.
 
-The home page focuses on cash-flow metrics, the 12-month forecast, and all transactions in a table. Transaction entry, recurring costs, planned expenses, and account sharing each have their own page. Expenses can be entered as either a total split across installments or a per-installment amount multiplied by the number of installments. Transactions, recurring costs, and planned costs can be edited.
+The home page focuses on cash-flow metrics, realized income and expenses, the 12-month forecast, and all transactions in a table. Transaction entry, recurring costs, planned expenses, percentage calculations, and account sharing each have their own page. Transactions can be duplicated, and new-entry forms retain their values until explicitly reset. Expenses can be entered as either a total split across installments or a per-installment amount multiplied by the number of installments. Transactions have a "Gerçekleşti" checkbox for personal tracking; changing it only stores that status and does not affect totals or projections. YüzdeHesap shows 1%–100% increase or decrease scenarios for an amount and lets the user save and revisit named calculations.
 
-On `localhost` or `127.0.0.1`, newly added, edited, or deleted financial records stay in the current browser tab and do not change Firestore data. Sharing actions are disabled in local preview.
+To enable cloud-saved percentage calculations, deploy the updated `firestore.rules` alongside the app.
+
+On `localhost` or `127.0.0.1`, newly added, edited, or deleted records stay in the current browser tab and do not change Firestore data. Percentage calculations saved in local preview are also temporary and are not written to Firestore. Sharing actions are disabled in local preview.
 
 ## GitHub Pages
 
