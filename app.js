@@ -320,7 +320,7 @@ function calculateForecast() {
       }
       const amount = transactionExpenseForMonth(transaction, month);
       expenses += amount;
-      if (transaction.realized === true) realizedExpenses += amount;
+      if (isTransactionRealizedForMonth(transaction, month)) realizedExpenses += amount;
     });
 
     recurringCosts.forEach(cost => {
@@ -352,6 +352,39 @@ function transactionExpenseForMonth(transaction, month) {
   return (Number(transaction.amount) || 0) / installmentCount;
 }
 
+function transactionInstallmentMonths(transaction) {
+  if (transaction.type !== "expense") return [];
+  const startMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
+  if (!isValidMonth(startMonth)) return [];
+  const installmentCount = Math.max(1, Number(transaction.installments) || 1);
+  return Array.from({ length: installmentCount }, (_, index) => monthOffset(startMonth, index));
+}
+
+function realizedMonthsForTransaction(transaction) {
+  if (Array.isArray(transaction.realizedMonths)) {
+    return transaction.realizedMonths.filter(isValidMonth);
+  }
+  if (transaction.type === "expense" && transaction.realized === true) {
+    return transactionInstallmentMonths(transaction).slice(0, 1);
+  }
+  return [];
+}
+
+function isTransactionRealizedForMonth(transaction, month) {
+  if (transaction.type === "expense" && Number(transaction.installments) > 1) {
+    return realizedMonthsForTransaction(transaction).includes(month);
+  }
+  return transaction.realized === true;
+}
+
+function isTransactionFullyRealized(transaction) {
+  if (transaction.type === "expense" && Number(transaction.installments) > 1) {
+    const months = transactionInstallmentMonths(transaction);
+    return months.length > 0 && months.every(month => isTransactionRealizedForMonth(transaction, month));
+  }
+  return transaction.realized === true;
+}
+
 function renderMonthlyCash(syncInput = true) {
   const month = monthInput.value || localMonth();
   const input = document.getElementById("monthlyCashInput");
@@ -363,7 +396,7 @@ function renderMonthlyCash(syncInput = true) {
     if (transaction.type === "income") return;
     const amount = transactionExpenseForMonth(transaction, month);
     expenses += amount;
-    if (transaction.realized === true) realizedExpenses += amount;
+    if (isTransactionRealizedForMonth(transaction, month)) realizedExpenses += amount;
   });
   const waitingExpenses = expenses - realizedExpenses;
   const income = totalCash + realizedExpenses;
@@ -525,7 +558,9 @@ function renderTransactionMonthOptions() {
   const select = document.getElementById("transactionMonthFilter");
   const selectedMonth = select.value || "all";
   const months = [...new Set(transactions
-    .map(transactionBudgetMonth)
+    .flatMap(item => item.type === "expense"
+      ? transactionInstallmentMonths(item)
+      : [transactionBudgetMonth(item)])
     .filter(isValidMonth))]
     .sort((a, b) => b.localeCompare(a));
   select.innerHTML = `<option value="all">Tüm aylar</option>${months.map(month =>
@@ -540,8 +575,12 @@ function renderTransactions() {
   const selectedMonth = document.getElementById("transactionMonthFilter").value;
   const hideRealized = document.getElementById("hideRealizedTransactions").checked;
   const visibleTransactions = transactions
-    .filter(item => selectedMonth === "all" || transactionBudgetMonth(item) === selectedMonth)
-    .filter(item => !hideRealized || item.realized !== true)
+    .filter(item => selectedMonth === "all" || (item.type === "expense"
+      ? transactionInstallmentMonths(item).includes(selectedMonth)
+      : transactionBudgetMonth(item) === selectedMonth))
+    .filter(item => !hideRealized || (selectedMonth === "all"
+      ? !isTransactionFullyRealized(item)
+      : !isTransactionRealizedForMonth(item, selectedMonth)))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   document.getElementById("transactionCount").textContent = visibleTransactions.length;
   const rows = visibleTransactions.map(item => {
@@ -551,6 +590,20 @@ function renderTransactions() {
     const installmentDetail = item.type === "expense" && installments > 1
       ? `<span class="transaction-detail">${installments} taksit × ${escapeHtml(installmentCurrency.format((Number(item.amount) || 0) / installments))}/ay</span>`
       : "";
+    const installmentMonths = item.type === "expense" && installments > 1
+      ? transactionInstallmentMonths(item).filter(month => selectedMonth === "all" || month === selectedMonth)
+      : [];
+    const realizedControl = installmentMonths.length
+      ? `<div class="installment-realization-list">${installmentMonths.map(month => `
+          <label class="realized-checkbox installment-realized-checkbox">
+            <input type="checkbox" data-realized-installment="${escapeHtml(item.id)}" data-installment-month="${escapeHtml(month)}" aria-label="${escapeHtml(item.description || "Hareket")} ${escapeHtml(monthLabel(month, true))} taksiti gerçekleşti" ${isTransactionRealizedForMonth(item, month) ? "checked" : ""} ${canEditWorkspace() ? "" : "disabled"} />
+            <span>${escapeHtml(monthLabel(month, true))} · ${escapeHtml(installmentCurrency.format((Number(item.amount) || 0) / installments))}</span>
+          </label>
+        `).join("")}</div>`
+      : `<label class="realized-checkbox">
+          <input type="checkbox" data-realized-transaction="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.description || "Hareket")} gerçekleşti" ${item.realized === true ? "checked" : ""} ${canEditWorkspace() ? "" : "disabled"} />
+          <span>Gerçekleşti</span>
+        </label>`;
     return `
       <tr>
         <td data-label="Tür"><span class="transaction-type ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "Gelir" : "Gider"}</span></td>
@@ -558,10 +611,7 @@ function renderTransactions() {
         <td data-label="Açıklama">${escapeHtml(item.description || "Hareket")}</td>
         <td data-label="Tutar" class="numeric-cell amount-cell ${item.type === "income" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))}${installmentDetail}</td>
         <td data-label="Taksit" class="numeric-cell">${item.type === "expense" ? installments : "—"}</td>
-        <td data-label="Gerçekleşti"><label class="realized-checkbox">
-          <input type="checkbox" data-realized-transaction="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.description || "Hareket")} gerçekleşti" ${item.realized === true ? "checked" : ""} ${canEditWorkspace() ? "" : "disabled"} />
-          <span>Gerçekleşti</span>
-        </label></td>
+        <td data-label="Gerçekleşti">${realizedControl}</td>
         <td data-label="İşlemler">${canEditWorkspace() ? `<div class="table-actions">
           <button class="table-action" type="button" data-edit-collection="transactions" data-id="${escapeHtml(item.id)}">Düzenle</button>
           <button class="table-action" type="button" data-duplicate-transaction="${escapeHtml(item.id)}">Çoğalt</button>
@@ -743,7 +793,21 @@ async function handleSubmit(event, collectionName, createRecord) {
   const recordData = createRecord();
   const editing = editingRecord?.collection === collectionName ? editingRecord : null;
   if (editing && collectionName === "transactions") {
-    recordData.realized = transactions.find(item => item.id === editing.id)?.realized === true;
+    const existing = transactions.find(item => item.id === editing.id);
+    if (existing && recordData.type === "expense" && recordData.installments > 1) {
+      const scheduledMonths = transactionInstallmentMonths(recordData);
+      recordData.realizedMonths = realizedMonthsForTransaction(existing)
+        .filter(month => scheduledMonths.includes(month));
+      recordData.realized = false;
+    } else if (existing && recordData.type === "expense") {
+      recordData.realized = realizedMonthsForTransaction(existing).includes(
+        recordData.budgetMonth || recordData.date?.slice(0, 7)
+      );
+      delete recordData.realizedMonths;
+    } else {
+      recordData.realized = existing?.realized === true;
+      delete recordData.realizedMonths;
+    }
   }
   if (localPreview) {
     const entries = recordsForCollection(collectionName);
@@ -1384,8 +1448,7 @@ async function updateTransactionRealized(input) {
   const realized = input.checked;
   if (localPreview) {
     transaction.realized = realized;
-    renderTransactions();
-    renderMonthlyCash();
+    render();
     return;
   }
   input.disabled = true;
@@ -1395,12 +1458,50 @@ async function updateTransactionRealized(input) {
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     });
     transaction.realized = realized;
-    renderTransactions();
-    renderMonthlyCash();
+    render();
   } catch (error) {
     console.error("HesapKitap transaction realization update error:", error);
     input.checked = previousValue;
     showToast("Gerçekleşme durumu kaydedilemedi. Lütfen tekrar dene.");
+  } finally {
+    input.disabled = false;
+  }
+}
+
+async function updateTransactionInstallmentRealized(input) {
+  if (!canEditWorkspace()) return;
+  const transaction = transactions.find(item => item.id === input.dataset.realizedInstallment);
+  const month = input.dataset.installmentMonth;
+  if (!transaction || !isValidMonth(month) || !transactionInstallmentMonths(transaction).includes(month)) {
+    showToast("Taksit bilgisi bulunamadı.");
+    renderTransactions();
+    return;
+  }
+  const previousMonths = realizedMonthsForTransaction(transaction);
+  const realizedMonths = input.checked
+    ? [...new Set([...previousMonths, month])]
+    : previousMonths.filter(realizedMonth => realizedMonth !== month);
+  const previousValue = previousMonths.includes(month);
+  if (localPreview) {
+    transaction.realizedMonths = realizedMonths;
+    transaction.realized = false;
+    render();
+    return;
+  }
+  input.disabled = true;
+  try {
+    await collection("transactions").doc(transaction.id).update({
+      realized: false,
+      realizedMonths,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    transaction.realized = false;
+    transaction.realizedMonths = realizedMonths;
+    render();
+  } catch (error) {
+    console.error("HesapKitap installment realization update error:", error);
+    input.checked = previousValue;
+    showToast("Taksit gerçekleşme durumu kaydedilemedi. Lütfen tekrar dene.");
   } finally {
     input.disabled = false;
   }
@@ -1519,6 +1620,7 @@ function bindEvents() {
   document.addEventListener("change", event => {
     if (event.target.matches(".member-role-select")) updateMemberRole(event.target);
     if (event.target.matches("[data-realized-transaction]")) updateTransactionRealized(event.target);
+    if (event.target.matches("[data-realized-installment]")) updateTransactionInstallmentRealized(event.target);
   });
   updateInstallmentEntry();
   monthInput.addEventListener("change", () => {
