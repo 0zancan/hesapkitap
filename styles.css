@@ -65,6 +65,12 @@ h1, h2, h3, p { margin-top: 0; }
 .actual-metric-grid { margin: 14px 0 0; gap: 10px; }
 .actual-metric-grid .metric-card { min-height: 98px; padding: 15px 18px; }
 .actuals-note { margin: 12px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.monthly-cash-panel { margin-bottom: 16px; padding: 20px 24px; }
+.cash-balance-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 14px 0 0; }
+.monthly-cash-field { display: grid; gap: 8px; }
+.monthly-cash-input { width: 100%; height: 44px; padding: 0 11px; border: 1px solid var(--line); border-radius: 9px; outline: 0; background: #fff; color: var(--ink); font-size: 16px; font-weight: 700; }
+.monthly-cash-input:focus { border-color: #9bb9a5; box-shadow: 0 0 0 3px rgba(45,118,84,.08); }
+.monthly-cash-note { margin: 12px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
 .metric-label { color: var(--muted); font-size: 11px; font-weight: 700; }
 .metric-card strong { margin-top: 8px; font-family: Manrope, sans-serif; font-size: clamp(23px, 3vw, 31px); letter-spacing: -.05em; }
 .metric-hint { margin-top: 6px; color: #9aa39d; font-size: 10px; }
@@ -223,6 +229,12 @@ h1, h2, h3, p { margin-top: 0; }
   .actual-metric-grid .metric-card { min-height: 90px; padding: 13px; }
   .actual-metric-grid .metric-card:last-child { grid-column: 1 / -1; }
   .actuals-note { font-size: 10px; }
+  .monthly-cash-panel { padding: 17px 14px; }
+  .cash-balance-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cash-balance-grid .cash-input-card, .cash-balance-grid .metric-card:last-child { grid-column: 1 / -1; }
+  .cash-balance-grid .metric-card { min-height: 96px; padding: 13px; }
+  .cash-balance-grid .cash-input-card { min-height: 124px; }
+  .monthly-cash-note { font-size: 10px; }
   .section-heading h2 { font-size: 15px; }
   .chart-wrap { height: 190px; margin: 10px -5px 0; }
   .chart-legend { gap: 8px; font-size: 9px; }

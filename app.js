@@ -32,6 +32,10 @@ let transactions = [];
 let recurringCosts = [];
 let plannedCosts = [];
 let percentageCalculations = [];
+let monthlyCashByMonth = {};
+const monthlyCashStatuses = new Map();
+const monthlyCashSaveTimers = new Map();
+const monthlyCashWriteQueues = new Map();
 let outgoingInvitations = [];
 let incomingInvitations = [];
 let sharedMembers = [];
@@ -155,6 +159,19 @@ async function loadUserData() {
         ? "Yüzde hesapları için Firestore kuralları güncellenmeli."
         : "Yüzde hesapları yüklenemedi. Bağlantını kontrol edip tekrar dene.");
     }
+    try {
+      const monthlyCashSnapshot = await collection("monthlyCash").get();
+      monthlyCashByMonth = Object.fromEntries(monthlyCashSnapshot.docs.map(doc => [
+        doc.id,
+        Number(doc.data().amount) || 0
+      ]));
+    } catch (error) {
+      monthlyCashByMonth = {};
+      console.error("HesapKitap monthly cash load error:", error);
+      showToast(error.code === "permission-denied"
+        ? "Aylık nakit için Firestore kurallarının güncellenmesi gerekiyor."
+        : "Aylık nakit bilgisi yüklenemedi. Bağlantını kontrol edip tekrar dene.");
+    }
   }
   render();
 }
@@ -218,7 +235,7 @@ function updateWorkspaceAccess() {
 
   previewNotice.hidden = !localPreview;
   previewNotice.textContent = localPreview
-    ? "Yerel önizleme: yeni hareketler yalnızca bu sekmede tutulur; bulut verin değiştirilmez. Davet ve yetki işlemleri yerel önizlemede kapalıdır."
+    ? "Yerel önizleme: yeni hareketler, yüzde hesapları ve aylık nakit yalnızca bu sekmede tutulur; bulut verin değiştirilmez. Davet ve yetki işlemleri kapalıdır."
     : "";
   roleBadge.textContent = personalWorkspace
     ? "Kişisel hesap"
@@ -244,6 +261,7 @@ function updateWorkspaceAccess() {
       control.disabled = !canEdit;
     });
   });
+  document.getElementById("monthlyCashInput").disabled = !canEdit;
   updateInstallmentEntry();
   renderSharing();
 }
@@ -256,18 +274,12 @@ function calculateForecast() {
     let expenses = 0;
 
     transactions.forEach(transaction => {
-      const transactionMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
       if (transaction.type === "income") {
+        const transactionMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
         if (transactionMonth === month) income += Number(transaction.amount) || 0;
         return;
       }
-      if (!transactionMonth || transactionMonth > month) return;
-      const installmentCount = Math.max(1, Number(transaction.installments) || 1);
-      const installmentIndex = (Number(month.slice(0, 4)) - Number(transactionMonth.slice(0, 4))) * 12
-        + Number(month.slice(5, 7)) - Number(transactionMonth.slice(5, 7));
-      if (installmentIndex >= 0 && installmentIndex < installmentCount) {
-        expenses += (Number(transaction.amount) || 0) / installmentCount;
-      }
+      expenses += transactionExpenseForMonth(transaction, month);
     });
 
     recurringCosts.forEach(cost => {
@@ -296,6 +308,138 @@ function renderMetrics(forecast) {
   net.textContent = currency.format(current.net);
   net.classList.toggle("negative", current.net < 0);
   document.getElementById("incomeHint").textContent = monthLabel(current.month, true);
+}
+
+function transactionExpenseForMonth(transaction, month) {
+  const transactionMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
+  if (!transactionMonth || transactionMonth > month) return 0;
+  const installmentCount = Math.max(1, Number(transaction.installments) || 1);
+  const installmentIndex = (Number(month.slice(0, 4)) - Number(transactionMonth.slice(0, 4))) * 12
+    + Number(month.slice(5, 7)) - Number(transactionMonth.slice(5, 7));
+  if (installmentIndex < 0 || installmentIndex >= installmentCount) return 0;
+  return (Number(transaction.amount) || 0) / installmentCount;
+}
+
+function renderMonthlyCash(syncInput = true) {
+  const month = monthInput.value || localMonth();
+  const input = document.getElementById("monthlyCashInput");
+  const queueKey = `${activeWorkspaceUid}:${month}`;
+  const totalCash = Number(monthlyCashByMonth[month]) || 0;
+  let expenses = 0;
+  let realizedExpenses = 0;
+  transactions.forEach(transaction => {
+    if (transaction.type === "income") return;
+    const amount = transactionExpenseForMonth(transaction, month);
+    expenses += amount;
+    if (transaction.realized === true) realizedExpenses += amount;
+  });
+  const waitingExpenses = expenses - realizedExpenses;
+  const income = totalCash + realizedExpenses;
+  const net = income - expenses;
+  if (syncInput) input.value = monthlyCashByMonth[month] == null ? "" : String(totalCash);
+  document.getElementById("monthlyCashMonth").textContent = monthLabel(month, true);
+  document.getElementById("monthlyCashIncome").textContent = installmentCurrency.format(income);
+  document.getElementById("monthlyCashIncomeDetail").textContent =
+    `Toplam nakit ${installmentCurrency.format(totalCash)} + ödenmiş gider ${installmentCurrency.format(realizedExpenses)}`;
+  document.getElementById("monthlyCashExpenses").textContent = installmentCurrency.format(expenses);
+  document.getElementById("monthlyCashExpensesDetail").textContent =
+    `Ödenmiş ${installmentCurrency.format(realizedExpenses)} + bekleyen ${installmentCurrency.format(waitingExpenses)}`;
+  const netElement = document.getElementById("monthlyCashNet");
+  netElement.textContent = installmentCurrency.format(net);
+  netElement.classList.toggle("negative", net < 0);
+  document.getElementById("monthlyCashSaveStatus").textContent = monthlyCashStatuses.get(queueKey)
+    || (localPreview
+      ? "Yerel önizlemede, bu sekme açıkken saklanır."
+      : monthlyCashByMonth[month] == null
+        ? "Gerçekleşmiş giderler düşüldükten sonra kalan nakdi gir."
+        : "Kaydedildi.");
+}
+
+function setMonthlyCashStatus(message, ownerUid, month) {
+  const queueKey = `${ownerUid}:${month}`;
+  monthlyCashStatuses.set(queueKey, message);
+  if (activeWorkspaceUid !== ownerUid || (monthInput.value || localMonth()) !== month) return;
+  document.getElementById("monthlyCashSaveStatus").textContent = message;
+}
+
+async function persistMonthlyCash(ownerUid, month, amount) {
+  if (localPreview) {
+    setMonthlyCashStatus("Yerel önizlemede, bu sekme açıkken saklanır.", ownerUid, month);
+    return;
+  }
+  const queueKey = `${ownerUid}:${month}`;
+  const previousWrite = monthlyCashWriteQueues.get(queueKey) || Promise.resolve();
+  const writeUpdate = () => db.collection("users").doc(ownerUid).collection("monthlyCash").doc(month).set({
+    month,
+    amount,
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }, { merge: true });
+  const write = previousWrite.then(writeUpdate, writeUpdate);
+  monthlyCashWriteQueues.set(queueKey, write);
+  setMonthlyCashStatus("Kaydediliyor…", ownerUid, month);
+  try {
+    await write;
+    if (monthlyCashWriteQueues.get(queueKey) === write) {
+      setMonthlyCashStatus("Kaydedildi.", ownerUid, month);
+    }
+  } catch (error) {
+    console.error("HesapKitap monthly cash save error:", error);
+    if (monthlyCashWriteQueues.get(queueKey) === write) {
+      setMonthlyCashStatus("Kaydedilemedi.", ownerUid, month);
+      showToast(error.code === "permission-denied"
+        ? "Aylık nakit için Firestore kurallarının dağıtılması gerekiyor."
+        : "Aylık nakit kaydedilemedi. Bağlantını kontrol edip tekrar dene.");
+    }
+  } finally {
+    if (monthlyCashWriteQueues.get(queueKey) === write) monthlyCashWriteQueues.delete(queueKey);
+  }
+}
+
+function scheduleMonthlyCashSave(month, amount) {
+  const ownerUid = activeWorkspaceUid;
+  if (!ownerUid || !canEditWorkspace()) return;
+  const queueKey = `${ownerUid}:${month}`;
+  clearTimeout(monthlyCashSaveTimers.get(queueKey)?.timer);
+  if (localPreview) {
+    setMonthlyCashStatus("Yerel önizlemede, bu sekme açıkken saklanır.", ownerUid, month);
+    return;
+  }
+  setMonthlyCashStatus("Değişiklik bekliyor…", ownerUid, month);
+  const timer = setTimeout(() => {
+    monthlyCashSaveTimers.delete(queueKey);
+    persistMonthlyCash(ownerUid, month, amount);
+  }, 600);
+  monthlyCashSaveTimers.set(queueKey, { timer, ownerUid, month, amount });
+}
+
+function flushMonthlyCashSave(month) {
+  const queueKey = `${activeWorkspaceUid}:${month}`;
+  const pending = monthlyCashSaveTimers.get(queueKey);
+  if (!pending) return Promise.resolve();
+  clearTimeout(pending.timer);
+  monthlyCashSaveTimers.delete(queueKey);
+  return persistMonthlyCash(pending.ownerUid, pending.month, pending.amount);
+}
+
+async function flushAllMonthlyCashSaves() {
+  const pendingSaves = Array.from(monthlyCashSaveTimers.values());
+  pendingSaves.forEach(pending => {
+    clearTimeout(pending.timer);
+    monthlyCashSaveTimers.delete(`${pending.ownerUid}:${pending.month}`);
+  });
+  await Promise.all(pendingSaves.map(pending =>
+    persistMonthlyCash(pending.ownerUid, pending.month, pending.amount)
+  ));
+}
+
+function handleMonthlyCashInput(event) {
+  const month = monthInput.value || localMonth();
+  const rawAmount = event.currentTarget.value;
+  const amount = Number(rawAmount);
+  if (rawAmount !== "" && (!Number.isFinite(amount) || amount < 0)) return;
+  monthlyCashByMonth[month] = amount;
+  renderMonthlyCash(false);
+  scheduleMonthlyCashSave(month, amount);
 }
 
 function renderActuals(month) {
@@ -507,6 +651,7 @@ function render() {
   const forecast = calculateForecast();
   renderMetrics(forecast);
   renderActuals(forecast[0].month);
+  renderMonthlyCash();
   renderChart(forecast);
   renderForecast(forecast);
   renderTransactions();
@@ -1122,6 +1267,8 @@ async function activateWorkspace(ownerUid) {
   recurringCosts = [];
   plannedCosts = [];
   percentageCalculations = [];
+  monthlyCashByMonth = {};
+  monthlyCashStatuses.clear();
   renderWorkspaceSelector();
   updateWorkspaceAccess();
   render();
@@ -1167,6 +1314,7 @@ async function updateTransactionRealized(input) {
   if (localPreview) {
     transaction.realized = realized;
     renderTransactions();
+    renderMonthlyCash();
     return;
   }
   input.disabled = true;
@@ -1177,6 +1325,7 @@ async function updateTransactionRealized(input) {
     });
     transaction.realized = realized;
     renderTransactions();
+    renderMonthlyCash();
   } catch (error) {
     console.error("HesapKitap transaction realization update error:", error);
     input.checked = previousValue;
@@ -1200,6 +1349,7 @@ function bindEvents() {
   });
   document.getElementById("signOutButton").addEventListener("click", async () => {
     try {
+      await flushAllMonthlyCashSaves();
       await auth.signOut();
       showToast("Çıkış yapıldı.");
     } catch (error) {
@@ -1288,6 +1438,10 @@ function bindEvents() {
   document.getElementById("resetTransactionForm").addEventListener("click", () => resetEntryForm("transactions"));
   document.getElementById("resetRecurringForm").addEventListener("click", () => resetEntryForm("recurringCosts"));
   document.getElementById("resetPlannedForm").addEventListener("click", () => resetEntryForm("plannedCosts"));
+  document.getElementById("monthlyCashInput").addEventListener("input", handleMonthlyCashInput);
+  document.getElementById("monthlyCashInput").addEventListener("change", () => {
+    flushMonthlyCashSave(monthInput.value || localMonth());
+  });
   document.addEventListener("change", event => {
     if (event.target.matches(".member-role-select")) updateMemberRole(event.target);
     if (event.target.matches("[data-realized-transaction]")) updateTransactionRealized(event.target);
@@ -1364,6 +1518,8 @@ function configureFirebase() {
       recurringCosts = [];
       plannedCosts = [];
       percentageCalculations = [];
+      monthlyCashByMonth = {};
+      monthlyCashStatuses.clear();
       outgoingInvitations = [];
       incomingInvitations = [];
       sharedMembers = [];

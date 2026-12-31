@@ -22,11 +22,11 @@ Financial documents remain beneath the account owner's `users/{uid}` path. The o
 
 Cloud invitations and shared access require both `firestore.rules` and `firestore.indexes.json` to be deployed. The `members.memberUid` collection-group index powers the list of accounts shared with a signed-in user.
 
-The home page focuses on cash-flow metrics, realized income and expenses, the 12-month forecast, and all transactions in a table. Transaction entry, recurring costs, planned expenses, percentage calculations, and account sharing each have their own page. Transactions can be duplicated, and new-entry forms retain their values until explicitly reset. Expenses can be entered as either a total split across installments or a per-installment amount multiplied by the number of installments. Transactions have a "Gerçekleşti" checkbox for personal tracking; changing it only stores that status and does not affect totals or projections. YüzdeHesap shows 1%–100% increase or decrease scenarios for an amount and lets the user save and revisit named calculations.
+The home page focuses on cash-flow metrics, realized income and expenses, the 12-month forecast, and all transactions in a table. Transaction entry, recurring costs, planned expenses, percentage calculations, and account sharing each have their own page. Transactions can be duplicated, and new-entry forms retain their values until explicitly reset. Expenses can be entered as either a total split across installments or a per-installment amount multiplied by the number of installments. The home page also has a per-month total-cash input and a net-remaining summary. The entered cash is the balance after paid expenses; checked expenses are added back to the summary's income and counted in total expenses, so net remaining equals entered cash minus unchecked expenses. The checkbox does not alter the 12-month forecast or the existing actuals summary. YüzdeHesap shows 1%–100% increase or decrease scenarios for an amount and lets the user save and revisit named calculations.
 
-To enable cloud-saved percentage calculations, deploy the updated `firestore.rules` alongside the app.
+To enable cloud-saved percentage calculations and monthly cash balances, deploy the updated `firestore.rules` alongside the app.
 
-On `localhost` or `127.0.0.1`, newly added, edited, or deleted records stay in the current browser tab and do not change Firestore data. Percentage calculations saved in local preview are also temporary and are not written to Firestore. Sharing actions are disabled in local preview.
+On `localhost` or `127.0.0.1`, newly added, edited, or deleted records, percentage calculations, and monthly cash balances stay in the current browser tab and do not change Firestore data. Sharing actions are disabled in local preview.
 
 ## GitHub Pages
 

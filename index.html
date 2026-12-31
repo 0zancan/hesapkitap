@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=9" />
+    <link rel="stylesheet" href="styles.css?v=10" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -101,6 +101,37 @@
             </article>
           </div>
           <p class="actuals-note">İşlem tarihi seçili ay olan kaydedilmiş gelir ve giderlerdir. Gelecek projeksiyonları bu toplama dahil değildir.</p>
+        </section>
+
+        <section class="panel monthly-cash-panel" aria-label="Seçili ay nakit durumu">
+          <div class="section-heading">
+            <div><p class="eyebrow">AYLIK BAKİYE</p><h2><span id="monthlyCashMonth"></span> nakit durumu</h2></div>
+          </div>
+          <div class="metric-grid cash-balance-grid">
+            <article class="metric-card cash-input-card">
+              <label class="monthly-cash-field" for="monthlyCashInput">
+                <span class="metric-label">Toplam Nakit</span>
+                <input id="monthlyCashInput" class="monthly-cash-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" />
+              </label>
+              <span id="monthlyCashSaveStatus" class="metric-hint" role="status" aria-live="polite">Gerçekleşmiş giderler düşüldükten sonra kalan nakdi gir.</span>
+            </article>
+            <article class="metric-card income-metric">
+              <span class="metric-label">Gelir hesabı</span>
+              <strong id="monthlyCashIncome">₺0</strong>
+              <span id="monthlyCashIncomeDetail" class="metric-hint">Toplam nakit + ödenmiş gider</span>
+            </article>
+            <article class="metric-card expense-metric">
+              <span class="metric-label">Hareket giderleri</span>
+              <strong id="monthlyCashExpenses">₺0</strong>
+              <span id="monthlyCashExpensesDetail" class="metric-hint">Ödenmiş + bekleyen gider</span>
+            </article>
+            <article class="metric-card net-metric">
+              <span class="metric-label">Net kalan</span>
+              <strong id="monthlyCashNet">₺0</strong>
+              <span class="metric-hint">Gelir hesabı − toplam gider</span>
+            </article>
+          </div>
+          <p class="monthly-cash-note">İşaretli giderler hem gelir hesabına eklenir hem toplam giderde tutulur. Böylece net kalan, toplam nakitten yalnızca henüz işaretlenmemiş giderler düşülerek hesaplanır.</p>
         </section>
 
         <section class="panel forecast-panel">
@@ -329,6 +360,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="app.js?v=9"></script>
+    <script src="app.js?v=10"></script>
   </body>
 </html>
