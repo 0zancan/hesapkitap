@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=10" />
+    <link rel="stylesheet" href="styles.css?v=11" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -51,56 +51,15 @@
       <p id="localPreviewNotice" class="sharing-message local-preview-notice" hidden></p>
 
       <main id="dashboardView" class="dashboard view-page">
-        <section class="page-heading">
-          <div>
-            <p class="eyebrow">NAKİT AKIŞIN</p>
-            <h1>Paranın yönünü gör.</h1>
-            <p class="subheading">Bu ay ve önümüzdeki aylarda bütçeni nelerin etkilediğini takip et.</p>
-          </div>
+        <section class="dashboard-toolbar">
           <label class="month-picker">
             <span>Başlangıç ayı</span>
             <input id="startMonth" type="month" />
           </label>
-        </section>
-
-        <section class="metric-grid" aria-label="Seçili ay projeksiyonu">
-          <article class="metric-card income-metric">
-            <span class="metric-label">Öngörülen gelir</span>
-            <strong id="incomeTotal">₺0</strong>
-            <span id="incomeHint" class="metric-hint">Seçili bütçe ayı</span>
-          </article>
-          <article class="metric-card expense-metric">
-            <span class="metric-label">Öngörülen çıkış</span>
-            <strong id="expenseTotal">₺0</strong>
-            <span class="metric-hint">Gider + sabit + planlanan</span>
-          </article>
-          <article class="metric-card net-metric">
-            <span class="metric-label">Öngörülen ay sonu net</span>
-            <strong id="netTotal">₺0</strong>
-            <span class="metric-hint">Gelir − tüm çıkışlar</span>
-          </article>
-        </section>
-
-        <section class="panel actuals-panel" aria-label="Gerçekleşen hareketler">
-          <div class="section-heading">
-            <div><p class="eyebrow">GERÇEKLEŞENLER</p><h2>Gelir ve gider gerçekleşmeleri</h2></div>
-            <span id="actualMonthHint" class="metric-hint"></span>
+          <div class="start-month-actions">
+            <button id="saveStartMonthButton" class="save-default-month-button" type="button">Varsayılan ayı kaydet</button>
+            <span id="startMonthSaveStatus" class="metric-hint" role="status" aria-live="polite">Seçtiğin ayı varsayılan yapmak için kaydet.</span>
           </div>
-          <div class="metric-grid actual-metric-grid">
-            <article class="metric-card income-metric">
-              <span class="metric-label">Gerçekleşen gelir</span>
-              <strong id="actualIncomeTotal">₺0</strong>
-            </article>
-            <article class="metric-card expense-metric">
-              <span class="metric-label">Gerçekleşen gider</span>
-              <strong id="actualExpenseTotal">₺0</strong>
-            </article>
-            <article class="metric-card net-metric">
-              <span class="metric-label">Gerçekleşen net</span>
-              <strong id="actualNetTotal">₺0</strong>
-            </article>
-          </div>
-          <p class="actuals-note">İşlem tarihi seçili ay olan kaydedilmiş gelir ve giderlerdir. Gelecek projeksiyonları bu toplama dahil değildir.</p>
         </section>
 
         <section class="panel monthly-cash-panel" aria-label="Seçili ay nakit durumu">
@@ -158,7 +117,19 @@
         <section class="panel transactions-panel">
           <div class="section-heading">
             <div><p class="eyebrow">HAREKETLER</p><h2>Tüm işlemler</h2></div>
-            <span id="transactionCount" class="count-pill">0</span>
+          </div>
+          <div class="transaction-filters">
+            <label class="transaction-month-filter">
+              <span>Bütçe ayı</span>
+              <select id="transactionMonthFilter" aria-label="İşlemleri bütçe ayına göre filtrele">
+                <option value="all">Tüm aylar</option>
+              </select>
+            </label>
+            <label class="hide-realized-filter">
+              <input id="hideRealizedTransactions" type="checkbox" />
+              <span>Gerçekleşenleri gizle</span>
+            </label>
+            <span class="transaction-count-label">Gösterilen: <strong id="transactionCount">0</strong></span>
           </div>
           <div id="transactionList"></div>
         </section>
@@ -360,6 +331,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="app.js?v=10"></script>
+    <script src="app.js?v=11"></script>
   </body>
 </html>

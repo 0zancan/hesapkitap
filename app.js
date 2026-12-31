@@ -139,6 +139,42 @@ function sharingLoadErrorMessage(error) {
   return "Firebase paylaşım verileri yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.";
 }
 
+function isValidMonth(month) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ""));
+}
+
+function applyStartMonthPreference(month) {
+  monthInput.value = month;
+  if (!transactionBudgetMonthCustomized) {
+    document.getElementById("transactionBudgetMonth").value = month;
+  }
+}
+
+async function loadStartMonthPreference() {
+  let savedMonth = "";
+  if (localPreview) {
+    savedMonth = localStorage.getItem(`hesapkitap:default-month:${activeWorkspaceUid}`) || "";
+  } else {
+    try {
+      const snapshot = await collection("settings").doc("dashboard").get();
+      savedMonth = snapshot.exists ? snapshot.data().defaultStartMonth : "";
+    } catch (error) {
+      console.error("HesapKitap default month load error:", error);
+      showToast(error.code === "permission-denied"
+        ? "Varsayılan ay ayarını okumak için Firestore kurallarının güncellenmesi gerekiyor."
+        : "Varsayılan ay ayarı yüklenemedi. Bağlantını kontrol edip tekrar dene.");
+    }
+  }
+  if (isValidMonth(savedMonth)) {
+    applyStartMonthPreference(savedMonth);
+    document.getElementById("startMonthSaveStatus").textContent =
+      `Varsayılan ay: ${monthLabel(savedMonth, true)}`;
+  } else {
+    document.getElementById("startMonthSaveStatus").textContent =
+      "Seçtiğin ayı varsayılan yapmak için kaydet.";
+  }
+}
+
 async function loadUserData() {
   const [transactionSnapshot, recurringSnapshot, plannedSnapshot] = await Promise.all([
     collection("transactions").orderBy("date", "desc").get(),
@@ -173,6 +209,7 @@ async function loadUserData() {
         : "Aylık nakit bilgisi yüklenemedi. Bağlantını kontrol edip tekrar dene.");
     }
   }
+  await loadStartMonthPreference();
   render();
 }
 
@@ -262,6 +299,7 @@ function updateWorkspaceAccess() {
     });
   });
   document.getElementById("monthlyCashInput").disabled = !canEdit;
+  document.getElementById("saveStartMonthButton").disabled = !canEdit;
   updateInstallmentEntry();
   renderSharing();
 }
@@ -272,6 +310,7 @@ function calculateForecast() {
     const month = monthOffset(start, index);
     let income = 0;
     let expenses = 0;
+    let realizedExpenses = 0;
 
     transactions.forEach(transaction => {
       if (transaction.type === "income") {
@@ -279,7 +318,9 @@ function calculateForecast() {
         if (transactionMonth === month) income += Number(transaction.amount) || 0;
         return;
       }
-      expenses += transactionExpenseForMonth(transaction, month);
+      const amount = transactionExpenseForMonth(transaction, month);
+      expenses += amount;
+      if (transaction.realized === true) realizedExpenses += amount;
     });
 
     recurringCosts.forEach(cost => {
@@ -296,18 +337,9 @@ function calculateForecast() {
       }
     });
 
+    income += (Number(monthlyCashByMonth[month]) || 0) + realizedExpenses;
     return { month, income, expenses, net: income - expenses };
   });
-}
-
-function renderMetrics(forecast) {
-  const current = forecast[0];
-  document.getElementById("incomeTotal").textContent = currency.format(current.income);
-  document.getElementById("expenseTotal").textContent = currency.format(current.expenses);
-  const net = document.getElementById("netTotal");
-  net.textContent = currency.format(current.net);
-  net.classList.toggle("negative", current.net < 0);
-  document.getElementById("incomeHint").textContent = monthLabel(current.month, true);
 }
 
 function transactionExpenseForMonth(transaction, month) {
@@ -442,24 +474,6 @@ function handleMonthlyCashInput(event) {
   scheduleMonthlyCashSave(month, amount);
 }
 
-function renderActuals(month) {
-  const totals = transactions.reduce((result, transaction) => {
-    const date = transaction.date || "";
-    if (date.slice(0, 7) !== month || date > localDate()) return result;
-    const amount = Number(transaction.amount) || 0;
-    if (transaction.type === "income") result.income += amount;
-    else result.expenses += amount;
-    return result;
-  }, { income: 0, expenses: 0 });
-  const net = totals.income - totals.expenses;
-  document.getElementById("actualIncomeTotal").textContent = currency.format(totals.income);
-  document.getElementById("actualExpenseTotal").textContent = currency.format(totals.expenses);
-  const netElement = document.getElementById("actualNetTotal");
-  netElement.textContent = currency.format(net);
-  netElement.classList.toggle("negative", net < 0);
-  document.getElementById("actualMonthHint").textContent = monthLabel(month, true);
-}
-
 function renderChart(forecast) {
   const svg = document.getElementById("cashFlowChart");
   const width = 900;
@@ -503,10 +517,34 @@ function renderForecast(forecast) {
   `).join("");
 }
 
+function transactionBudgetMonth(transaction) {
+  return transaction.budgetMonth || transaction.date?.slice(0, 7) || "";
+}
+
+function renderTransactionMonthOptions() {
+  const select = document.getElementById("transactionMonthFilter");
+  const selectedMonth = select.value || "all";
+  const months = [...new Set(transactions
+    .map(transactionBudgetMonth)
+    .filter(isValidMonth))]
+    .sort((a, b) => b.localeCompare(a));
+  select.innerHTML = `<option value="all">Tüm aylar</option>${months.map(month =>
+    `<option value="${escapeHtml(month)}">${escapeHtml(monthLabel(month, true))}</option>`
+  ).join("")}`;
+  select.value = months.includes(selectedMonth) ? selectedMonth : "all";
+}
+
 function renderTransactions() {
   const list = document.getElementById("transactionList");
-  document.getElementById("transactionCount").textContent = transactions.length;
-  const rows = [...transactions].sort((a, b) => String(b.date).localeCompare(String(a.date))).map(item => {
+  renderTransactionMonthOptions();
+  const selectedMonth = document.getElementById("transactionMonthFilter").value;
+  const hideRealized = document.getElementById("hideRealizedTransactions").checked;
+  const visibleTransactions = transactions
+    .filter(item => selectedMonth === "all" || transactionBudgetMonth(item) === selectedMonth)
+    .filter(item => !hideRealized || item.realized !== true)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  document.getElementById("transactionCount").textContent = visibleTransactions.length;
+  const rows = visibleTransactions.map(item => {
     const installments = Math.max(1, Number(item.installments) || 1);
     const actualMonth = item.date?.slice(0, 7);
     const budgetMonth = item.budgetMonth || actualMonth;
@@ -534,7 +572,7 @@ function renderTransactions() {
   }).join("");
   list.innerHTML = `<div class="table-scroll"><table class="data-table transactions-table">
     <thead><tr><th>Tür</th><th>Tarih / bütçe ayı</th><th>Açıklama</th><th class="numeric-cell">Tutar</th><th class="numeric-cell">Taksit</th><th>Gerçekleşti</th><th></th></tr></thead>
-    <tbody>${rows || '<tr><td class="table-empty" colspan="7">Henüz işlem eklenmedi.</td></tr>'}</tbody>
+    <tbody>${rows || `<tr><td class="table-empty" colspan="7">${transactions.length ? "Bu filtreye uygun işlem yok." : "Henüz işlem eklenmedi."}</td></tr>`}</tbody>
   </table></div>`;
 }
 
@@ -647,10 +685,43 @@ function renderPercentageCalculations() {
     : '<p class="empty-list">Henüz kaydedilmiş hesap yok.</p>';
 }
 
+async function saveStartMonthPreference() {
+  const month = monthInput.value;
+  const status = document.getElementById("startMonthSaveStatus");
+  if (!isValidMonth(month)) {
+    showToast("Geçerli bir başlangıç ayı seç.");
+    return;
+  }
+  if (!canEditWorkspace()) {
+    showToast("Bu ortak hesapta varsayılan ayı değiştirme yetkin yok.");
+    return;
+  }
+  const button = document.getElementById("saveStartMonthButton");
+  button.disabled = true;
+  try {
+    if (localPreview) {
+      localStorage.setItem(`hesapkitap:default-month:${activeWorkspaceUid}`, month);
+    } else {
+      await collection("settings").doc("dashboard").set({
+        defaultStartMonth: month,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    }
+    status.textContent = `Varsayılan ay: ${monthLabel(month, true)}`;
+    showToast("Varsayılan başlangıç ayı kaydedildi.");
+  } catch (error) {
+    console.error("HesapKitap default month save error:", error);
+    status.textContent = "Varsayılan ay kaydedilemedi.";
+    showToast(error.code === "permission-denied"
+      ? "Varsayılan ay için Firestore kurallarının dağıtılması gerekiyor."
+      : "Varsayılan ay kaydedilemedi. Bağlantını kontrol edip tekrar dene.");
+  } finally {
+    button.disabled = !canEditWorkspace();
+  }
+}
+
 function render() {
   const forecast = calculateForecast();
-  renderMetrics(forecast);
-  renderActuals(forecast[0].month);
   renderMonthlyCash();
   renderChart(forecast);
   renderForecast(forecast);
@@ -1442,6 +1513,9 @@ function bindEvents() {
   document.getElementById("monthlyCashInput").addEventListener("change", () => {
     flushMonthlyCashSave(monthInput.value || localMonth());
   });
+  document.getElementById("saveStartMonthButton").addEventListener("click", saveStartMonthPreference);
+  document.getElementById("transactionMonthFilter").addEventListener("change", renderTransactions);
+  document.getElementById("hideRealizedTransactions").addEventListener("change", renderTransactions);
   document.addEventListener("change", event => {
     if (event.target.matches(".member-role-select")) updateMemberRole(event.target);
     if (event.target.matches("[data-realized-transaction]")) updateTransactionRealized(event.target);
@@ -1451,6 +1525,8 @@ function bindEvents() {
     if (!transactionBudgetMonthCustomized) {
       document.getElementById("transactionBudgetMonth").value = monthInput.value || localMonth();
     }
+    document.getElementById("startMonthSaveStatus").textContent =
+      "Seçtiğin ayı varsayılan yapmak için kaydet.";
     render();
   });
   document.addEventListener("click", async event => {

@@ -50,7 +50,15 @@ h1, h2, h3, p { margin-top: 0; }
 .account-label { max-width: 230px; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .quiet-button { padding: 0 13px; border: 1px solid var(--line); background: #fff; color: var(--muted); }
 .dashboard { width: min(100% - 56px, 1240px); margin: 0 auto; padding: 38px 0 32px; }
+.dashboard#dashboardView { padding-top: 20px; }
 .local-preview-notice { width: min(100% - 56px, 1240px); margin: 14px auto -18px; }
+.dashboard-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+.dashboard-toolbar .month-picker input { min-width: 180px; }
+.start-month-actions { display: flex; align-items: center; gap: 10px; }
+.start-month-actions .metric-hint { margin: 0; }
+.save-default-month-button { min-height: 42px; padding: 0 13px; border: 1px solid #cfe0d4; border-radius: 9px; background: var(--green-soft); color: var(--green-dark); font-size: 11px; font-weight: 700; }
+.save-default-month-button:hover { background: #dcebe1; }
+.save-default-month-button:disabled { cursor: not-allowed; opacity: .6; }
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
 .page-heading h1 { margin: 0; font-family: Manrope, sans-serif; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.055em; }
 .subheading { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
@@ -60,11 +68,6 @@ h1, h2, h3, p { margin-top: 0; }
 .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
 .metric-card, .panel { border: 1px solid var(--line); border-radius: 15px; background: var(--card); }
 .metric-card { min-height: 132px; display: flex; flex-direction: column; justify-content: center; padding: 20px 22px; }
-.actuals-panel { margin-bottom: 16px; padding: 20px 24px; }
-.actuals-panel > .section-heading { align-items: center; }
-.actual-metric-grid { margin: 14px 0 0; gap: 10px; }
-.actual-metric-grid .metric-card { min-height: 98px; padding: 15px 18px; }
-.actuals-note { margin: 12px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .monthly-cash-panel { margin-bottom: 16px; padding: 20px 24px; }
 .cash-balance-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 14px 0 0; }
 .monthly-cash-field { display: grid; gap: 8px; }
@@ -122,6 +125,13 @@ h1, h2, h3, p { margin-top: 0; }
 .forecast-table-wrap { margin-top: 12px; border-top: 1px solid #f0f1ee; }
 .transactions-table { min-width: 900px; }
 .transactions-panel > .section-heading { margin-bottom: 14px; }
+.transaction-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 18px; margin-bottom: 12px; }
+.transaction-month-filter { display: grid; gap: 5px; color: var(--muted); font-size: 10px; font-weight: 700; }
+.transaction-month-filter select { min-width: 150px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 11px; }
+.hide-realized-filter { min-height: 36px; display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 10px; font-weight: 700; }
+.hide-realized-filter input { width: 16px; height: 16px; margin: 0; accent-color: var(--green); }
+.transaction-count-label { margin-left: auto; color: var(--muted); font-size: 10px; }
+.transaction-count-label strong { display: inline-block; min-width: 24px; margin-left: 4px; padding: 4px 7px; border-radius: 20px; background: var(--green-soft); color: var(--green-dark); text-align: center; }
 .form-page-panel { max-width: 760px; }
 .form-page-panel > .section-heading { margin-bottom: 18px; }
 .form-page-panel > .data-list { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -222,13 +232,16 @@ h1, h2, h3, p { margin-top: 0; }
   .metric-card:last-child { grid-column: 1 / -1; min-height: 94px; }
   .metric-card strong { font-size: 23px; }
   .forecast-panel, .panel { padding: 17px 14px; }
-  .actuals-panel { padding: 17px 14px; }
-  .actuals-panel > .section-heading { align-items: flex-start; }
-  .actuals-panel .section-heading h2 { max-width: 230px; }
-  .actual-metric-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .actual-metric-grid .metric-card { min-height: 90px; padding: 13px; }
-  .actual-metric-grid .metric-card:last-child { grid-column: 1 / -1; }
-  .actuals-note { font-size: 10px; }
+  .dashboard#dashboardView { padding-top: 14px; }
+  .dashboard-toolbar { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 12px; }
+  .dashboard-toolbar .month-picker input { min-width: 0; }
+  .start-month-actions { align-items: stretch; flex-direction: column; gap: 5px; }
+  .start-month-actions .metric-hint { font-size: 10px; }
+  .save-default-month-button { min-height: 44px; }
+  .transaction-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .transaction-month-filter { grid-column: 1 / -1; }
+  .transaction-month-filter select { width: 100%; font-size: 16px; }
+  .transaction-count-label { margin-left: 0; }
   .monthly-cash-panel { padding: 17px 14px; }
   .cash-balance-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
   .cash-balance-grid .cash-input-card, .cash-balance-grid .metric-card:last-child { grid-column: 1 / -1; }

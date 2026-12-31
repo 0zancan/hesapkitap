@@ -57,9 +57,9 @@ service cloud.firestore {
     }
 
     match /users/{ownerUid}/{collectionName}/{document=**} {
-      allow read: if collectionName in ["transactions", "recurringCosts", "plannedCosts", "percentageCalculations", "monthlyCash"] &&
+      allow read: if collectionName in ["transactions", "recurringCosts", "plannedCosts", "percentageCalculations", "monthlyCash", "settings"] &&
         canReadWorkspace(ownerUid);
-      allow write: if collectionName in ["transactions", "recurringCosts", "plannedCosts", "percentageCalculations", "monthlyCash"] &&
+      allow write: if collectionName in ["transactions", "recurringCosts", "plannedCosts", "percentageCalculations", "monthlyCash", "settings"] &&
         canWriteWorkspace(ownerUid);
     }
 
