@@ -314,7 +314,7 @@ function calculateForecast() {
 
     transactions.forEach(transaction => {
       if (transaction.type === "income") {
-        const transactionMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
+        const transactionMonth = transactionBudgetMonth(transaction);
         if (transactionMonth === month) income += Number(transaction.amount) || 0;
         return;
       }
@@ -392,20 +392,26 @@ function renderMonthlyCash(syncInput = true) {
   const totalCash = Number(monthlyCashByMonth[month]) || 0;
   let expenses = 0;
   let realizedExpenses = 0;
+  let incomeTransactions = 0;
   transactions.forEach(transaction => {
-    if (transaction.type === "income") return;
+    if (transaction.type === "income") {
+      if (transactionBudgetMonth(transaction) === month) {
+        incomeTransactions += Number(transaction.amount) || 0;
+      }
+      return;
+    }
     const amount = transactionExpenseForMonth(transaction, month);
     expenses += amount;
     if (isTransactionRealizedForMonth(transaction, month)) realizedExpenses += amount;
   });
   const waitingExpenses = expenses - realizedExpenses;
-  const income = totalCash + realizedExpenses;
+  const income = incomeTransactions + totalCash + realizedExpenses;
   const net = income - expenses;
   if (syncInput) input.value = monthlyCashByMonth[month] == null ? "" : String(totalCash);
   document.getElementById("monthlyCashMonth").textContent = monthLabel(month, true);
   document.getElementById("monthlyCashIncome").textContent = installmentCurrency.format(income);
   document.getElementById("monthlyCashIncomeDetail").textContent =
-    `Toplam nakit ${installmentCurrency.format(totalCash)} + ödenmiş gider ${installmentCurrency.format(realizedExpenses)}`;
+    `Gelir hareketleri ${installmentCurrency.format(incomeTransactions)} + toplam nakit ${installmentCurrency.format(totalCash)} + ödenmiş gider ${installmentCurrency.format(realizedExpenses)}`;
   document.getElementById("monthlyCashExpenses").textContent = installmentCurrency.format(expenses);
   document.getElementById("monthlyCashExpensesDetail").textContent =
     `Ödenmiş ${installmentCurrency.format(realizedExpenses)} + bekleyen ${installmentCurrency.format(waitingExpenses)}`;
