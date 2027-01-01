@@ -12,7 +12,7 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <link rel="stylesheet" href="styles.css?v=21" />
+    <link rel="stylesheet" href="styles.css?v=22" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -151,7 +151,10 @@
             <div><p class="eyebrow">KATEGORİLER</p><h2><span id="categoryMonth"></span> giderleri</h2></div>
             <a class="table-action category-link" href="#categories">Düzenle</a>
           </div>
-          <div id="categorySummary" class="data-list compact-list"></div>
+          <div class="donut-layout category-layout">
+            <div id="categoryDonut" class="chart"></div>
+            <div id="categorySummary" class="data-list compact-list"></div>
+          </div>
         </section>
 
         <section class="panel transactions-panel">
@@ -558,10 +561,10 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=21"></script>
-    <script src="notifier/portfolio.js?v=21"></script>
-    <script src="savings-charts.js?v=21"></script>
-    <script src="savings.js?v=21"></script>
-    <script src="app.js?v=21"></script>
+    <script src="notifier/finance.js?v=22"></script>
+    <script src="notifier/portfolio.js?v=22"></script>
+    <script src="charts.js?v=22"></script>
+    <script src="savings.js?v=22"></script>
+    <script src="app.js?v=22"></script>
   </body>
 </html>

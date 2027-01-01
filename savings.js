@@ -1,5 +1,5 @@
 // Savings page: purchases and sales of gold, currencies, and other assets.
-// Calculations are in notifier/portfolio.js and charts in savings-charts.js.
+// Calculations are in notifier/portfolio.js and charts in charts.js.
 // Loaded before app.js; shared helpers and state from app.js are only used at run time.
 
 const MARKET_PRICES_KEY = "hesapkitap:market-prices";

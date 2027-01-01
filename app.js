@@ -725,17 +725,20 @@ function renderCategories() {
   const month = monthInput.value || localMonth();
   const format = value => installmentCurrency.format(value);
   const rows = summarizeCategories(currentLedger(), categories, month)
-    .filter(row => row.spent > 0 || row.remaining > 0 || row.limit > 0);
+    .filter(row => row.spent > 0 || row.remaining > 0 || row.limit > 0)
+    .sort((a, b) => b.spent - a.spent);
+  const shares = drawCategoryDonut(rows);
   document.getElementById("categoryPanel").hidden = rows.length === 0;
   document.getElementById("categoryMonth").textContent = monthLabel(month, true);
   document.getElementById("categorySummary").innerHTML = rows.map(row => {
+    const share = shares.get(row.id);
     const percent = row.limit > 0 ? Math.floor((row.spent / row.limit) * 100 + 1e-9) : 0;
     const details = [
       ...(row.limit > 0 ? [`Limit ${format(row.limit)} · %${percent}`] : []),
       ...(row.remaining > 0 ? [`Toplam kalan ödeme ${format(row.remaining)}`] : [])
     ];
     return `<div class="category-row">
-      <div class="category-row-head"><span>${escapeHtml(row.name)}</span><span>${escapeHtml(format(row.spent))}</span></div>
+      <div class="category-row-head"><span>${share ? `<i class="swatch" style="background: ${share.color}"></i>` : ""}${escapeHtml(row.name)}</span><span>${share ? `<small>${escapeHtml(share.share)}</small>` : ""}${escapeHtml(format(row.spent))}</span></div>
       ${row.limit > 0 ? `<div class="category-bar ${percent >= 100 ? "over" : percent >= 80 ? "near" : ""}"><span style="width: ${Math.min(percent, 100)}%"></span></div>` : ""}
       ${details.length ? `<div class="data-row-meta">${escapeHtml(details.join(" · "))}</div>` : ""}
     </div>`;

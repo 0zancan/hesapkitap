@@ -1,7 +1,9 @@
-// Charts of the savings page, drawn as plain SVG. Calculations are in notifier/portfolio.js.
+// Charts drawn as plain SVG: the donut is shared, the others belong to the savings page.
+// Calculations are in notifier/finance.js and notifier/portfolio.js.
 
 const DONUT_PARTS = 5;
 const SERIES_COLORS = [1, 2, 3, 4, 5].map(slot => `var(--series-${slot})`);
+const OTHER_COLOR = "var(--series-other)";
 
 let savingRange = "all";
 let drawSavingCharts = () => {};
@@ -65,12 +67,11 @@ function bindMarkTooltip(container, mark, title, rows, x) {
   ["pointerleave", "blur"].forEach(type => mark.addEventListener(type, hide));
 }
 
-// An asset keeps its color when the ranking changes: colors follow the order of first purchase,
-// and only a clash between visible assets moves one of them to a free color.
-function assetColors(assetIds) {
-  const order = [...new Set([...savings].sort((a, b) => a.date.localeCompare(b.date)).map(record => record.assetId))];
+// An item keeps its color when the ranking changes: colors follow a fixed order,
+// and only a clash between visible items moves one of them to a free color.
+function seriesColors(order, visibleIds) {
   const colors = new Map();
-  const visible = order.filter(id => assetIds.includes(id));
+  const visible = order.filter(id => visibleIds.includes(id));
   visible.forEach(id => {
     const preferred = SERIES_COLORS[order.indexOf(id)];
     if (preferred) colors.set(id, preferred);
@@ -81,34 +82,44 @@ function assetColors(assetIds) {
   return colors;
 }
 
-function drawDonut(portfolio, owned) {
-  const container = document.getElementById("savingDonut");
-  const shown = owned.slice(0, DONUT_PARTS);
-  const rest = owned.slice(shown.length);
-  const colors = assetColors(shown.map(row => row.assetId));
-  const parts = shown.map(row => ({
-    name: savingAsset(row.assetId).name, value: row.value, color: colors.get(row.assetId)
-  }));
+// Items are { id, name, value } sorted by value. The smallest ones are folded into one part.
+function donutParts(items, order, unit) {
+  const shown = items.slice(0, DONUT_PARTS);
+  const rest = items.slice(DONUT_PARTS);
+  const colors = seriesColors(order, shown.map(item => item.id));
+  const parts = shown.map(item => ({ ...item, color: colors.get(item.id) || "var(--series-none)" }));
   if (rest.length) {
     parts.push({
-      name: rest.length === 1 ? savingAsset(rest[0].assetId).name : `Diğer (${rest.length} varlık)`,
-      value: rest.reduce((sum, row) => sum + row.value, 0),
-      color: "var(--series-other)"
+      name: rest.length === 1 ? rest[0].name : `Diğer (${rest.length} ${unit})`,
+      value: rest.reduce((sum, item) => sum + item.value, 0),
+      color: OTHER_COLOR
     });
   }
+  return parts;
+}
+
+function sharePercent(value, total) {
+  const percent = value / total * 100;
+  return percent > 0 && percent < 1 ? "<%1" : `%${Math.round(percent)}`;
+}
+
+function colorSwatch(color) {
+  const swatch = htmlElement("i", { className: "swatch" });
+  swatch.style.background = color;
+  return swatch;
+}
+
+function drawDonut(container, parts, { label, caption }) {
+  const total = parts.reduce((sum, part) => sum + part.value, 0);
   const size = 190;
   const center = size / 2;
   const radius = 78;
   const circumference = 2 * Math.PI * radius;
-  const svg = svgElement("svg", { viewBox: `0 0 ${size} ${size}`, role: "group", "aria-label": "Birikim dağılımı" });
-  const percentText = value => {
-    const percent = value / portfolio.value * 100;
-    return percent > 0 && percent < 1 ? "<%1" : `%${Math.round(percent)}`;
-  };
+  const svg = svgElement("svg", { viewBox: `0 0 ${size} ${size}`, role: "group", "aria-label": label });
   let offset = 0;
   container.replaceChildren(svg);
   parts.forEach(part => {
-    const length = part.value / portfolio.value * circumference;
+    const length = part.value / total * circumference;
     const gap = parts.length > 1 ? Math.min(2, length / 2) : 0;
     const arc = svgElement("circle", {
       class: "donut-part", cx: center, cy: center, r: radius, fill: "none", "stroke-width": 24,
@@ -117,24 +128,43 @@ function drawDonut(portfolio, owned) {
       "pointer-events": "stroke"
     });
     arc.style.stroke = part.color;
-    bindMarkTooltip(container, arc, part.name, [[installmentCurrency.format(part.value), percentText(part.value)]], center - 60);
+    bindMarkTooltip(container, arc, part.name, [[installmentCurrency.format(part.value), sharePercent(part.value, total)]], center - 60);
     svg.append(arc);
     offset += length;
   });
   svg.append(
-    svgElement("text", { class: "donut-total", x: center, y: center + 1, "text-anchor": "middle" }, compactAmount(portfolio.value)),
-    svgElement("text", { x: center, y: center + 18, "text-anchor": "middle" }, "toplam")
+    svgElement("text", { class: "donut-total", x: center, y: center + 1, "text-anchor": "middle" }, compactAmount(total)),
+    svgElement("text", { x: center, y: center + 18, "text-anchor": "middle" }, caption)
   );
-  document.getElementById("savingDonutLegend").replaceChildren(...parts.map(part => {
-    const swatch = htmlElement("i");
-    swatch.style.background = part.color;
-    return htmlElement("li", {}, [
-      swatch,
-      htmlElement("span", { text: part.name }),
-      htmlElement("strong", { text: percentText(part.value) }),
-      htmlElement("small", { text: installmentCurrency.format(part.value) })
-    ]);
-  }));
+}
+
+function drawSavingDonut(portfolio, owned) {
+  const firstBought = [...new Set([...savings].sort((a, b) => a.date.localeCompare(b.date)).map(record => record.assetId))];
+  const items = owned.map(row => ({ id: row.assetId, name: savingAsset(row.assetId).name, value: row.value }));
+  const parts = donutParts(items, firstBought, "varlık");
+  drawDonut(document.getElementById("savingDonut"), parts, { label: "Birikim dağılımı", caption: "toplam" });
+  document.getElementById("savingDonutLegend").replaceChildren(...parts.map(part => htmlElement("li", {}, [
+    colorSwatch(part.color),
+    htmlElement("span", { text: part.name }),
+    htmlElement("strong", { text: sharePercent(part.value, portfolio.value) }),
+    htmlElement("small", { text: installmentCurrency.format(part.value) })
+  ])));
+}
+
+// Draws the month's spending by category and returns the color and share of each category,
+// so the list beside the chart can serve as its legend.
+function drawCategoryDonut(rows) {
+  const items = rows.filter(row => row.spent > 0).map(row => ({ id: row.id, name: row.name, value: row.spent }));
+  const container = document.getElementById("categoryDonut");
+  container.hidden = items.length === 0;
+  if (!items.length) return new Map();
+  const total = items.reduce((sum, item) => sum + item.value, 0);
+  const parts = donutParts(items, categories.map(category => category.id), "kategori");
+  drawDonut(container, parts, { label: "Kategorilere göre gider dağılımı", caption: "gider" });
+  return new Map(items.map(item => [item.id, {
+    color: parts.find(part => part.id === item.id)?.color || OTHER_COLOR,
+    share: sharePercent(item.value, total)
+  }]));
 }
 
 function niceTicks(minimum, maximum, count = 4) {
@@ -323,7 +353,7 @@ function renderSavingCharts(portfolio, owned) {
   document.getElementById("savingCharts").hidden = portfolio.value <= 0;
   drawSavingCharts = () => {
     if (portfolio.value <= 0) return;
-    drawDonut(portfolio, owned);
+    drawSavingDonut(portfolio, owned);
     drawValueLine(portfolio);
     drawChanges(portfolio);
     drawMonthlyPurchases();
