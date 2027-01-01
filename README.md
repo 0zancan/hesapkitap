@@ -38,6 +38,10 @@ Expenses can have a `categoryId`. The workspace's list, with optional monthly li
 
 For the charts, daily prices per asset are stored in `settings/savingPrices-<year>`, both by the app when it is open and by the daily GitHub Actions run. Portfolio history is calculated from those prices and the trades; before the first stored day it uses trade prices only and is drawn as a dashed estimate.
 
+## Theme
+
+`theme.js` applies the light or dark theme before the page is painted. It follows the device until the header button is used; the choice is kept per device. Use the color variables at the top of `styles.css` instead of fixed colors so both themes stay consistent.
+
 ## Installable app
 
 `manifest.webmanifest`, `sw.js`, and `icons/` make the site installable. The service worker only provides `offline.html` when a page cannot be loaded; everything else always comes from the network. Recurring records and installment expenses can have a `payDay` (1–31, clamped to the month's last day), which the upcoming payments list uses.
