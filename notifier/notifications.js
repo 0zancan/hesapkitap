@@ -6,6 +6,7 @@ const {
   findUpcomingItems,
   summarizeCategories
 } = require("./finance");
+const { SAVING_ASSETS, isAlarmReached } = require("./portfolio");
 
 const currency = new Intl.NumberFormat("tr-TR", {
   style: "currency",
@@ -97,10 +98,24 @@ function buildLimitAlerts(ledger, categories, sentAlerts, today) {
   };
 }
 
-function buildMessage(token, { title, body, tag }) {
+// "sentAlarms" holds the ids this device was already told about; each alarm is sent once.
+function buildPriceAlarms(alarms, sentAlarms, market) {
+  const known = new Set(Array.isArray(sentAlarms) ? sentAlarms : []);
+  const reached = alarms.filter(alarm => !known.has(alarm.id) && isAlarmReached(alarm, market));
+  const lines = reached.map(({ assetId, direction, target }) => {
+    const name = SAVING_ASSETS.find(asset => asset.id === assetId)?.name || "Varlık";
+    return `${name} ${currency.format(market.prices[assetId])} (hedef ${currency.format(target)}, ${direction === "below" ? "düştü" : "yükseldi"})`;
+  });
+  return {
+    notifications: lines.length ? [{ title: "Fiyat alarmı", body: lines.join("\n"), tag: "alarms", view: "savings" }] : [],
+    sentAlarms: alarms.map(alarm => alarm.id).filter(id => known.has(id) || reached.some(alarm => alarm.id === id))
+  };
+}
+
+function buildMessage(token, { title, body, tag, view = "dashboard" }) {
   return {
     token,
-    data: { title, body, tag, view: "dashboard" },
+    data: { title, body, tag, view },
     webpush: { headers: { TTL: "43200", Urgency: "high" } }
   };
 }
@@ -182,6 +197,19 @@ async function forEachDevice(db, send) {
   return result;
 }
 
+// Runs several times a day, independently of the once-a-day reminders.
+function sendPriceAlarms(db, messaging, market) {
+  return forEachDevice(db, async device => {
+    const { workspaceUid, sentAlarms, alarms } = device.data();
+    if (alarms === false || !await canReadWorkspace(db, device.ref.parent.parent.id, workspaceUid)) return 0;
+    const snapshot = await db.doc(`users/${workspaceUid}/settings/priceAlarms`).get();
+    const result = buildPriceAlarms(snapshot.data()?.items || [], sentAlarms, market);
+    const sent = await sendToDevice(messaging, device, result.notifications);
+    if (sent) await device.ref.update({ sentAlarms: result.sentAlarms });
+    return sent;
+  });
+}
+
 function notifyAllDevices(db, messaging, today) {
   return forEachDevice(db, device => notifyDevice(db, messaging, device, today));
 }
@@ -194,4 +222,13 @@ function sendTestToAllDevices(db, messaging) {
   }]));
 }
 
-module.exports = { buildLimitAlerts, buildNotifications, loadLedger, notifyAllDevices, sendTestToAllDevices, todayInIstanbul };
+module.exports = {
+  buildLimitAlerts,
+  buildNotifications,
+  buildPriceAlarms,
+  loadLedger,
+  notifyAllDevices,
+  sendPriceAlarms,
+  sendTestToAllDevices,
+  todayInIstanbul
+};

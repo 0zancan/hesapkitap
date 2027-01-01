@@ -9,13 +9,16 @@ async function recordDay(workspace, documentId, today, day) {
     .set({ days: { [today]: day } }, { merge: true });
 }
 
-async function recordDailyHistory(db, today, fetchPrices = fetchMarketPrices) {
+// Returns null when the feed is unreachable. That is not a failure: the app fills in the day
+// when it is opened, and alarms are checked again in the next run.
+async function loadMarket(today, fetchPrices = fetchMarketPrices) {
   const market = await fetchPrices().catch(() => fetchPrices()).catch(() => null);
-  // The app fills in the day when it is opened, so an unreachable feed is not a failure.
-  if (!market) {
-    console.log("::warning::Market prices could not be fetched.");
-    return 0;
-  }
+  if (market?.updatedAt.slice(0, 10) === today) return market;
+  console.log("::warning::Current market prices are not available.");
+  return null;
+}
+
+async function recordDailyHistory(db, today, market) {
   const groups = await Promise.all(["savings", "monthlyCash", "transactions", "recurringCosts"]
     .map(name => db.collectionGroup(name).select().get()));
   const workspaces = new Map(groups.flatMap(group => group.docs)
@@ -38,4 +41,4 @@ async function recordDailyHistory(db, today, fetchPrices = fetchMarketPrices) {
   return workspaces.size;
 }
 
-module.exports = { recordDailyHistory };
+module.exports = { loadMarket, recordDailyHistory };

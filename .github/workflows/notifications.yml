@@ -2,10 +2,13 @@ name: Notifications
 
 on:
   schedule:
-    # 09:17 and 12:47 in Istanbul. GitHub may delay or skip a run, so the second one
-    # covers devices that the first one did not reach.
+    # 09:17, 12:47, 16:17, and 19:47 in Istanbul. Reminders go out once a day; GitHub may delay
+    # or skip a run, so later runs cover devices that were not reached. Price alarms are
+    # checked in every run.
     - cron: "17 6 * * *"
     - cron: "47 9 * * *"
+    - cron: "17 13 * * *"
+    - cron: "47 16 * * *"
   workflow_dispatch:
     inputs:
       test:

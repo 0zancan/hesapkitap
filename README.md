@@ -38,6 +38,8 @@ Expenses can have a `categoryId`. The workspace's list, with optional monthly li
 
 For the charts, daily prices per asset are stored in `settings/savingPrices-<year>`, both by the app when it is open and by the daily GitHub Actions run. Portfolio history is calculated from those prices and the trades; before the first stored day it uses trade prices only and is drawn as a dashed estimate.
 
+Price alarms (`alarms.js`) are stored in `settings/priceAlarms` and checked in each run of the notifications workflow. A device receives each alarm once.
+
 ## Debts and net worth
 
 `debts.js` lists installments, recurring costs with an end month, and single payments in the built-in debt categories. Net worth is cash on hand plus savings minus unpaid debt; one value per day is kept in `settings/netWorth-<year>` by the app and by the daily run (`notifier/history.js`).

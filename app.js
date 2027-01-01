@@ -219,6 +219,7 @@ async function loadUserData({ applyStartMonth = false } = {}) {
     savings = loadedSavings[0];
     savingSettings = loadedSavings[1].settings;
     savingPriceDays = loadedSavings[1].priceDays;
+    priceAlarms = loadedSavings[1].alarms;
   }
   netWorthLoaded = Boolean(loadedNetWorth);
   netWorthDays = loadedNetWorth || {};
@@ -526,12 +527,24 @@ function renderTransactionMonthOptions() {
   select.value = months.includes(selectedMonth) ? selectedMonth : "all";
 }
 
+// Every word must appear in the description, category, date, or amount.
+function matchesSearch(item, words) {
+  const amount = Number(item.amount) || 0;
+  const amounts = [amount, amount / Math.max(1, Number(item.installments) || 1)];
+  const text = normalizeText([
+    item.description, categoryName(item), item.date,
+    ...amounts.flatMap(value => [installmentCurrency.format(value), installmentCurrency.format(value).replaceAll(".", "")])
+  ].join(" "));
+  return words.every(word => text.includes(word));
+}
+
 function renderTransactions() {
   const list = document.getElementById("transactionList");
   renderTransactionMonthOptions();
   const selectedMonth = document.getElementById("transactionMonthFilter").value;
   const category = document.getElementById("transactionCategoryFilter").value;
   const hideRealized = document.getElementById("hideRealizedTransactions").checked;
+  const words = normalizeText(document.getElementById("transactionSearch").value).split(/\s+/).filter(Boolean);
   const visibleTransactions = transactions
     .filter(item => selectedMonth === "all" || (item.type === "expense"
       ? transactionInstallmentMonths(item).includes(selectedMonth)
@@ -541,6 +554,7 @@ function renderTransactions() {
     .filter(item => !hideRealized || (selectedMonth === "all"
       ? !isTransactionFullyRealized(item)
       : !isTransactionRealizedForMonth(item, selectedMonth)))
+    .filter(item => matchesSearch(item, words))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
   document.getElementById("transactionCount").textContent = visibleTransactions.length;
   const rows = visibleTransactions.map(item => {
@@ -582,7 +596,7 @@ function renderTransactions() {
   }).join("");
   list.innerHTML = `<div class="table-scroll"><table class="data-table transactions-table">
     <thead><tr><th>Tür</th><th>Tarih / bütçe ayı</th><th>Açıklama</th><th class="numeric-cell">Tutar</th><th class="numeric-cell">Taksit</th><th>Gerçekleşti</th><th></th></tr></thead>
-    <tbody>${rows || `<tr><td class="table-empty" colspan="7">${transactions.length ? "Bu filtreye uygun işlem yok." : "Henüz işlem eklenmedi."}</td></tr>`}</tbody>
+    <tbody>${rows || `<tr><td class="table-empty" colspan="7">${transactions.length ? "Bu arama veya filtreye uygun işlem yok." : "Henüz işlem eklenmedi."}</td></tr>`}</tbody>
   </table></div>`;
 }
 
@@ -2053,6 +2067,7 @@ function bindEvents() {
   });
   document.getElementById("transactionMonthFilter").addEventListener("change", renderTransactions);
   document.getElementById("hideRealizedTransactions").addEventListener("change", renderTransactions);
+  document.getElementById("transactionSearch").addEventListener("input", renderTransactions);
   document.addEventListener("change", event => {
     if (event.target.matches(".member-role-select")) updateMemberRole(event.target);
     if (event.target.matches("[data-realized-transaction]")) updateTransactionRealized(event.target);
@@ -2132,6 +2147,7 @@ function readNotificationPreferences() {
     income: checked("notifyIncome"),
     weekly: checked("notifyWeekly"),
     limits: checked("notifyLimits"),
+    alarms: checked("notifyAlarms"),
     daysBefore: Number(document.getElementById("notifyDaysBefore").value)
   };
 }
@@ -2190,8 +2206,10 @@ async function renderNotifications() {
     document.getElementById("notifyIncome").checked = notificationDevice.income;
     document.getElementById("notifyWeekly").checked = notificationDevice.weekly;
     document.getElementById("notifyLimits").checked = notificationDevice.limits !== false;
+    document.getElementById("notifyAlarms").checked = notificationDevice.alarms !== false;
     document.getElementById("notifyDaysBefore").value = String(notificationDevice.daysBefore);
   }
+  renderPriceAlarms();
 }
 
 async function saveNotifications(event) {
@@ -2368,5 +2386,6 @@ bindCategoryEvents();
 bindSavingEvents();
 bindDebtEvents();
 bindBackupEvents();
+bindAlarmEvents();
 setupInstall();
 configureFirebase();

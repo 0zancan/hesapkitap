@@ -21,6 +21,7 @@ function resetSavings() {
   savings = [];
   savingSettings = {};
   savingPriceDays = {};
+  priceAlarms = [];
   savingsLoaded = false;
   if (editingSavingId) resetSavingForm();
 }
@@ -37,7 +38,7 @@ function readStoredMarketPrices() {
 async function refreshMarketPrices({ force = false } = {}) {
   const now = Date.now();
   if (marketStatus === "loading") return;
-  if (!savings.some(record => savingAsset(record.assetId).symbol)) return;
+  if (!priceAlarms.length && !savings.some(record => savingAsset(record.assetId).symbol)) return;
   if (!force && (now - marketFetchedAt < MARKET_REFRESH_MS || now - marketAttemptedAt < MARKET_RETRY_MS)) return;
   marketAttemptedAt = now;
   marketStatus = "loading";
@@ -87,11 +88,12 @@ async function loadDailyHistory(ownerUid, documentId) {
 }
 
 async function loadSavingSettings(ownerUid) {
-  const [saved, priceDays] = await Promise.all([
+  const [saved, alarms, priceDays] = await Promise.all([
     userCollection(ownerUid, "settings").doc("savings").get(),
+    userCollection(ownerUid, "settings").doc("priceAlarms").get(),
     loadDailyHistory(ownerUid, priceHistoryId)
   ]);
-  return { settings: saved.data() || {}, priceDays };
+  return { settings: saved.data() || {}, priceDays, alarms: alarms.data()?.items || [] };
 }
 
 // Stores today's prices for the charts. The daily GitHub Actions run does the same,
@@ -215,6 +217,7 @@ function renderSavings() {
   renderSavingCharts(portfolio, owned);
   renderSavingOptions();
   renderSavingHistory(saleProfits);
+  renderPriceAlarms();
   renderMarketStatus();
   refreshMarketPrices();
 }

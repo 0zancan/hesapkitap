@@ -351,6 +351,14 @@ h1, h2, h3, p { margin-top: 0; }
 .settings-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .restore-panel { display: grid; gap: 10px; margin-top: 14px; }
 .restore-panel .sharing-message { margin: 0; }
+.transaction-search { flex: 1 1 220px; max-width: 340px; }
+.transaction-search input { min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 12px; }
+.alarm-form { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; margin-top: 14px; }
+.alarm-form .secondary-button { min-height: 42px; padding: 0 18px; }
+#alarmNotice { margin: 12px 0 0; }
+#alarmNotice a { color: inherit; font-weight: 700; }
+#alarmList .data-row-main { flex: 1; }
+#alarmList .data-row-title { white-space: normal; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 11px; }
 .cost-realized-checkbox { margin-top: 7px; }
@@ -432,6 +440,8 @@ h1, h2, h3, p { margin-top: 0; }
   .saving-charts { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .donut-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .donut-layout .chart { width: 190px; margin: 0 auto; }
+  .alarm-form { grid-template-columns: 1fr 1fr; }
+  .transaction-search { grid-column: 1 / -1; max-width: none; }
   .saving-row { flex-wrap: wrap; }
   .saving-row .data-row-main { flex: 1 0 100%; }
   .saving-filters { grid-template-columns: 1fr 1fr; }

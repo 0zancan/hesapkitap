@@ -12,8 +12,8 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=25"></script>
-    <link rel="stylesheet" href="styles.css?v=25" />
+    <script src="theme.js?v=26"></script>
+    <link rel="stylesheet" href="styles.css?v=26" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -174,6 +174,10 @@
             <div><p class="eyebrow">HAREKETLER</p><h2>Tüm işlemler</h2></div>
           </div>
           <div class="transaction-filters">
+            <label class="transaction-month-filter transaction-search">
+              <span>Ara</span>
+              <input id="transactionSearch" type="search" placeholder="Açıklama, kategori veya tutar" autocomplete="off" />
+            </label>
             <label class="transaction-month-filter">
               <span>Bütçe ayı</span>
               <select id="transactionMonthFilter" aria-label="İşlemleri bütçe ayına göre filtrele">
@@ -402,6 +406,18 @@
           </div>
           <div id="holdingList" class="data-list compact-list"></div>
         </section>
+        <section class="panel savings-section">
+          <div class="section-heading"><div><p class="eyebrow">FİYAT ALARMI</p><h2>Şu fiyata gelince haber ver</h2></div></div>
+          <form id="alarmForm" class="entry-form alarm-form">
+            <label class="input-field"><span>Varlık</span><select id="alarmAsset"></select></label>
+            <label class="input-field"><span>Ne zaman?</span><select id="alarmDirection"><option value="above">Üstüne çıkınca</option><option value="below">Altına inince</option></select></label>
+            <label class="input-field"><span>Birim alış fiyatı (₺)</span><input id="alarmTarget" type="number" min="0.0001" step="any" inputmode="decimal" placeholder="Örn. 6500" required /></label>
+            <button class="secondary-button" type="submit">Alarm kur</button>
+          </form>
+          <p id="alarmNotice" class="sharing-message" hidden>Alarmın telefonuna gelmesi için <a href="#notifications">Bildirimler</a> sayfasından bu hesap için bildirimleri aç.</p>
+          <div id="alarmList" class="data-list compact-list"></div>
+          <p class="monthly-cash-note">Fiyatlar 09.17 ile 19.47 arasında günde dört kez kontrol edilir; aradaki kısa iniş çıkışları kaçırabilir. Her alarm bir kez haber verir.</p>
+        </section>
         <section class="panel form-panel form-page-panel savings-section">
           <div class="section-heading"><div><p class="eyebrow">YENİ İŞLEM</p><h2>Alış veya satış ekle</h2></div></div>
           <form id="savingForm" class="entry-form compact-form">
@@ -581,6 +597,7 @@
             <label class="hide-realized-filter"><input id="notifyIncome" type="checkbox" checked /><span>Gelir günü</span></label>
             <label class="hide-realized-filter"><input id="notifyWeekly" type="checkbox" checked /><span>Pazartesi özeti: geciken ödemeler ve eksiye düşecek ay</span></label>
             <label class="hide-realized-filter"><input id="notifyLimits" type="checkbox" checked /><span>Kategori limiti %80'e ulaşınca ve dolunca</span></label>
+            <label class="hide-realized-filter"><input id="notifyAlarms" type="checkbox" checked /><span>Birikimler'de kurduğun fiyat alarmları</span></label>
             <button id="saveNotificationsButton" class="primary-button" type="submit">Bu cihazda bildirimleri aç</button>
             <button id="testNotificationButton" class="secondary-button" type="button" hidden>Örnek bildirim göster</button>
             <button id="disableNotificationsButton" class="form-reset-button" type="button" hidden>Bu cihazda kapat</button>
@@ -636,12 +653,13 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=25"></script>
-    <script src="notifier/portfolio.js?v=25"></script>
-    <script src="charts.js?v=25"></script>
-    <script src="debts.js?v=25"></script>
-    <script src="backup.js?v=25"></script>
-    <script src="savings.js?v=25"></script>
-    <script src="app.js?v=25"></script>
+    <script src="notifier/finance.js?v=26"></script>
+    <script src="notifier/portfolio.js?v=26"></script>
+    <script src="charts.js?v=26"></script>
+    <script src="debts.js?v=26"></script>
+    <script src="backup.js?v=26"></script>
+    <script src="alarms.js?v=26"></script>
+    <script src="savings.js?v=26"></script>
+    <script src="app.js?v=26"></script>
   </body>
 </html>

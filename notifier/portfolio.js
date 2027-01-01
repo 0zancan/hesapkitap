@@ -39,6 +39,13 @@ async function fetchMarketPrices() {
   return parseMarketPrices(await response.json());
 }
 
+// Alarms are { id, assetId, direction: "above" | "below", target }.
+function isAlarmReached(alarm, market) {
+  const price = market?.prices[alarm.assetId];
+  if (!(price > 0) || !(alarm.target > 0)) return false;
+  return alarm.direction === "below" ? price <= alarm.target : price >= alarm.target;
+}
+
 // Weighted average cost. Purchase fees raise the cost; sale fees lower the proceeds.
 // Purchases count before sales made on the same day.
 function calculateHoldings(records) {
@@ -178,6 +185,7 @@ if (typeof module !== "undefined") {
     SAVING_ASSETS,
     fetchMarketPrices,
     parseMarketPrices,
+    isAlarmReached,
     calculateHoldings,
     valueHoldings,
     priceHistoryId,

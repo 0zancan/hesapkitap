@@ -1,7 +1,8 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { monthlyPurchases, portfolioHistory, portfolioOn, pricesToRecord, profitSince } = require("../portfolio");
-const { recordDailyHistory } = require("../history");
+const { loadMarket } = require("../history");
+const { buildPriceAlarms } = require("../notifications");
 
 const buy = (date, quantity, unitPrice, assetId = "usd") => ({ id: date + assetId, side: "buy", date, quantity, unitPrice, assetId });
 const sell = (date, quantity, unitPrice) => ({ ...buy(date, quantity, unitPrice), id: `s${date}`, side: "sell" });
@@ -51,8 +52,26 @@ test("own prices replace market prices and an old feed is not recorded", () => {
   assert.deepEqual(pricesToRecord(records, {}, market, "2027-01-13"), {});
 });
 
-test("an unreachable feed does not fail the daily run", async () => {
+test("an unreachable or old feed is not used", async () => {
   let calls = 0;
-  const recorded = await recordDailyHistory(null, "2027-01-12", async () => { calls += 1; throw new Error("down"); });
-  assert.deepEqual([recorded, calls], [0, 2]);
+  assert.equal(await loadMarket("2027-01-12", async () => { calls += 1; throw new Error("down"); }), null);
+  assert.equal(calls, 2);
+  const market = { updatedAt: "2027-01-12 09:00", prices: {} };
+  assert.equal(await loadMarket("2027-01-12", async () => market), market);
+  assert.equal(await loadMarket("2027-01-13", async () => market), null);
+});
+
+test("a price alarm is sent once, in its own direction", () => {
+  const market = { updatedAt: "2027-01-12 09:00", prices: { "gram-altin": 6500, usd: 50 } };
+  const alarms = [
+    { id: "a", assetId: "gram-altin", direction: "above", target: 6500 },
+    { id: "b", assetId: "gram-altin", direction: "above", target: 7000 },
+    { id: "c", assetId: "usd", direction: "below", target: 51 },
+    { id: "d", assetId: "eur", direction: "below", target: 51 }
+  ];
+  const first = buildPriceAlarms(alarms, undefined, market);
+  assert.equal(first.notifications[0].body, "Gram altın ₺6.500 (hedef ₺6.500, yükseldi)\nDolar ₺50 (hedef ₺51, düştü)");
+  assert.deepEqual(first.sentAlarms, ["a", "c"]);
+  assert.deepEqual(buildPriceAlarms(alarms, first.sentAlarms, market).notifications, []);
+  assert.deepEqual(buildPriceAlarms(alarms.slice(1), first.sentAlarms, market).sentAlarms, ["c"]);
 });
