@@ -12,11 +12,29 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=33"></script>
-    <script src="privacy.js?v=33"></script>
-    <link rel="stylesheet" href="styles.css?v=33" />
+    <script src="theme.js?v=34"></script>
+    <script src="privacy.js?v=34"></script>
+    <link rel="stylesheet" href="styles.css?v=34" />
   </head>
   <body>
+    <svg class="icon-sprite" aria-hidden="true">
+      <symbol id="icon-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="icon-swap" viewBox="0 0 24 24"><path d="M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5"/></symbol>
+      <symbol id="icon-repeat" viewBox="0 0 24 24"><path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/></symbol>
+      <symbol id="icon-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></symbol>
+      <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+      <symbol id="icon-debt" viewBox="0 0 24 24"><path d="M4 6h16M4 6l7.5 7L15 9.5 20 15M20 15v-4M20 15h-4"/><path d="M4 20h16"/></symbol>
+      <symbol id="icon-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></symbol>
+      <symbol id="icon-coins" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7" ry="2.8"/><path d="M5 6.5v5.5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6.5M5 12v5.5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V12"/></symbol>
+      <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V5M17 16V9"/></symbol>
+      <symbol id="icon-percent" viewBox="0 0 24 24"><path d="M18 6 6 18"/><circle cx="7.5" cy="7.5" r="2.3"/><circle cx="16.5" cy="16.5" r="2.3"/></symbol>
+      <symbol id="icon-tag" viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.3" cy="8.3" r="1.2"/></symbol>
+      <symbol id="icon-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M15.5 5a3.3 3.3 0 0 1 0 6M17.5 15c2 .7 3.5 2.5 3.5 5"/></symbol>
+      <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/></symbol>
+      <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+      <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    </svg>
     <main id="authView" class="auth-screen">
       <section class="auth-card">
         <div class="brand-mark" aria-hidden="true">H</div>
@@ -35,32 +53,47 @@
     <div id="appView" class="app-shell" hidden>
       <header class="topbar">
         <a class="wordmark" href="#dashboard" aria-label="HesapKitap ana sayfa"><span class="brand-mark small">H</span>HesapKitap</a>
-        <nav class="app-nav" aria-label="Ana gezinme">
-          <a href="#dashboard" data-view-link="dashboard" aria-current="page">Genel bakış</a>
-          <a href="#transactions" data-view-link="transactions">Hareket ekle</a>
-          <a href="#recurring" data-view-link="recurring">Düzenli gelir/gider</a>
-          <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
-          <a href="#calendar" data-view-link="calendar">Takvim</a>
-          <a href="#debts" data-view-link="debts">Borçlar</a>
-          <a href="#cards" data-view-link="cards">Kartlar</a>
-          <a href="#savings" data-view-link="savings">Birikimler</a>
-          <a href="#reports" data-view-link="reports">Raporlar</a>
-          <a href="#percentage" data-view-link="percentage">YüzdeHesap</a>
-          <a href="#categories" data-view-link="categories">Kategoriler</a>
-          <a href="#sharing" data-view-link="sharing">Hesap paylaşımı</a>
-          <a href="#notifications" data-view-link="notifications">Bildirimler</a>
-          <a href="#settings" data-view-link="settings">Ayarlar</a>
-        </nav>
         <div class="account-actions">
-          <label class="workspace-picker">
+          <label id="workspacePicker" class="workspace-picker">
             <span>Hesap</span>
             <select id="workspaceSelect" aria-label="Aktif hesap"></select>
           </label>
-          <span id="accountLabel" class="account-label"></span>
-          <button id="installButton" class="quiet-button install-button" type="button" hidden>Uygulamayı yükle</button>
           <button id="amountsButton" class="quiet-button theme-button eye-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="strike" d="M4 4l16 16"/></svg></button>
           <button id="themeButton" class="quiet-button theme-button" type="button"></button>
-          <button id="signOutButton" class="quiet-button" type="button">Çıkış yap</button>
+        </div>
+        <div id="appMenu" class="app-menu">
+          <nav class="app-nav" aria-label="Ana gezinme">
+            <div class="nav-group">
+              <a href="#dashboard" data-view-link="dashboard" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg>Genel bakış</a>
+              <a href="#calendar" data-view-link="calendar"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>Takvim</a>
+              <a href="#reports" data-view-link="reports"><svg class="icon" aria-hidden="true"><use href="#icon-chart"/></svg>Raporlar</a>
+            </div>
+            <div class="nav-group">
+              <p class="nav-title">Kayıt ekle</p>
+              <a href="#transactions" data-view-link="transactions"><svg class="icon" aria-hidden="true"><use href="#icon-swap"/></svg>Hareket ekle</a>
+              <a href="#recurring" data-view-link="recurring"><svg class="icon" aria-hidden="true"><use href="#icon-repeat"/></svg>Düzenli gelir/gider</a>
+              <a href="#planned" data-view-link="planned"><svg class="icon" aria-hidden="true"><use href="#icon-target"/></svg>Planlanan harcamalar</a>
+            </div>
+            <div class="nav-group">
+              <p class="nav-title">Varlık ve borç</p>
+              <a href="#debts" data-view-link="debts"><svg class="icon" aria-hidden="true"><use href="#icon-debt"/></svg>Borçlar</a>
+              <a href="#cards" data-view-link="cards"><svg class="icon" aria-hidden="true"><use href="#icon-card"/></svg>Kartlar</a>
+              <a href="#savings" data-view-link="savings"><svg class="icon" aria-hidden="true"><use href="#icon-coins"/></svg>Birikimler</a>
+            </div>
+            <div class="nav-group">
+              <p class="nav-title">Araçlar ve ayarlar</p>
+              <a href="#categories" data-view-link="categories"><svg class="icon" aria-hidden="true"><use href="#icon-tag"/></svg>Kategoriler</a>
+              <a href="#percentage" data-view-link="percentage"><svg class="icon" aria-hidden="true"><use href="#icon-percent"/></svg>YüzdeHesap</a>
+              <a href="#sharing" data-view-link="sharing"><svg class="icon" aria-hidden="true"><use href="#icon-users"/></svg>Hesap paylaşımı</a>
+              <a href="#notifications" data-view-link="notifications"><svg class="icon" aria-hidden="true"><use href="#icon-bell"/></svg>Bildirimler</a>
+              <a href="#settings" data-view-link="settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg>Ayarlar</a>
+            </div>
+          </nav>
+          <div class="menu-footer">
+            <span id="accountLabel" class="account-label"></span>
+            <button id="installButton" class="quiet-button install-button" type="button" hidden>Uygulamayı yükle</button>
+            <button id="signOutButton" class="quiet-button" type="button">Çıkış yap</button>
+          </div>
         </div>
       </header>
 
@@ -792,7 +825,15 @@
           <div id="percentageCalculationList" class="data-list compact-list"></div>
         </section>
       </main>
-      <button id="quickAddButton" class="quick-add-button" type="button" aria-label="Hızlı gider ekle" hidden>+</button>
+      <div id="menuBackdrop" class="menu-backdrop"></div>
+      <nav class="tab-bar" aria-label="Hızlı gezinme">
+        <a href="#dashboard" data-view-link="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg>Genel</a>
+        <a href="#calendar" data-view-link="calendar"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>Takvim</a>
+        <span class="tab-space"></span>
+        <a href="#debts" data-view-link="debts"><svg class="icon" aria-hidden="true"><use href="#icon-debt"/></svg>Borçlar</a>
+        <button id="menuButton" type="button" aria-expanded="false" aria-controls="appMenu"><svg class="icon" aria-hidden="true"><use href="#icon-menu"/></svg>Menü</button>
+      </nav>
+      <button id="quickAddButton" class="quick-add-button" type="button" aria-label="Hızlı gider ekle" hidden><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg></button>
     </div>
 
     <section id="lockScreen" class="lock-screen" aria-labelledby="lockTitle">
@@ -831,19 +872,19 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=33"></script>
-    <script src="notifier/portfolio.js?v=33"></script>
-    <script src="charts.js?v=33"></script>
-    <script src="debts.js?v=33"></script>
-    <script src="backup.js?v=33"></script>
-    <script src="alarms.js?v=33"></script>
-    <script src="reports.js?v=33"></script>
-    <script src="cards.js?v=33"></script>
-    <script src="quick-text.js?v=33"></script>
-    <script src="quick-add.js?v=33"></script>
-    <script src="payments.js?v=33"></script>
-    <script src="planning.js?v=33"></script>
-    <script src="savings.js?v=33"></script>
-    <script src="app.js?v=33"></script>
+    <script src="notifier/finance.js?v=34"></script>
+    <script src="notifier/portfolio.js?v=34"></script>
+    <script src="charts.js?v=34"></script>
+    <script src="debts.js?v=34"></script>
+    <script src="backup.js?v=34"></script>
+    <script src="alarms.js?v=34"></script>
+    <script src="reports.js?v=34"></script>
+    <script src="cards.js?v=34"></script>
+    <script src="quick-text.js?v=34"></script>
+    <script src="quick-add.js?v=34"></script>
+    <script src="payments.js?v=34"></script>
+    <script src="planning.js?v=34"></script>
+    <script src="savings.js?v=34"></script>
+    <script src="app.js?v=34"></script>
   </body>
 </html>

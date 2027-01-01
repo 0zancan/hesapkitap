@@ -311,6 +311,7 @@ function renderWorkspaceSelector() {
     return `<option value="${escapeHtml(workspace.ownerUid)}">${escapeHtml(label)}</option>`;
   }).join("");
   selector.value = activeWorkspaceUid;
+  document.getElementById("workspacePicker").hidden = workspaces.length < 2;
 }
 
 function updateWorkspaceAccess() {
@@ -2229,6 +2230,27 @@ function setupInstall() {
   });
 }
 
+// On small screens the full menu is a sheet opened from the bottom bar.
+function setMenuOpen(open) {
+  document.documentElement.classList.toggle("menu-open", open);
+  document.getElementById("menuButton").setAttribute("aria-expanded", String(open));
+}
+
+function bindMenuEvents() {
+  const isOpen = () => document.documentElement.classList.contains("menu-open");
+  document.getElementById("menuButton").addEventListener("click", () => setMenuOpen(!isOpen()));
+  document.getElementById("menuBackdrop").addEventListener("click", () => setMenuOpen(false));
+  document.querySelectorAll("[data-view-link]").forEach(link => link.addEventListener("click", () => {
+    setMenuOpen(false);
+    window.scrollTo(0, 0);
+  }));
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !isOpen()) return;
+    setMenuOpen(false);
+    document.getElementById("menuButton").focus();
+  });
+}
+
 function updatePageView() {
   const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings", "reports", "cards", "calendar"];
   const requestedView = window.location.hash.slice(1);
@@ -2306,6 +2328,7 @@ function configureFirebase() {
 }
 
 bindEvents();
+bindMenuEvents();
 bindNotificationEvents();
 bindCategoryEvents();
 bindSavingEvents();
