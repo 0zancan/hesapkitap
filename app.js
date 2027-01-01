@@ -2293,6 +2293,11 @@ function configureFirebase() {
       await loadUserData({ applyStartMonth: true });
       await loadSharingData();
       await loadNotificationDevice();
+      if (new URLSearchParams(location.search).has("quick")) {
+        history.replaceState(null, "", "./");
+        openQuickAdd();
+      }
+      openSharedText().catch(error => console.error("HesapKitap shared text error:", error));
     } catch (error) {
       console.error("HesapKitap load error:", error);
       showToast("Kayıtlar yüklenemedi. Firestore ve erişim kurallarını kontrol et.");

@@ -33,9 +33,95 @@ function openQuickAdd() {
   const payment = document.getElementById("quickPayment").value;
   document.getElementById("quickForm").reset();
   document.getElementById("quickPayment").value = payment;
+  renderFrequentExpenses();
   updateQuickAdd();
-  document.getElementById("quickAdd").showModal();
+  const dialog = document.getElementById("quickAdd");
+  if (!dialog.open) dialog.showModal();
   document.getElementById("quickAmount").focus();
+}
+
+function renderFrequentExpenses() {
+  const container = document.getElementById("quickFrequent");
+  const records = frequentExpenses(transactions, localDate());
+  container.hidden = records.length === 0;
+  container.replaceChildren(...records.map(record => {
+    const button = htmlElement("button", { text: `${record.description} ${installmentCurrency.format(Number(record.amount))}` });
+    button.type = "button";
+    button.addEventListener("click", () => {
+      fillQuickAdd({ amount: Number(record.amount), description: record.description });
+      document.getElementById("quickCategory").value = findCategory(record)?.id || "";
+      document.getElementById("quickPayment").value = cards.some(card => card.id === record.cardId) ? `card:${record.cardId}` : "cash";
+      updateQuickAdd();
+      document.getElementById("quickAmount").select();
+    });
+    return button;
+  }));
+}
+
+function fillQuickAdd({ amount, description, installments = 1 }) {
+  document.getElementById("quickAmount").value = amount ? String(amount).replace(".", ",") : "";
+  document.getElementById("quickInstallments").value = installments;
+  document.getElementById("quickDescription").value = description;
+  document.getElementById("quickCategory").value = "";
+  suggestQuickCategory();
+  updateQuickAdd();
+}
+
+// The text is read on this device only; it is not sent or saved.
+function fillFromBankMessage(text) {
+  const expense = parseBankMessage(text);
+  const message = normalizeText(text);
+  const card = cards.find(item => message.includes(normalizeText(item.name)));
+  if (card) document.getElementById("quickPayment").value = `card:${card.id}`;
+  fillQuickAdd(expense);
+  showToast(expense.amount ? "Mesajdan okundu; kontrol edip kaydet." : "Mesajda tutar bulunamadı. Kendin yazabilirsin.");
+}
+
+async function pasteBankMessage() {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text.trim()) fillFromBankMessage(text);
+    else showToast("Önce bankanın mesajını kopyala.");
+  } catch (error) {
+    console.warn("HesapKitap clipboard was not read:", error.name);
+    showToast("Kopyalanan metin okunamadı. Tarayıcının pano iznini ver.");
+  }
+}
+
+// Android's share menu hands the text to the service worker, which keeps it here until it is read.
+async function openSharedText() {
+  if (!window.caches) return;
+  const cache = await caches.open("shared-text");
+  const response = await cache.match("text");
+  if (!response) return;
+  await cache.delete("text");
+  const text = await response.text();
+  if (!canEditWorkspace()) return;
+  openQuickAdd();
+  fillFromBankMessage(text);
+}
+
+let speech = null;
+
+function toggleSpeech() {
+  const button = document.getElementById("quickSpeak");
+  if (speech) {
+    speech.stop();
+    return;
+  }
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  speech = new Recognition();
+  speech.lang = "tr-TR";
+  button.setAttribute("aria-pressed", "true");
+  speech.onresult = event => fillQuickAdd(parseSpokenExpense(event.results[0][0].transcript));
+  speech.onerror = event => showToast(event.error === "not-allowed"
+    ? "Mikrofon izni verilmedi."
+    : event.error === "no-speech" ? "Ses duyulmadı. Tekrar dene." : "Ses anlaşılamadı. Tekrar dene.");
+  speech.onend = () => {
+    speech = null;
+    button.setAttribute("aria-pressed", "false");
+  };
+  speech.start();
 }
 
 function suggestQuickCategory() {
@@ -104,6 +190,10 @@ function bindQuickAddEvents() {
   on("quickForm", "submit", saveQuickAdd);
   on("quickForm", "input", updateQuickAdd);
   on("quickDescription", "change", suggestQuickCategory);
+  on("quickPaste", "click", pasteBankMessage);
+  on("quickSpeak", "click", toggleSpeech);
+  document.getElementById("quickSpeak").hidden = !(window.SpeechRecognition || window.webkitSpeechRecognition);
+  dialog.addEventListener("close", () => speech?.abort());
   on("quickClose", "click", () => dialog.close());
   on("quickPlus", "click", () => {
     const input = document.getElementById("quickAmount");

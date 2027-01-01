@@ -17,9 +17,22 @@ self.addEventListener("activate", event => {
 });
 
 self.addEventListener("fetch", event => {
+  // A text shared from another app is kept on the device; only the page that opens next reads it.
+  if (event.request.method === "POST" && new URL(event.request.url).searchParams.has("share")) {
+    event.respondWith(receiveSharedText(event.request));
+    return;
+  }
   if (event.request.mode !== "navigate") return;
   event.respondWith(fetch(event.request).catch(() => caches.match("offline.html")));
 });
+
+async function receiveSharedText(request) {
+  const form = await request.formData();
+  const text = [form.get("title"), form.get("text")].filter(Boolean).join(" ");
+  const cache = await caches.open("shared-text");
+  await cache.put("text", new Response(text));
+  return Response.redirect("./", 303);
+}
 
 self.addEventListener("push", event => {
   const { title, body, tag, view } = event.data?.json().data || {};

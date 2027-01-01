@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=31"></script>
-    <script src="privacy.js?v=31"></script>
-    <link rel="stylesheet" href="styles.css?v=31" />
+    <script src="theme.js?v=32"></script>
+    <script src="privacy.js?v=32"></script>
+    <link rel="stylesheet" href="styles.css?v=32" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -791,6 +791,11 @@
     <dialog id="quickAdd" class="quick-add" aria-labelledby="quickTitle">
       <form id="quickForm" class="entry-form" novalidate>
         <div class="section-heading"><h2 id="quickTitle">Hızlı gider</h2><button id="quickClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
+        <div class="quick-tools">
+          <button id="quickSpeak" class="table-action" type="button" aria-pressed="false">🎤 Söyle</button>
+          <button id="quickPaste" class="table-action" type="button">Banka mesajını yapıştır</button>
+        </div>
+        <div id="quickFrequent" class="quick-frequent" aria-label="Sık harcamaların" hidden></div>
         <div class="quick-amount-row">
           <label class="input-field"><span>Tutar (₺)</span><input id="quickAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" /></label>
           <button id="quickPlus" class="table-action" type="button" aria-label="Bir tutar daha topla">+</button>
@@ -811,18 +816,19 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=31"></script>
-    <script src="notifier/portfolio.js?v=31"></script>
-    <script src="charts.js?v=31"></script>
-    <script src="debts.js?v=31"></script>
-    <script src="backup.js?v=31"></script>
-    <script src="alarms.js?v=31"></script>
-    <script src="reports.js?v=31"></script>
-    <script src="cards.js?v=31"></script>
-    <script src="quick-add.js?v=31"></script>
-    <script src="payments.js?v=31"></script>
-    <script src="planning.js?v=31"></script>
-    <script src="savings.js?v=31"></script>
-    <script src="app.js?v=31"></script>
+    <script src="notifier/finance.js?v=32"></script>
+    <script src="notifier/portfolio.js?v=32"></script>
+    <script src="charts.js?v=32"></script>
+    <script src="debts.js?v=32"></script>
+    <script src="backup.js?v=32"></script>
+    <script src="alarms.js?v=32"></script>
+    <script src="reports.js?v=32"></script>
+    <script src="cards.js?v=32"></script>
+    <script src="quick-text.js?v=32"></script>
+    <script src="quick-add.js?v=32"></script>
+    <script src="payments.js?v=32"></script>
+    <script src="planning.js?v=32"></script>
+    <script src="savings.js?v=32"></script>
+    <script src="app.js?v=32"></script>
   </body>
 </html>

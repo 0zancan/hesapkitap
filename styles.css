@@ -417,6 +417,10 @@ h1, h2, h3, p { margin-top: 0; }
 .calendar-day.today b { min-width: 20px; border-radius: 10px; background: var(--button); color: #fff; line-height: 20px; }
 .calendar-day[aria-pressed="true"] { border-color: var(--green); background: var(--green-soft); }
 .calendar-heading { margin: 18px 0 8px; font-size: 14px; }
+.quick-tools, .quick-frequent { display: flex; flex-wrap: wrap; gap: 7px; }
+.quick-tools .table-action { min-height: 36px; }
+#quickSpeak[aria-pressed="true"] { border-color: var(--red); color: var(--red); }
+.quick-frequent button { padding: 8px 12px; border: 1px solid var(--green-line); border-radius: 18px; background: var(--green-soft); color: var(--ink); font-size: 12px; cursor: pointer; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 11px; }
 .cost-realized-checkbox { margin-top: 7px; }
