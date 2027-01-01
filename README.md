@@ -38,6 +38,8 @@ On `localhost` or `127.0.0.1`, newly added, edited, or deleted records, percenta
 
 GitHub disables scheduled workflows in a public repository after 60 days without activity; re-enable it from the Actions tab. Workflow logs are public, so the notifier must not print user data.
 
+`.github/workflows/firestore-rules.yml` uses the same secret to publish `firestore.rules` whenever the file changes on `main`. Index changes still have to be deployed with the Firebase CLI.
+
 Each device's messaging token and preferences live in `users/{uid}/notificationDevices`, readable only by that user, which requires the current `firestore.rules`. The notifier checks workspace access again before sending.
 
 `notifier/finance.js` contains the shared calculations. The site loads the same file, so it must stay free of DOM and Firebase code. Run `npm --prefix notifier test` to test the notification rules.
