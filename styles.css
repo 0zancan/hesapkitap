@@ -191,6 +191,10 @@ h1, h2, h3, p { margin-top: 0; }
 .delete-entry:hover { background: var(--red-soft); color: var(--red); }
 .table-action.delete { width: auto; flex: 0 0 auto; border: 1px solid var(--line); background: #fff; color: var(--muted); font-size: 10px; }
 .table-action.delete:hover { border-color: #efd8d4; background: var(--red-soft); color: var(--red); }
+.overdue-panel { margin-bottom: 16px; border-color: #efd8d4; }
+.overdue-list { max-height: 260px; overflow-y: auto; }
+.overdue-list .data-row-main { flex: 1; }
+#recurringList .data-row-meta { line-height: 1.5; }
 .cost-realized-checkbox { margin-top: 7px; }
 .empty-list { padding: 16px 10px; color: #9aa39d; font-size: 11px; text-align: center; }
 .side-stack { display: grid; gap: 16px; }
@@ -260,6 +264,8 @@ h1, h2, h3, p { margin-top: 0; }
   .form-row { gap: 8px; }
   .input-field input, .input-field select, .month-picker input { font-size: 16px; }
   .form-reset-button, .secondary-button, .primary-button { min-height: 44px; }
+  #recurringList .data-row { flex-wrap: wrap; }
+  #recurringList .data-row-main { flex: 1 0 100%; }
   .forecast-table { min-width: 0; }
   .forecast-table th, .forecast-table td { padding: 10px 2px; font-size: 10px; letter-spacing: -.02em; }
   .forecast-table th { font-size: 9px; }

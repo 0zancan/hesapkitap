@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=14" />
+    <link rel="stylesheet" href="styles.css?v=15" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -33,7 +33,7 @@
         <nav class="app-nav" aria-label="Ana gezinme">
           <a href="#dashboard" data-view-link="dashboard" aria-current="page">Genel bakış</a>
           <a href="#transactions" data-view-link="transactions">Hareket ekle</a>
-          <a href="#recurring" data-view-link="recurring">Sabit giderler</a>
+          <a href="#recurring" data-view-link="recurring">Düzenli gelir/gider</a>
           <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
           <a href="#percentage" data-view-link="percentage">YüzdeHesap</a>
           <a href="#sharing" data-view-link="sharing">Hesap paylaşımı</a>
@@ -57,6 +57,7 @@
             <input id="startMonth" type="month" />
           </label>
           <div class="start-month-actions">
+            <label class="hide-realized-filter"><input id="autoStartMonth" type="checkbox" /><span>Her zaman güncel ayla aç</span></label>
             <button id="saveStartMonthButton" class="save-default-month-button" type="button">Varsayılan ayı kaydet</button>
             <span id="startMonthSaveStatus" class="metric-hint" role="status" aria-live="polite">Seçtiğin ayı varsayılan yapmak için kaydet.</span>
           </div>
@@ -91,6 +92,15 @@
             </article>
           </div>
           <p class="monthly-cash-note">Nakit girdiysen net kalan = toplam nakit + henüz gerçekleşmemiş gelir − henüz ödenmemiş gider. Bu yüzden hesabına yatan gelirleri "Gerçekleşti", ödediğin giderleri "Gerçekleşti" veya "ödendi" olarak işaretle. Nakit girmediğin aylar önceki aydan devreden bakiyeyle başlar.</p>
+        </section>
+
+        <section id="overduePanel" class="panel overdue-panel" hidden>
+          <div class="section-heading">
+            <div><p class="eyebrow">GECİKEN ÖDEMELER</p><h2>Ödenmemiş <span id="overdueTotal"></span></h2></div>
+            <button id="payAllOverdueButton" class="table-action" type="button">Hepsi ödendi</button>
+          </div>
+          <p class="monthly-cash-note">Geçmiş aylarda ödendi işaretlenmemiş giderler. Nakit girdiğin ayın net kalanından düşülür; ödediklerini işaretle.</p>
+          <div id="overdueList" class="data-list compact-list overdue-list"></div>
         </section>
 
         <section class="panel forecast-panel">
@@ -180,19 +190,26 @@
         <section class="page-heading">
           <div>
             <p class="eyebrow">HER AY TEKRARLANAN</p>
-            <h1>Sabit giderler</h1>
-            <p class="subheading">Kira ve abonelikler gibi her ay tekrarlanan giderlerini yönet.</p>
+            <h1>Düzenli gelir ve giderler</h1>
+            <p class="subheading">Maaş, kira ve abonelik gibi her ay tekrarlananları bir kez gir.</p>
           </div>
         </section>
         <section class="panel form-panel form-page-panel">
-          <div class="section-heading"><div><p class="eyebrow">YENİ KAYIT</p><h2>Sabit gider ekle</h2></div></div>
+          <div class="section-heading"><div><p class="eyebrow">YENİ KAYIT</p><h2>Düzenli gelir veya gider ekle</h2></div></div>
           <form id="recurringForm" class="entry-form compact-form">
-            <label class="input-field"><span>Açıklama</span><input id="recurringDescription" maxlength="100" placeholder="Örn. Kira, internet" required /></label>
+            <label class="input-field"><span>Tür</span><select id="recurringType"><option value="expense">Gider</option><option value="income">Gelir</option></select></label>
+            <label class="input-field"><span>Açıklama</span><input id="recurringDescription" maxlength="100" placeholder="Örn. Maaş, kira, internet" required /></label>
+            <label class="input-field"><span>Aylık tutar (₺)</span><input id="recurringAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
+            <label id="recurringAmountFromField" class="input-field" hidden>
+              <span>Tutar hangi aydan itibaren geçerli?</span>
+              <input id="recurringAmountFrom" type="month" />
+              <small class="input-help">Önceki ayların tutarı değişmez. Yanlış girilmiş bir tutarı baştan düzeltmek için başlangıç ayını seç.</small>
+            </label>
             <div class="form-row">
-              <label class="input-field"><span>Aylık tutar (₺)</span><input id="recurringAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
-              <label class="input-field"><span>Başlangıç</span><input id="recurringStart" type="month" required /></label>
+              <label class="input-field"><span>Başlangıç ayı</span><input id="recurringStart" type="month" required /></label>
+              <label class="input-field"><span>Bitiş ayı (isteğe bağlı)</span><input id="recurringEnd" type="month" /></label>
             </div>
-            <button class="secondary-button" type="submit">Sabit gider ekle</button>
+            <button id="recurringSubmit" class="secondary-button" type="submit">Sabit gider ekle</button>
             <button id="resetRecurringForm" class="form-reset-button" type="button">Formu sıfırla</button>
             <button id="cancelRecurringEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
           </form>
@@ -331,6 +348,6 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="app.js?v=14"></script>
+    <script src="app.js?v=15"></script>
   </body>
 </html>

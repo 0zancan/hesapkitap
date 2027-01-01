@@ -46,6 +46,9 @@ let transactionAmountMode = "total";
 let plannedAmountMode = "total";
 let editingRecord = null;
 let toastTimer;
+let dataLoadId = 0;
+// Recurring costs could not be marked paid before this month, so earlier months are not overdue.
+const RECURRING_PAYMENT_TRACKING_START = "2027-01";
 
 function localMonth(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
@@ -151,65 +154,80 @@ function applyStartMonthPreference(month) {
   }
 }
 
-async function loadStartMonthPreference() {
-  let savedMonth = "";
-  if (localPreview) {
-    savedMonth = localStorage.getItem(`hesapkitap:default-month:${activeWorkspaceUid}`) || "";
-  } else {
-    try {
-      const snapshot = await collection("settings").doc("dashboard").get();
-      savedMonth = snapshot.exists ? snapshot.data().defaultStartMonth : "";
-    } catch (error) {
-      console.error("HesapKitap default month load error:", error);
-      showToast(error.code === "permission-denied"
-        ? "Varsayılan ay ayarını okumak için Firestore kurallarının güncellenmesi gerekiyor."
-        : "Varsayılan ay ayarı yüklenemedi. Bağlantını kontrol edip tekrar dene.");
-    }
-  }
-  if (isValidMonth(savedMonth)) {
-    applyStartMonthPreference(savedMonth);
-    document.getElementById("startMonthSaveStatus").textContent =
-      `Varsayılan ay: ${monthLabel(savedMonth, true)}`;
-  } else {
-    document.getElementById("startMonthSaveStatus").textContent =
-      "Seçtiğin ayı varsayılan yapmak için kaydet.";
+function renderStartMonthPreference(savedMonth) {
+  const automatic = !isValidMonth(savedMonth);
+  document.getElementById("autoStartMonth").checked = automatic;
+  document.getElementById("saveStartMonthButton").hidden = automatic;
+  document.getElementById("startMonthSaveStatus").textContent = automatic
+    ? "Uygulama her açılışta içinde bulunduğun ayı gösterir."
+    : `Varsayılan ay: ${monthLabel(savedMonth, true)}`;
+}
+
+async function fetchStartMonthPreference(ownerUid) {
+  if (localPreview) return localStorage.getItem(`hesapkitap:default-month:${ownerUid}`) || "";
+  try {
+    const snapshot = await userCollection(ownerUid, "settings").doc("dashboard").get();
+    return snapshot.exists ? snapshot.data().defaultStartMonth || "" : "";
+  } catch (error) {
+    console.error("HesapKitap default month load error:", error);
+    showToast(error.code === "permission-denied"
+      ? "Varsayılan ay ayarını okumak için Firestore kurallarının güncellenmesi gerekiyor."
+      : "Varsayılan ay ayarı yüklenemedi. Bağlantını kontrol edip tekrar dene.");
+    return "";
   }
 }
 
-async function loadUserData() {
-  const [transactionSnapshot, recurringSnapshot, plannedSnapshot] = await Promise.all([
-    collection("transactions").orderBy("date", "desc").get(),
-    collection("recurringCosts").orderBy("createdAt", "desc").get(),
-    collection("plannedCosts").orderBy("createdAt", "desc").get()
-  ]);
-  transactions = transactionSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  recurringCosts = recurringSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  plannedCosts = plannedSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-  if (!localPreview) {
-    try {
-      const percentageSnapshot = await collection("percentageCalculations").orderBy("createdAt", "desc").get();
-      percentageCalculations = percentageSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    } catch (error) {
-      percentageCalculations = [];
-      console.error("HesapKitap percentage calculations load error:", error);
-      showToast(error.code === "permission-denied"
-        ? "Yüzde hesapları için Firestore kuralları güncellenmeli."
-        : "Yüzde hesapları yüklenemedi. Bağlantını kontrol edip tekrar dene.");
-    }
-    try {
-      const monthlyCashSnapshot = await collection("monthlyCash").get();
-      monthlyCashByMonth = Object.fromEntries(monthlyCashSnapshot.docs
-        .filter(doc => doc.data().amount != null)
-        .map(doc => [doc.id, Number(doc.data().amount) || 0]));
-    } catch (error) {
-      monthlyCashByMonth = {};
-      console.error("HesapKitap monthly cash load error:", error);
-      showToast(error.code === "permission-denied"
-        ? "Aylık nakit için Firestore kurallarının güncellenmesi gerekiyor."
-        : "Aylık nakit bilgisi yüklenemedi. Bağlantını kontrol edip tekrar dene.");
-    }
+async function loadUserData({ applyStartMonth = false } = {}) {
+  const ownerUid = activeWorkspaceUid;
+  const loadId = ++dataLoadId;
+  // A slow response must not replace the records of a workspace opened in the meantime.
+  const isStale = () => loadId !== dataLoadId || ownerUid !== activeWorkspaceUid;
+  const records = snapshot => snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  const load = (name, field) => userCollection(ownerUid, name).orderBy(field, "desc").get().then(records);
+  const optional = (request, label, permissionMessage, failureMessage) => request.catch(error => {
+    console.error(`HesapKitap ${label} load error:`, error);
+    if (!isStale()) showToast(error.code === "permission-denied" ? permissionMessage : failureMessage);
+    return null;
+  });
+  let loaded;
+  try {
+    loaded = await Promise.all([
+      load("transactions", "date"),
+      load("recurringCosts", "createdAt"),
+      load("plannedCosts", "createdAt"),
+      localPreview ? null : optional(
+        load("percentageCalculations", "createdAt"),
+        "percentage calculations",
+        "Yüzde hesapları için Firestore kuralları güncellenmeli.",
+        "Yüzde hesapları yüklenemedi. Bağlantını kontrol edip tekrar dene."
+      ),
+      localPreview ? null : optional(
+        userCollection(ownerUid, "monthlyCash").get().then(records),
+        "monthly cash",
+        "Aylık nakit için Firestore kurallarının güncellenmesi gerekiyor.",
+        "Aylık nakit bilgisi yüklenemedi. Bağlantını kontrol edip tekrar dene."
+      ),
+      applyStartMonth ? fetchStartMonthPreference(ownerUid) : null
+    ]);
+  } catch (error) {
+    if (isStale()) return;
+    throw error;
   }
-  await loadStartMonthPreference();
+  if (isStale()) return;
+  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth] = loaded;
+  transactions = loadedTransactions;
+  recurringCosts = loadedRecurring;
+  plannedCosts = loadedPlanned;
+  if (!localPreview) {
+    percentageCalculations = loadedPercentages || [];
+    monthlyCashByMonth = Object.fromEntries((loadedCash || [])
+      .filter(item => item.amount != null)
+      .map(item => [item.id, Number(item.amount) || 0]));
+  }
+  if (applyStartMonth) {
+    applyStartMonthPreference(isValidMonth(savedMonth) ? savedMonth : localMonth());
+    renderStartMonthPreference(savedMonth);
+  }
   render();
 }
 
@@ -300,6 +318,7 @@ function updateWorkspaceAccess() {
   });
   document.getElementById("monthlyCashInput").disabled = !canEdit;
   document.getElementById("saveStartMonthButton").disabled = !canEdit;
+  document.getElementById("autoStartMonth").disabled = !canEdit;
   updateInstallmentEntry();
   renderSharing();
 }
@@ -309,8 +328,61 @@ function monthsBetween(startMonth, month) {
     + Number(month.slice(5, 7)) - Number(startMonth.slice(5, 7));
 }
 
+function recurringAmountAt(cost, month) {
+  const change = (Array.isArray(cost.amountChanges) ? cost.amountChanges : [])
+    .filter(item => item.month <= month)
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .pop();
+  return Number(change ? change.amount : cost.amount) || 0;
+}
+
 function recurringCostForMonth(cost, month) {
-  return cost.startMonth && cost.startMonth <= month ? Number(cost.amount) || 0 : 0;
+  if (!cost.startMonth || cost.startMonth > month) return 0;
+  if (cost.endMonth && cost.endMonth < month) return 0;
+  return recurringAmountAt(cost, month);
+}
+
+// Applies a new amount from the given month on; earlier months and later changes stay as they are.
+function changeRecurringAmount(cost, startMonth, fromMonth, amount) {
+  const changes = Array.isArray(cost.amountChanges) ? cost.amountChanges : [];
+  if (fromMonth <= startMonth) {
+    return { amount, amountChanges: changes.filter(item => item.month > startMonth) };
+  }
+  return {
+    amount: Number(cost.amount) || 0,
+    amountChanges: [...changes.filter(item => item.month !== fromMonth), { month: fromMonth, amount }]
+      .sort((a, b) => a.month.localeCompare(b.month))
+  };
+}
+
+// Unpaid expenses of past months. Planned costs are left out because they may never happen.
+function overdueExpenses() {
+  const currentMonth = localMonth();
+  const overdue = [];
+  transactions.forEach(transaction => {
+    transactionInstallmentMonths(transaction).forEach(month => {
+      if (month >= currentMonth || isTransactionRealizedForMonth(transaction, month)) return;
+      overdue.push({
+        kind: "transactions",
+        record: transaction,
+        month,
+        amount: transactionExpenseForMonth(transaction, month)
+      });
+    });
+  });
+  recurringCosts.forEach(cost => {
+    if (cost.type === "income" || !isValidMonth(cost.startMonth)) return;
+    let month = cost.startMonth > RECURRING_PAYMENT_TRACKING_START
+      ? cost.startMonth
+      : RECURRING_PAYMENT_TRACKING_START;
+    for (; month < currentMonth; month = monthOffset(month, 1)) {
+      const amount = recurringCostForMonth(cost, month);
+      if (amount > 0 && !isCostRealizedForMonth(cost, month)) {
+        overdue.push({ kind: "recurringCosts", record: cost, month, amount });
+      }
+    }
+  });
+  return overdue.sort((a, b) => a.month.localeCompare(b.month));
 }
 
 function plannedCostForMonth(cost, month) {
@@ -337,7 +409,8 @@ function calculateMonth(month, carriedBalance) {
     realizedExpenses: 0,
     transactionExpenses: 0,
     recurringExpenses: 0,
-    plannedExpenses: 0
+    plannedExpenses: 0,
+    overdueExpenses: 0
   };
   const addExpense = (key, amount, realized) => {
     result[key] += amount;
@@ -358,14 +431,27 @@ function calculateMonth(month, carriedBalance) {
       isTransactionRealizedForMonth(transaction, month)
     );
   });
-  recurringCosts.forEach(cost => addExpense(
-    "recurringExpenses", recurringCostForMonth(cost, month), isCostRealizedForMonth(cost, month)
-  ));
+  recurringCosts.forEach(cost => {
+    const amount = recurringCostForMonth(cost, month);
+    const realized = isCostRealizedForMonth(cost, month);
+    if (cost.type !== "income") {
+      addExpense("recurringExpenses", amount, realized);
+      return;
+    }
+    result.income += amount;
+    if (realized) result.realizedIncome += amount;
+  });
   plannedCosts.forEach(cost => addExpense(
     "plannedExpenses", plannedCostForMonth(cost, month), isCostRealizedForMonth(cost, month)
   ));
   const cash = monthlyCashByMonth[month];
   result.hasCash = cash != null;
+  // Without entered cash, unpaid expenses were already deducted from the carried balance.
+  if (result.hasCash) {
+    overdueExpenses()
+      .filter(item => item.month < month)
+      .forEach(item => addExpense("overdueExpenses", item.amount, false));
+  }
   result.opening = result.hasCash
     ? cash + result.realizedExpenses - result.realizedIncome
     : carriedBalance;
@@ -448,7 +534,7 @@ function renderMonthlyCash(current, syncInput = true) {
     : `Önceki aydan devreden ${format(current.opening)} + bu ayın geliri ${format(current.income)}`;
   document.getElementById("monthlyCashExpenses").textContent = format(current.expenses);
   document.getElementById("monthlyCashExpensesDetail").textContent =
-    `Hareket ${format(current.transactionExpenses)} + sabit ${format(current.recurringExpenses)} + planlanan ${format(current.plannedExpenses)} · Ödenmiş ${format(current.realizedExpenses)}, bekleyen ${format(current.expenses - current.realizedExpenses)}`;
+    `Hareket ${format(current.transactionExpenses)} + sabit ${format(current.recurringExpenses)} + planlanan ${format(current.plannedExpenses)}${current.overdueExpenses > 0 ? ` + geciken ${format(current.overdueExpenses)}` : ""} · Ödenmiş ${format(current.realizedExpenses)}, bekleyen ${format(current.expenses - current.realizedExpenses)}`;
   const netElement = document.getElementById("monthlyCashNet");
   netElement.textContent = installmentCurrency.format(net);
   netElement.classList.toggle("negative", net < 0);
@@ -675,15 +761,100 @@ function renderTransactions() {
   </table></div>`;
 }
 
+function renderOverdue() {
+  const overdue = overdueExpenses();
+  const disabled = canEditWorkspace() ? "" : "disabled";
+  document.getElementById("overduePanel").hidden = overdue.length === 0;
+  document.getElementById("payAllOverdueButton").hidden = !canEditWorkspace();
+  document.getElementById("overdueTotal").textContent =
+    installmentCurrency.format(overdue.reduce((total, item) => total + item.amount, 0));
+  document.getElementById("overdueList").innerHTML = overdue.map(({ kind, record, month, amount }) => {
+    const id = escapeHtml(record.id);
+    const target = kind === "recurringCosts"
+      ? `data-realized-cost="${id}" data-cost-collection="recurringCosts" data-cost-month="${month}"`
+      : Number(record.installments) > 1
+        ? `data-realized-installment="${id}" data-installment-month="${month}"`
+        : `data-realized-transaction="${id}"`;
+    return `<div class="data-row">
+      <div class="data-row-main">
+        <div class="data-row-title">${escapeHtml(record.description || "Gider")}</div>
+        <div class="data-row-meta">${escapeHtml(monthLabel(month, true))}</div>
+      </div>
+      <span class="data-row-amount expense">${escapeHtml(installmentCurrency.format(amount))}</span>
+      <label class="realized-checkbox"><input type="checkbox" ${target} ${disabled} /><span>Ödendi</span></label>
+    </div>`;
+  }).join("");
+}
+
+async function payAllOverdue() {
+  if (!canEditWorkspace()) return;
+  const overdue = overdueExpenses();
+  if (!overdue.length || !confirm(`${overdue.length} geciken ödemenin hepsi ödendi olarak işaretlensin mi?`)) return;
+  const updates = new Map();
+  overdue.forEach(({ kind, record, month }) => {
+    const key = `${kind}:${record.id}`;
+    if (kind === "transactions" && !(Number(record.installments) > 1)) {
+      updates.set(key, { kind, record, data: { realized: true } });
+      return;
+    }
+    const previousMonths = updates.get(key)?.data.realizedMonths
+      || (kind === "transactions" ? realizedMonthsForTransaction(record) : record.realizedMonths || []);
+    updates.set(key, {
+      kind,
+      record,
+      data: {
+        ...(kind === "transactions" ? { realized: false } : {}),
+        realizedMonths: [...previousMonths, month]
+      }
+    });
+  });
+  const entries = [...updates.values()];
+  const button = document.getElementById("payAllOverdueButton");
+  button.disabled = true;
+  try {
+    const ownerUid = activeWorkspaceUid;
+    // Firestore accepts at most 500 writes in one batch.
+    for (let index = 0; index < entries.length; index += 400) {
+      const chunk = entries.slice(index, index + 400);
+      if (!localPreview) {
+        const batch = db.batch();
+        chunk.forEach(({ kind, record, data }) => batch.update(userCollection(ownerUid, kind).doc(record.id), {
+          ...data,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }));
+        await batch.commit();
+      }
+      chunk.forEach(({ record, data }) => Object.assign(record, data));
+    }
+    showToast("Geciken ödemeler ödendi olarak işaretlendi.");
+  } catch (error) {
+    console.error("HesapKitap overdue update error:", error);
+    showToast("Geciken ödemeler işaretlenemedi. Lütfen tekrar dene.");
+  } finally {
+    button.disabled = false;
+    render();
+  }
+}
+
+function recurringDetail(cost) {
+  const period = `${cost.startMonth ? monthLabel(cost.startMonth, true) : "—"} – ${cost.endMonth ? monthLabel(cost.endMonth, true) : "devam ediyor"}`;
+  const changes = (Array.isArray(cost.amountChanges) ? cost.amountChanges : [])
+    .map(item => `${monthLabel(item.month, true)} itibarıyla ${installmentCurrency.format(Number(item.amount) || 0)}`);
+  return [cost.type === "income" ? "Aylık gelir" : "Aylık gider", period, ...changes].join(" · ");
+}
+
 function renderSimpleList(elementId, entries, kind) {
   const element = document.getElementById(elementId);
   const month = monthInput.value || localMonth();
   const costForMonth = kind === "recurringCosts" ? recurringCostForMonth : plannedCostForMonth;
   element.innerHTML = entries.length ? entries.map(item => {
-    const amount = Number(item.amount) || 0;
+    const amount = kind === "recurringCosts"
+      ? recurringAmountAt(item, item.endMonth && item.endMonth < month ? item.endMonth : month)
+      : Number(item.amount) || 0;
+    const isIncome = kind === "recurringCosts" && item.type === "income";
     const installments = Math.max(1, Number(item.installments) || 1);
     const detail = kind === "recurringCosts"
-      ? `Aylık · ${item.startMonth || ""}`
+      ? recurringDetail(item)
       : `${installments} taksit · ${item.startMonth || ""}`;
     return `<div class="data-row">
       <div class="data-row-main">
@@ -691,10 +862,10 @@ function renderSimpleList(elementId, entries, kind) {
         <div class="data-row-meta">${escapeHtml(detail)}</div>
         ${costForMonth(item, month) > 0 ? `<label class="realized-checkbox cost-realized-checkbox">
           <input type="checkbox" data-realized-cost="${escapeHtml(item.id)}" data-cost-collection="${kind}" data-cost-month="${escapeHtml(month)}" ${isCostRealizedForMonth(item, month) ? "checked" : ""} ${canEditWorkspace() ? "" : "disabled"} />
-          <span>${escapeHtml(monthLabel(month, true))} ödendi</span>
+          <span>${escapeHtml(monthLabel(month, true))} ${isIncome ? "yattı" : "ödendi"}</span>
         </label>` : ""}
       </div>
-      <span class="data-row-amount expense">${escapeHtml(installmentCurrency.format(kind === "recurringCosts" ? amount : amount / installments))}<small>${kind === "recurringCosts" ? "/ay" : "/taksit"}</small></span>
+      <span class="data-row-amount ${isIncome ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(kind === "recurringCosts" ? amount : amount / installments))}<small>${kind === "recurringCosts" ? "/ay" : "/taksit"}</small></span>
       ${canEditWorkspace() ? `<div class="row-actions">
         <button class="table-action" type="button" data-edit-collection="${kind}" data-id="${escapeHtml(item.id)}">Düzenle</button>
         <button class="table-action delete delete-entry" type="button" data-collection="${kind}" data-id="${escapeHtml(item.id)}">Sil</button>
@@ -790,10 +961,13 @@ function renderPercentageCalculations() {
     : '<p class="empty-list">Henüz kaydedilmiş hesap yok.</p>';
 }
 
-async function saveStartMonthPreference() {
-  const month = monthInput.value;
-  const status = document.getElementById("startMonthSaveStatus");
-  if (!isValidMonth(month)) {
+async function saveStartMonthPreference(month) {
+  const automatic = month === "";
+  const button = document.getElementById("saveStartMonthButton");
+  const checkbox = document.getElementById("autoStartMonth");
+  const ownerUid = activeWorkspaceUid;
+  if (!automatic && !isValidMonth(month)) {
+    checkbox.checked = button.hidden;
     showToast("Geçerli bir başlangıç ayı seç.");
     return;
   }
@@ -801,27 +975,35 @@ async function saveStartMonthPreference() {
     showToast("Bu ortak hesapta varsayılan ayı değiştirme yetkin yok.");
     return;
   }
-  const button = document.getElementById("saveStartMonthButton");
   button.disabled = true;
+  checkbox.disabled = true;
   try {
     if (localPreview) {
-      localStorage.setItem(`hesapkitap:default-month:${activeWorkspaceUid}`, month);
+      localStorage.setItem(`hesapkitap:default-month:${ownerUid}`, month);
     } else {
-      await collection("settings").doc("dashboard").set({
+      await userCollection(ownerUid, "settings").doc("dashboard").set({
         defaultStartMonth: month,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
     }
-    status.textContent = `Varsayılan ay: ${monthLabel(month, true)}`;
-    showToast("Varsayılan başlangıç ayı kaydedildi.");
+    if (ownerUid !== activeWorkspaceUid) return;
+    if (automatic) {
+      applyStartMonthPreference(localMonth());
+      render();
+    }
+    renderStartMonthPreference(month);
+    showToast(automatic
+      ? "Uygulama artık her zaman içinde bulunduğun ayla açılacak."
+      : "Varsayılan başlangıç ayı kaydedildi.");
   } catch (error) {
     console.error("HesapKitap default month save error:", error);
-    status.textContent = "Varsayılan ay kaydedilemedi.";
+    if (ownerUid === activeWorkspaceUid) checkbox.checked = button.hidden;
     showToast(error.code === "permission-denied"
       ? "Varsayılan ay için Firestore kurallarının dağıtılması gerekiyor."
       : "Varsayılan ay kaydedilemedi. Bağlantını kontrol edip tekrar dene.");
   } finally {
     button.disabled = !canEditWorkspace();
+    checkbox.disabled = !canEditWorkspace();
   }
 }
 
@@ -834,6 +1016,7 @@ function renderOverview(syncInput = true) {
 
 function render() {
   renderOverview();
+  renderOverdue();
   renderTransactions();
   renderSimpleList("recurringList", recurringCosts, "recurringCosts");
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
@@ -1019,7 +1202,7 @@ function setFormDefaults(collectionName) {
     updateInstallmentEntry();
   } else if (collectionName === "recurringCosts") {
     document.getElementById("recurringStart").value = localMonth();
-    document.querySelector("#recurringForm button[type='submit']").textContent = "Sabit gider ekle";
+    updateRecurringEntry();
   } else if (collectionName === "plannedCosts") {
     document.getElementById("plannedStart").value = monthInput.value || localMonth();
     document.getElementById("plannedInstallments").value = "1";
@@ -1064,6 +1247,39 @@ function updateInstallmentEntry() {
       ? `${installments} taksit × ${installmentCurrency.format(amount)} = Toplam ${installmentCurrency.format(total)}`
       : `Toplam ${installmentCurrency.format(total)} ÷ ${installments} = ${installmentCurrency.format(perInstallment)}/ay`
     : "";
+}
+
+function updateRecurringEntry() {
+  const editing = editingRecord?.collection === "recurringCosts";
+  const isIncome = document.getElementById("recurringType").value === "income";
+  const startMonth = document.getElementById("recurringStart").value;
+  const endInput = document.getElementById("recurringEnd");
+  const endMonth = endInput.value;
+  const amountFromInput = document.getElementById("recurringAmountFrom");
+  document.getElementById("recurringAmountFromField").hidden = !editing;
+  amountFromInput.required = editing;
+  endInput.setCustomValidity(endMonth && endMonth < startMonth ? "Bitiş ayı başlangıç ayından önce olamaz." : "");
+  document.getElementById("recurringSubmit").textContent = editing
+    ? "Değişiklikleri kaydet"
+    : isIncome ? "Düzenli gelir ekle" : "Sabit gider ekle";
+}
+
+function readRecurringForm() {
+  const startMonth = document.getElementById("recurringStart").value;
+  const amount = Number(document.getElementById("recurringAmount").value);
+  const record = {
+    type: document.getElementById("recurringType").value,
+    description: document.getElementById("recurringDescription").value.trim(),
+    startMonth,
+    endMonth: document.getElementById("recurringEnd").value
+  };
+  const existing = editingRecord?.collection === "recurringCosts"
+    ? recurringCosts.find(item => item.id === editingRecord.id)
+    : null;
+  if (!existing) return { ...record, amount, amountChanges: [] };
+  const fromMonth = document.getElementById("recurringAmountFrom").value;
+  if (amount === editingRecord.amount && fromMonth === editingRecord.amountFrom) return record;
+  return { ...record, ...changeRecurringAmount(existing, startMonth, fromMonth, amount) };
 }
 
 function updatePlannedInstallmentEntry() {
@@ -1146,9 +1362,18 @@ function beginEdit(collectionName, recordId) {
     updateInstallmentEntry();
   } else if (collectionName === "recurringCosts") {
     document.getElementById("recurringDescription").value = record.description || "";
-    document.getElementById("recurringAmount").value = String(Number(record.amount) || 0);
-    document.getElementById("recurringStart").value = record.startMonth || localMonth();
-    document.querySelector("#recurringForm button[type='submit']").textContent = "Değişiklikleri kaydet";
+    const startMonth = record.startMonth || localMonth();
+    const viewedMonth = monthInput.value || localMonth();
+    const lastMonth = record.endMonth && record.endMonth < viewedMonth ? record.endMonth : viewedMonth;
+    const amountFrom = lastMonth > startMonth ? lastMonth : startMonth;
+    const amount = recurringAmountAt(record, amountFrom);
+    Object.assign(editingRecord, { amount, amountFrom });
+    document.getElementById("recurringType").value = record.type === "income" ? "income" : "expense";
+    document.getElementById("recurringAmount").value = String(amount);
+    document.getElementById("recurringAmountFrom").value = amountFrom;
+    document.getElementById("recurringStart").value = startMonth;
+    document.getElementById("recurringEnd").value = record.endMonth || "";
+    updateRecurringEntry();
   } else {
     const installments = Math.max(1, Number(record.installments) || 1);
     const mode = record.installmentInputMode === "perInstallment" ? "perInstallment" : "total";
@@ -1227,6 +1452,10 @@ function cancelEdit(collectionName) {
   setFormDefaults(collectionName);
 }
 
+function discardOpenEdit() {
+  if (editingRecord) cancelEdit(editingRecord.collection);
+}
+
 function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
 }
@@ -1281,7 +1510,7 @@ async function retrySharingData() {
       showToast("Paylaşım bilgileri henüz yüklenemedi. Biraz sonra tekrar dene.");
       return;
     }
-    await loadUserData();
+    await loadUserData({ applyStartMonth: true });
     await loadSharingData();
     showToast(sharingError ? "Paylaşım bilgileri yüklenemedi." : "Paylaşım bilgileri güncellendi.");
   } catch (error) {
@@ -1388,8 +1617,9 @@ async function acceptInvitation(invitationId) {
     });
 
     localStorage.setItem(`hesapkitap:workspace:${currentUser.uid}`, ownerUid);
+    discardOpenEdit();
     await loadWorkspaces();
-    await loadUserData();
+    await loadUserData({ applyStartMonth: true });
     await loadSharingData();
     showToast("Ortak hesaba katıldın.");
   } catch (error) {
@@ -1454,6 +1684,7 @@ async function removeMember(memberId) {
 async function activateWorkspace(ownerUid) {
   const workspace = workspaces.find(item => item.ownerUid === ownerUid);
   if (!workspace) return;
+  discardOpenEdit();
   activeWorkspaceUid = workspace.ownerUid;
   activeWorkspaceRole = workspace.role;
   localStorage.setItem(`hesapkitap:workspace:${currentUser.uid}`, workspace.ownerUid);
@@ -1467,7 +1698,7 @@ async function activateWorkspace(ownerUid) {
   updateWorkspaceAccess();
   render();
   try {
-    await loadUserData();
+    await loadUserData({ applyStartMonth: true });
   } catch (error) {
     console.error("HesapKitap workspace data load error:", error);
     showToast("Bu hesabın kayıtları yüklenemedi. Erişim yetkini kontrol et.");
@@ -1475,7 +1706,9 @@ async function activateWorkspace(ownerUid) {
 }
 
 async function deleteRecord(button) {
-  if (!confirm("Bu kaydı silmek istediğine emin misin?")) return;
+  if (!confirm(button.dataset.collection === "recurringCosts"
+    ? "Silersen bu kayıt geçmiş aylardan da kalkar. Yalnızca durdurmak istiyorsan vazgeçip Düzenle'den bitiş ayı gir. Yine de silinsin mi?"
+    : "Bu kaydı silmek istediğine emin misin?")) return;
   if (localPreview) {
     const entries = recordsForCollection(button.dataset.collection);
     if (entries) {
@@ -1669,12 +1902,12 @@ function bindEvents() {
   document.getElementById("recurringForm").addEventListener("submit", event => handleSubmit(
     event,
     "recurringCosts",
-    () => ({
-      description: document.getElementById("recurringDescription").value.trim(),
-      amount: Number(document.getElementById("recurringAmount").value),
-      startMonth: document.getElementById("recurringStart").value
-    })
+    readRecurringForm
   ));
+  ["recurringType", "recurringStart", "recurringEnd"].forEach(id => {
+    document.getElementById(id).addEventListener("input", updateRecurringEntry);
+  });
+  document.getElementById("payAllOverdueButton").addEventListener("click", payAllOverdue);
   document.getElementById("plannedForm").addEventListener("submit", event => handleSubmit(
     event,
     "plannedCosts",
@@ -1714,7 +1947,12 @@ function bindEvents() {
   document.getElementById("monthlyCashInput").addEventListener("change", () => {
     flushMonthlyCashSave(monthInput.value || localMonth());
   });
-  document.getElementById("saveStartMonthButton").addEventListener("click", saveStartMonthPreference);
+  document.getElementById("saveStartMonthButton").addEventListener("click", () => {
+    saveStartMonthPreference(monthInput.value);
+  });
+  document.getElementById("autoStartMonth").addEventListener("change", event => {
+    saveStartMonthPreference(event.target.checked ? "" : monthInput.value);
+  });
   document.getElementById("transactionMonthFilter").addEventListener("change", renderTransactions);
   document.getElementById("hideRealizedTransactions").addEventListener("change", renderTransactions);
   document.addEventListener("change", event => {
@@ -1728,8 +1966,10 @@ function bindEvents() {
     if (!transactionBudgetMonthCustomized) {
       document.getElementById("transactionBudgetMonth").value = monthInput.value || localMonth();
     }
-    document.getElementById("startMonthSaveStatus").textContent =
-      "Seçtiğin ayı varsayılan yapmak için kaydet.";
+    if (!document.getElementById("autoStartMonth").checked) {
+      document.getElementById("startMonthSaveStatus").textContent =
+        "Seçtiğin ayı varsayılan yapmak için kaydet.";
+    }
     render();
   });
   document.addEventListener("click", async event => {
@@ -1790,6 +2030,8 @@ function configureFirebase() {
   auth.onAuthStateChanged(async user => {
     currentUser = user;
     if (!user) {
+      discardOpenEdit();
+      dataLoadId += 1;
       activeWorkspaceUid = null;
       activeWorkspaceRole = "owner";
       workspaces = [];
@@ -1812,7 +2054,7 @@ function configureFirebase() {
     appView.hidden = false;
     try {
       await loadWorkspaces();
-      await loadUserData();
+      await loadUserData({ applyStartMonth: true });
       await loadSharingData();
     } catch (error) {
       console.error("HesapKitap load error:", error);
