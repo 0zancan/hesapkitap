@@ -20,3 +20,26 @@ self.addEventListener("fetch", event => {
   if (event.request.mode !== "navigate") return;
   event.respondWith(fetch(event.request).catch(() => caches.match("offline.html")));
 });
+
+self.addEventListener("push", event => {
+  const { title, body, tag, view } = event.data?.json().data || {};
+  if (!title) return;
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    tag,
+    icon: "icons/icon-192.png",
+    badge: "icons/badge-96.png",
+    data: { view }
+  }));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const url = new URL(`./#${event.notification.data?.view || "dashboard"}`, self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then(async windows => {
+    const open = windows.find(client => client.url.startsWith(self.registration.scope));
+    if (!open) return self.clients.openWindow(url);
+    await open.focus();
+    return open.navigate(url);
+  }));
+});

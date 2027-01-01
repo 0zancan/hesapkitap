@@ -12,7 +12,7 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <link rel="stylesheet" href="styles.css?v=16" />
+    <link rel="stylesheet" href="styles.css?v=17" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -40,6 +40,7 @@
           <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
           <a href="#percentage" data-view-link="percentage">YüzdeHesap</a>
           <a href="#sharing" data-view-link="sharing">Hesap paylaşımı</a>
+          <a href="#notifications" data-view-link="notifications">Bildirimler</a>
         </nav>
         <div class="account-actions">
           <label class="workspace-picker">
@@ -321,6 +322,36 @@
         <p id="workspaceAccessNotice" class="sharing-message access-notice" hidden></p>
       </main>
 
+      <main id="notificationsView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">HATIRLATMALAR</p>
+            <h1>Bildirimler</h1>
+            <p class="subheading">Ödeme ve gelir günlerini telefonuna hatırlat.</p>
+          </div>
+        </section>
+        <section class="panel form-panel form-page-panel">
+          <p id="notificationStatus" class="sharing-message" role="status"></p>
+          <form id="notificationForm" class="entry-form compact-form">
+            <label class="hide-realized-filter"><input id="notifyPayments" type="checkbox" checked /><span>Yaklaşan ödemeler (ödeme gününde de hatırlatılır)</span></label>
+            <label class="input-field"><span>Ödemeden ne kadar önce?</span>
+              <select id="notifyDaysBefore">
+                <option value="0">Yalnızca ödeme gününde</option>
+                <option value="1" selected>1 gün önce</option>
+                <option value="3">3 gün önce</option>
+                <option value="7">1 hafta önce</option>
+              </select>
+            </label>
+            <label class="hide-realized-filter"><input id="notifyIncome" type="checkbox" checked /><span>Gelir günü</span></label>
+            <label class="hide-realized-filter"><input id="notifyWeekly" type="checkbox" checked /><span>Pazartesi özeti: geciken ödemeler ve eksiye düşecek ay</span></label>
+            <button id="saveNotificationsButton" class="primary-button" type="submit">Bu cihazda bildirimleri aç</button>
+            <button id="testNotificationButton" class="secondary-button" type="button" hidden>Deneme bildirimi gönder</button>
+            <button id="disableNotificationsButton" class="form-reset-button" type="button" hidden>Bu cihazda kapat</button>
+          </form>
+          <p class="monthly-cash-note">Yalnızca günü girilmiş ve henüz işaretlenmemiş kayıtlar hatırlatılır. Tutarlar bildirimde görünür.</p>
+        </section>
+      </main>
+
       <main id="percentageView" class="dashboard view-page" hidden>
         <section class="page-heading">
           <div>
@@ -366,7 +397,10 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="app.js?v=16"></script>
+    <script src="functions/finance.js?v=17"></script>
+    <script src="app.js?v=17"></script>
   </body>
 </html>

@@ -47,16 +47,9 @@ let plannedAmountMode = "total";
 let editingRecord = null;
 let toastTimer;
 let dataLoadId = 0;
-// Recurring costs could not be marked paid before this month, so earlier months are not overdue.
-const RECURRING_PAYMENT_TRACKING_START = "2027-01";
-
-function localMonth(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function localDate(date = new Date()) {
-  return `${localMonth(date)}-${String(date.getDate()).padStart(2, "0")}`;
-}
+let notificationDevice = null;
+let notificationError = "";
+const FUNCTIONS_REGION = "europe-west1";
 
 monthInput.value = localMonth();
 document.getElementById("transactionDate").value = localDate();
@@ -79,20 +72,6 @@ function escapeHtml(value) {
     '"': "&quot;",
     "'": "&#039;"
   })[character]);
-}
-
-function monthOffset(month, offset) {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const date = new Date(year, monthNumber - 1 + offset, 1);
-  return localMonth(date);
-}
-
-function monthLabel(month, year = false) {
-  const [yyyy, mm] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat("tr-TR", {
-    month: "short",
-    ...(year ? { year: "2-digit" } : {})
-  }).format(new Date(yyyy, mm - 1, 1));
 }
 
 function userCollection(ownerUid, name) {
@@ -141,10 +120,6 @@ function sharingLoadErrorMessage(error) {
     return "Firebase erişim izni vermedi. Oturumunu ve Firestore kurallarını kontrol edip tekrar dene.";
   }
   return "Firebase paylaşım verileri yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.";
-}
-
-function isValidMonth(month) {
-  return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ""));
 }
 
 function applyStartMonthPreference(month) {
@@ -323,243 +298,20 @@ function updateWorkspaceAccess() {
   renderSharing();
 }
 
-function monthsBetween(startMonth, month) {
-  return (Number(month.slice(0, 4)) - Number(startMonth.slice(0, 4))) * 12
-    + Number(month.slice(5, 7)) - Number(startMonth.slice(5, 7));
-}
-
-function recurringAmountAt(cost, month) {
-  const change = (Array.isArray(cost.amountChanges) ? cost.amountChanges : [])
-    .filter(item => item.month <= month)
-    .sort((a, b) => a.month.localeCompare(b.month))
-    .pop();
-  return Number(change ? change.amount : cost.amount) || 0;
-}
-
-function recurringCostForMonth(cost, month) {
-  if (!cost.startMonth || cost.startMonth > month) return 0;
-  if (cost.endMonth && cost.endMonth < month) return 0;
-  return recurringAmountAt(cost, month);
-}
-
-// Applies a new amount from the given month on; earlier months and later changes stay as they are.
-function changeRecurringAmount(cost, startMonth, fromMonth, amount) {
-  const changes = Array.isArray(cost.amountChanges) ? cost.amountChanges : [];
-  if (fromMonth <= startMonth) {
-    return { amount, amountChanges: changes.filter(item => item.month > startMonth) };
-  }
-  return {
-    amount: Number(cost.amount) || 0,
-    amountChanges: [...changes.filter(item => item.month !== fromMonth), { month: fromMonth, amount }]
-      .sort((a, b) => a.month.localeCompare(b.month))
-  };
-}
-
-// Due date of a record in a budget month, or "" when its payment day is unknown.
-function dueDateForMonth(kind, record, month) {
-  if (Number(record.payDay) >= 1) {
-    const [year, monthNumber] = month.split("-").map(Number);
-    const lastDay = new Date(year, monthNumber, 0).getDate();
-    return `${month}-${String(Math.min(Number(record.payDay), lastDay)).padStart(2, "0")}`;
-  }
-  const hasInstallments = record.type === "expense" && Number(record.installments) > 1;
-  return kind === "transactions" && !hasInstallments ? record.date || "" : "";
-}
-
-function daysUntil(date) {
-  return Math.round((Date.parse(date) - Date.parse(localDate())) / 86400000);
-}
-
-// Unpaid expenses and pending income of this month, plus whatever falls due within 30 days.
-// Planned costs are left out because they may never happen.
-function upcomingItems() {
-  const currentMonth = localMonth();
-  const items = [];
-  [currentMonth, monthOffset(currentMonth, 1)].forEach(month => {
-    const add = (kind, record, amount, realized) => {
-      if (amount <= 0 || realized) return;
-      const dueDate = dueDateForMonth(kind, record, month);
-      if (dueDate ? daysUntil(dueDate) > 30 : month !== currentMonth) return;
-      items.push({ kind, record, month, amount, dueDate, isIncome: record.type === "income" });
-    };
-    transactions.forEach(transaction => add(
-      "transactions",
-      transaction,
-      transaction.type === "income"
-        ? transactionBudgetMonth(transaction) === month ? Number(transaction.amount) || 0 : 0
-        : transactionExpenseForMonth(transaction, month),
-      isTransactionRealizedForMonth(transaction, month)
-    ));
-    recurringCosts.forEach(cost => add(
-      "recurringCosts", cost, recurringCostForMonth(cost, month), isCostRealizedForMonth(cost, month)
-    ));
-  });
-  return items.sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999"));
-}
-
-// Unpaid expenses of past months. Planned costs are left out because they may never happen.
-function overdueExpenses() {
-  const currentMonth = localMonth();
-  const overdue = [];
-  transactions.forEach(transaction => {
-    transactionInstallmentMonths(transaction).forEach(month => {
-      if (month >= currentMonth || isTransactionRealizedForMonth(transaction, month)) return;
-      overdue.push({
-        kind: "transactions",
-        record: transaction,
-        month,
-        amount: transactionExpenseForMonth(transaction, month)
-      });
-    });
-  });
-  recurringCosts.forEach(cost => {
-    if (cost.type === "income" || !isValidMonth(cost.startMonth)) return;
-    let month = cost.startMonth > RECURRING_PAYMENT_TRACKING_START
-      ? cost.startMonth
-      : RECURRING_PAYMENT_TRACKING_START;
-    for (; month < currentMonth; month = monthOffset(month, 1)) {
-      const amount = recurringCostForMonth(cost, month);
-      if (amount > 0 && !isCostRealizedForMonth(cost, month)) {
-        overdue.push({ kind: "recurringCosts", record: cost, month, amount });
-      }
-    }
-  });
-  return overdue.sort((a, b) => a.month.localeCompare(b.month));
-}
-
-function plannedCostForMonth(cost, month) {
-  if (!isValidMonth(cost.startMonth)) return 0;
-  const installmentCount = Math.max(1, Number(cost.installments) || 1);
-  const installmentIndex = monthsBetween(cost.startMonth, month);
-  if (installmentIndex < 0 || installmentIndex >= installmentCount) return 0;
-  return (Number(cost.amount) || 0) / installmentCount;
-}
-
-function isCostRealizedForMonth(cost, month) {
-  return Array.isArray(cost.realizedMonths) && cost.realizedMonths.includes(month);
-}
-
-// Entered cash is the money on hand now: it already includes received income and excludes
-// paid expenses. It therefore replaces the carried balance, and the month's opening balance
-// is derived from it. Months without entered cash start from the previous month's balance.
-function calculateMonth(month, carriedBalance) {
-  const result = {
-    month,
-    income: 0,
-    realizedIncome: 0,
-    expenses: 0,
-    realizedExpenses: 0,
-    transactionExpenses: 0,
-    recurringExpenses: 0,
-    plannedExpenses: 0,
-    overdueExpenses: 0
-  };
-  const addExpense = (key, amount, realized) => {
-    result[key] += amount;
-    result.expenses += amount;
-    if (realized) result.realizedExpenses += amount;
-  };
-  transactions.forEach(transaction => {
-    if (transaction.type === "income") {
-      if (transactionBudgetMonth(transaction) !== month) return;
-      const amount = Number(transaction.amount) || 0;
-      result.income += amount;
-      if (transaction.realized === true) result.realizedIncome += amount;
-      return;
-    }
-    addExpense(
-      "transactionExpenses",
-      transactionExpenseForMonth(transaction, month),
-      isTransactionRealizedForMonth(transaction, month)
-    );
-  });
-  recurringCosts.forEach(cost => {
-    const amount = recurringCostForMonth(cost, month);
-    const realized = isCostRealizedForMonth(cost, month);
-    if (cost.type !== "income") {
-      addExpense("recurringExpenses", amount, realized);
-      return;
-    }
-    result.income += amount;
-    if (realized) result.realizedIncome += amount;
-  });
-  plannedCosts.forEach(cost => addExpense(
-    "plannedExpenses", plannedCostForMonth(cost, month), isCostRealizedForMonth(cost, month)
-  ));
-  const cash = monthlyCashByMonth[month];
-  result.hasCash = cash != null;
-  // Without entered cash, unpaid expenses were already deducted from the carried balance.
-  if (result.hasCash) {
-    overdueExpenses()
-      .filter(item => item.month < month)
-      .forEach(item => addExpense("overdueExpenses", item.amount, false));
-  }
-  result.opening = result.hasCash
-    ? cash + result.realizedExpenses - result.realizedIncome
-    : carriedBalance;
-  // Round to kuruş so installment fractions do not accumulate; + 0 avoids "-0".
-  result.net = Math.round((result.opening + result.income - result.expenses) * 100) / 100 + 0;
-  return result;
+function currentLedger() {
+  return { transactions, recurringCosts, plannedCosts, monthlyCashByMonth };
 }
 
 function calculateForecast() {
-  const start = monthInput.value || localMonth();
-  // Carry on from the latest month with entered cash, so results do not depend on the start month.
-  const firstMonth = Object.keys(monthlyCashByMonth)
-    .filter(month => isValidMonth(month) && monthlyCashByMonth[month] != null && month <= start)
-    .sort()
-    .pop() || start;
-  const lastMonth = monthOffset(start, 11);
-  const forecast = [];
-  let balance = 0;
-  for (let month = firstMonth; month <= lastMonth; month = monthOffset(month, 1)) {
-    const result = calculateMonth(month, balance);
-    balance = result.net;
-    if (month >= start) forecast.push(result);
-  }
-  return forecast;
+  return calculateLedgerForecast(currentLedger(), monthInput.value || localMonth(), localDate());
 }
 
-function transactionExpenseForMonth(transaction, month) {
-  const transactionMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
-  if (!transactionMonth || transactionMonth > month) return 0;
-  const installmentCount = Math.max(1, Number(transaction.installments) || 1);
-  const installmentIndex = monthsBetween(transactionMonth, month);
-  if (installmentIndex < 0 || installmentIndex >= installmentCount) return 0;
-  return (Number(transaction.amount) || 0) / installmentCount;
+function overdueExpenses() {
+  return findOverdueExpenses(currentLedger(), localDate());
 }
 
-function transactionInstallmentMonths(transaction) {
-  if (transaction.type !== "expense") return [];
-  const startMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
-  if (!isValidMonth(startMonth)) return [];
-  const installmentCount = Math.max(1, Number(transaction.installments) || 1);
-  return Array.from({ length: installmentCount }, (_, index) => monthOffset(startMonth, index));
-}
-
-function realizedMonthsForTransaction(transaction) {
-  if (Array.isArray(transaction.realizedMonths)) {
-    return transaction.realizedMonths.filter(isValidMonth);
-  }
-  if (transaction.type === "expense" && transaction.realized === true) {
-    return transactionInstallmentMonths(transaction).slice(0, 1);
-  }
-  return [];
-}
-
-function isTransactionRealizedForMonth(transaction, month) {
-  if (transaction.type === "expense" && Number(transaction.installments) > 1) {
-    return realizedMonthsForTransaction(transaction).includes(month);
-  }
-  return transaction.realized === true;
-}
-
-function isTransactionFullyRealized(transaction) {
-  if (transaction.type === "expense" && Number(transaction.installments) > 1) {
-    const months = transactionInstallmentMonths(transaction);
-    return months.length > 0 && months.every(month => isTransactionRealizedForMonth(transaction, month));
-  }
-  return transaction.realized === true;
+function upcomingItems() {
+  return findUpcomingItems(currentLedger(), localDate());
 }
 
 function renderMonthlyCash(current, syncInput = true) {
@@ -727,10 +479,6 @@ function renderForecast(forecast) {
   `).join("");
 }
 
-function transactionBudgetMonth(transaction) {
-  return transaction.budgetMonth || transaction.date?.slice(0, 7) || "";
-}
-
 function renderTransactionMonthOptions() {
   const select = document.getElementById("transactionMonthFilter");
   const selectedMonth = select.value || "all";
@@ -831,21 +579,10 @@ function renderPaymentRow({ kind, record, month, amount, isIncome = false }, det
   </div>`;
 }
 
-function dueLabel({ dueDate, month }) {
-  if (!dueDate) return `${monthLabel(month, true)} · gün girilmemiş`;
-  const days = daysUntil(dueDate);
-  const date = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", timeZone: "UTC" })
-    .format(new Date(dueDate));
-  const distance = days === 0 ? "bugün"
-    : days === 1 ? "yarın"
-      : days > 1 ? `${days} gün kaldı` : `${-days} gün geçti`;
-  return `${date} · ${distance}`;
-}
-
 function renderUpcoming() {
   const upcoming = upcomingItems();
   document.getElementById("upcomingList").innerHTML = upcoming.length
-    ? upcoming.map(item => renderPaymentRow(item, dueLabel(item))).join("")
+    ? upcoming.map(item => renderPaymentRow(item, dueLabel(item, localDate()))).join("")
     : '<p class="empty-list">Önümüzdeki 30 günde bekleyen ödeme veya gelir yok.</p>';
 }
 
@@ -1774,6 +1511,7 @@ async function activateWorkspace(ownerUid) {
   renderWorkspaceSelector();
   updateWorkspaceAccess();
   render();
+  renderNotifications();
   try {
     await loadUserData({ applyStartMonth: true });
   } catch (error) {
@@ -1932,6 +1670,11 @@ function bindEvents() {
   document.getElementById("signOutButton").addEventListener("click", async () => {
     try {
       await flushAllMonthlyCashSaves();
+      // The next person to sign in on this phone must not receive these reminders.
+      await Promise.race([
+        removeNotificationDevice().catch(error => console.error("HesapKitap device removal error:", error)),
+        new Promise(resolve => setTimeout(resolve, 3000))
+      ]);
       await auth.signOut();
       showToast("Çıkış yapıldı.");
     } catch (error) {
@@ -2080,6 +1823,175 @@ function bindEvents() {
   updatePlannedInstallmentEntry();
 }
 
+function notificationDeviceRef() {
+  let deviceId = localStorage.getItem("hesapkitap:device");
+  if (!deviceId) {
+    deviceId = crypto.randomUUID();
+    localStorage.setItem("hesapkitap:device", deviceId);
+  }
+  return userCollection(currentUser.uid, "notificationDevices").doc(deviceId);
+}
+
+async function notificationsSupported() {
+  return Boolean(
+    !localPreview
+    && "Notification" in window
+    && "serviceWorker" in navigator
+    && window.firebase?.messaging
+    && await firebase.messaging.isSupported()
+  );
+}
+
+async function fetchMessagingToken() {
+  return firebase.messaging().getToken({
+    serviceWorkerRegistration: await navigator.serviceWorker.ready
+  });
+}
+
+function readNotificationPreferences() {
+  const checked = id => document.getElementById(id).checked;
+  return {
+    payments: checked("notifyPayments"),
+    income: checked("notifyIncome"),
+    weekly: checked("notifyWeekly"),
+    daysBefore: Number(document.getElementById("notifyDaysBefore").value)
+  };
+}
+
+async function loadNotificationDevice() {
+  const user = currentUser;
+  notificationDevice = null;
+  notificationError = "";
+  if (await notificationsSupported()) {
+    try {
+      const snapshot = await notificationDeviceRef().get();
+      if (currentUser !== user) return;
+      if (snapshot.exists) {
+        notificationDevice = snapshot.data();
+        if (Notification.permission === "granted") {
+          // The browser may replace the token at any time.
+          const token = await fetchMessagingToken();
+          if (currentUser !== user) return;
+          if (token !== notificationDevice.token) {
+            await notificationDeviceRef().update({ token });
+            notificationDevice.token = token;
+          }
+        }
+      }
+    } catch (error) {
+      console.error("HesapKitap notification load error:", error);
+      notificationError = error.code === "permission-denied"
+        ? "Bildirimler için güncel Firestore kurallarının dağıtılması gerekiyor."
+        : "Bildirim ayarı yüklenemedi. Bağlantını kontrol edip sayfayı yenile.";
+    }
+  }
+  await renderNotifications();
+}
+
+async function renderNotifications() {
+  const supported = await notificationsSupported();
+  const blocked = supported && Notification.permission === "denied";
+  const enabled = supported && !blocked && Boolean(notificationDevice) && Notification.permission === "granted";
+  const workspace = workspaces.find(item => item.ownerUid === (enabled ? notificationDevice.workspaceUid : activeWorkspaceUid));
+  const workspaceName = workspace?.ownerName || "Artık erişemediğin bir hesap";
+  const status = document.getElementById("notificationStatus");
+  if (localPreview) status.textContent = "Bildirimler yerel önizlemede kapalıdır.";
+  else if (!supported) status.textContent = "Bu tarayıcı bildirimleri desteklemiyor. Android'de Chrome kullan.";
+  else if (blocked) status.textContent = "Bildirim izni engellenmiş. Telefonun uygulama ayarlarından HesapKitap veya Chrome bildirimlerine izin verip sayfayı yenile.";
+  else if (notificationError) status.textContent = notificationError;
+  else status.textContent = enabled
+    ? `Bu cihazda açık. Hesap: ${workspaceName}. Her sabah 09.00 civarında kontrol edilir.`
+    : `Bu cihazda kapalı. Açarsan şu hesap için gelir: ${workspaceName}.`;
+  const saveButton = document.getElementById("saveNotificationsButton");
+  saveButton.textContent = enabled ? "Ayarları kaydet" : "Bu cihazda bildirimleri aç";
+  saveButton.disabled = !supported || blocked;
+  document.getElementById("testNotificationButton").hidden = !enabled;
+  document.getElementById("disableNotificationsButton").hidden = !enabled;
+  if (enabled) {
+    document.getElementById("notifyPayments").checked = notificationDevice.payments;
+    document.getElementById("notifyIncome").checked = notificationDevice.income;
+    document.getElementById("notifyWeekly").checked = notificationDevice.weekly;
+    document.getElementById("notifyDaysBefore").value = String(notificationDevice.daysBefore);
+  }
+}
+
+async function saveNotifications(event) {
+  event.preventDefault();
+  const button = document.getElementById("saveNotificationsButton");
+  const preferences = readNotificationPreferences();
+  button.disabled = true;
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      showToast("Bildirim izni verilmedi.");
+      return;
+    }
+    const device = {
+      ...preferences,
+      token: await fetchMessagingToken(),
+      workspaceUid: activeWorkspaceUid
+    };
+    await notificationDeviceRef().set({
+      ...device,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    notificationDevice = device;
+    notificationError = "";
+    showToast("Bildirim ayarları kaydedildi.");
+  } catch (error) {
+    console.error("HesapKitap notification save error:", error);
+    showToast(error.code === "permission-denied"
+      ? "Bildirimler için güncel Firestore kurallarının dağıtılması gerekiyor."
+      : "Bildirimler açılamadı. Bağlantını kontrol edip tekrar dene.");
+  } finally {
+    await renderNotifications();
+  }
+}
+
+async function removeNotificationDevice() {
+  if (!notificationDevice) return;
+  await notificationDeviceRef().delete();
+  notificationDevice = null;
+  await firebase.messaging().deleteToken();
+}
+
+async function disableNotifications() {
+  const button = document.getElementById("disableNotificationsButton");
+  button.disabled = true;
+  try {
+    await removeNotificationDevice();
+    showToast("Bu cihazda bildirimler kapatıldı.");
+  } catch (error) {
+    console.error("HesapKitap notification disable error:", error);
+    showToast(notificationDevice ? "Bildirimler kapatılamadı. Lütfen tekrar dene." : "Bu cihazda bildirimler kapatıldı.");
+  } finally {
+    button.disabled = false;
+    await renderNotifications();
+  }
+}
+
+async function sendTestNotification() {
+  const button = document.getElementById("testNotificationButton");
+  button.disabled = true;
+  try {
+    await firebase.app().functions(FUNCTIONS_REGION).httpsCallable("sendTestNotification")({
+      deviceId: notificationDeviceRef().id
+    });
+    showToast("Deneme bildirimi gönderildi.");
+  } catch (error) {
+    console.error("HesapKitap test notification error:", error);
+    showToast("Deneme bildirimi gönderilemedi. Bildirim servisi henüz kurulmamış olabilir.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function bindNotificationEvents() {
+  document.getElementById("notificationForm").addEventListener("submit", saveNotifications);
+  document.getElementById("testNotificationButton").addEventListener("click", sendTestNotification);
+  document.getElementById("disableNotificationsButton").addEventListener("click", disableNotifications);
+}
+
 function setupInstall() {
   const button = document.getElementById("installButton");
   let installPrompt = null;
@@ -2103,7 +2015,7 @@ function setupInstall() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -2132,6 +2044,7 @@ function configureFirebase() {
     if (!user) {
       discardOpenEdit();
       dataLoadId += 1;
+      notificationDevice = null;
       activeWorkspaceUid = null;
       activeWorkspaceRole = "owner";
       workspaces = [];
@@ -2156,6 +2069,7 @@ function configureFirebase() {
       await loadWorkspaces();
       await loadUserData({ applyStartMonth: true });
       await loadSharingData();
+      await loadNotificationDevice();
     } catch (error) {
       console.error("HesapKitap load error:", error);
       showToast("Kayıtlar yüklenemedi. Firestore ve erişim kurallarını kontrol et.");
@@ -2164,5 +2078,6 @@ function configureFirebase() {
 }
 
 bindEvents();
+bindNotificationEvents();
 setupInstall();
 configureFirebase();

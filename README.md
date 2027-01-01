@@ -32,6 +32,19 @@ On `localhost` or `127.0.0.1`, newly added, edited, or deleted records, percenta
 
 `manifest.webmanifest`, `sw.js`, and `icons/` make the site installable. The service worker only provides `offline.html` when a page cannot be loaded; everything else always comes from the network. Recurring records and installment expenses can have a `payDay` (1–31, clamped to the month's last day), which the upcoming payments list uses.
 
+## Notifications
+
+`functions/` holds two Cloud Functions in `europe-west1`: `sendDailyNotifications` runs every day at 09:00 Istanbul time, and `sendTestNotification` lets a signed-in user test their own device. Each device's messaging token and preferences live in `users/{uid}/notificationDevices`, readable only by that user; the function checks workspace access again before sending. Scheduled functions require the Blaze plan.
+
+`functions/finance.js` contains the shared calculations. The site loads the same file, so it must stay free of DOM and Firebase code.
+
+```bash
+npm --prefix functions ci
+npx firebase-tools deploy --only functions,firestore:rules
+```
+
+Run `npm --prefix functions test` to test the notification rules.
+
 ## GitHub Pages
 
 The public repository `0zancan/hesapkitap` publishes the repository root from the `main` branch. Pushes to `main` trigger a Pages rebuild.

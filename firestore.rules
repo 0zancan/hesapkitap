@@ -65,6 +65,11 @@ service cloud.firestore {
         canWriteWorkspace(ownerUid);
     }
 
+    // Messaging tokens belong to one person and are not shared with workspace members.
+    match /users/{userUid}/notificationDevices/{deviceId} {
+      allow read, write: if signedIn() && request.auth.uid == userUid;
+    }
+
     match /invitations/{invitationId} {
       allow create: if signedIn() &&
         request.resource.data.ownerUid == request.auth.uid &&

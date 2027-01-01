@@ -1,0 +1,316 @@
+// Shared by the site (loaded as a plain script) and the notification function (required as a
+// module), so reminders always agree with what the app shows. Keep it free of DOM and Firebase.
+// A ledger is { transactions, recurringCosts, plannedCosts, monthlyCashByMonth }.
+
+// Recurring costs could not be marked paid before this month, so earlier months are not overdue.
+const RECURRING_PAYMENT_TRACKING_START = "2027-01";
+
+function localMonth(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function localDate(date = new Date()) {
+  return `${localMonth(date)}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function monthOffset(month, offset) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const date = new Date(year, monthNumber - 1 + offset, 1);
+  return localMonth(date);
+}
+
+function monthLabel(month, year = false) {
+  const [yyyy, mm] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("tr-TR", {
+    month: "short",
+    ...(year ? { year: "2-digit" } : {})
+  }).format(new Date(yyyy, mm - 1, 1));
+}
+
+function isValidMonth(month) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ""));
+}
+
+function monthsBetween(startMonth, month) {
+  return (Number(month.slice(0, 4)) - Number(startMonth.slice(0, 4))) * 12
+    + Number(month.slice(5, 7)) - Number(startMonth.slice(5, 7));
+}
+
+function recurringAmountAt(cost, month) {
+  const change = (Array.isArray(cost.amountChanges) ? cost.amountChanges : [])
+    .filter(item => item.month <= month)
+    .sort((a, b) => a.month.localeCompare(b.month))
+    .pop();
+  return Number(change ? change.amount : cost.amount) || 0;
+}
+
+function recurringCostForMonth(cost, month) {
+  if (!cost.startMonth || cost.startMonth > month) return 0;
+  if (cost.endMonth && cost.endMonth < month) return 0;
+  return recurringAmountAt(cost, month);
+}
+
+// Applies a new amount from the given month on; earlier months and later changes stay as they are.
+function changeRecurringAmount(cost, startMonth, fromMonth, amount) {
+  const changes = Array.isArray(cost.amountChanges) ? cost.amountChanges : [];
+  if (fromMonth <= startMonth) {
+    return { amount, amountChanges: changes.filter(item => item.month > startMonth) };
+  }
+  return {
+    amount: Number(cost.amount) || 0,
+    amountChanges: [...changes.filter(item => item.month !== fromMonth), { month: fromMonth, amount }]
+      .sort((a, b) => a.month.localeCompare(b.month))
+  };
+}
+
+// Due date of a record in a budget month, or "" when its payment day is unknown.
+function dueDateForMonth(kind, record, month) {
+  if (Number(record.payDay) >= 1) {
+    const [year, monthNumber] = month.split("-").map(Number);
+    const lastDay = new Date(year, monthNumber, 0).getDate();
+    return `${month}-${String(Math.min(Number(record.payDay), lastDay)).padStart(2, "0")}`;
+  }
+  const hasInstallments = record.type === "expense" && Number(record.installments) > 1;
+  return kind === "transactions" && !hasInstallments ? record.date || "" : "";
+}
+
+function daysUntil(date, today) {
+  return Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+}
+
+// Unpaid expenses and pending income of this month, plus whatever falls due within 30 days.
+// Planned costs are left out because they may never happen.
+function findUpcomingItems({ transactions, recurringCosts }, today) {
+  const currentMonth = today.slice(0, 7);
+  const items = [];
+  [currentMonth, monthOffset(currentMonth, 1)].forEach(month => {
+    const add = (kind, record, amount, realized) => {
+      if (amount <= 0 || realized) return;
+      const dueDate = dueDateForMonth(kind, record, month);
+      if (dueDate ? daysUntil(dueDate, today) > 30 : month !== currentMonth) return;
+      items.push({ kind, record, month, amount, dueDate, isIncome: record.type === "income" });
+    };
+    transactions.forEach(transaction => add(
+      "transactions",
+      transaction,
+      transaction.type === "income"
+        ? transactionBudgetMonth(transaction) === month ? Number(transaction.amount) || 0 : 0
+        : transactionExpenseForMonth(transaction, month),
+      isTransactionRealizedForMonth(transaction, month)
+    ));
+    recurringCosts.forEach(cost => add(
+      "recurringCosts", cost, recurringCostForMonth(cost, month), isCostRealizedForMonth(cost, month)
+    ));
+  });
+  return items.sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999"));
+}
+
+// Unpaid expenses of past months. Planned costs are left out because they may never happen.
+function findOverdueExpenses({ transactions, recurringCosts }, today) {
+  const currentMonth = today.slice(0, 7);
+  const overdue = [];
+  transactions.forEach(transaction => {
+    transactionInstallmentMonths(transaction).forEach(month => {
+      if (month >= currentMonth || isTransactionRealizedForMonth(transaction, month)) return;
+      overdue.push({
+        kind: "transactions",
+        record: transaction,
+        month,
+        amount: transactionExpenseForMonth(transaction, month)
+      });
+    });
+  });
+  recurringCosts.forEach(cost => {
+    if (cost.type === "income" || !isValidMonth(cost.startMonth)) return;
+    let month = cost.startMonth > RECURRING_PAYMENT_TRACKING_START
+      ? cost.startMonth
+      : RECURRING_PAYMENT_TRACKING_START;
+    for (; month < currentMonth; month = monthOffset(month, 1)) {
+      const amount = recurringCostForMonth(cost, month);
+      if (amount > 0 && !isCostRealizedForMonth(cost, month)) {
+        overdue.push({ kind: "recurringCosts", record: cost, month, amount });
+      }
+    }
+  });
+  return overdue.sort((a, b) => a.month.localeCompare(b.month));
+}
+
+function plannedCostForMonth(cost, month) {
+  if (!isValidMonth(cost.startMonth)) return 0;
+  const installmentCount = Math.max(1, Number(cost.installments) || 1);
+  const installmentIndex = monthsBetween(cost.startMonth, month);
+  if (installmentIndex < 0 || installmentIndex >= installmentCount) return 0;
+  return (Number(cost.amount) || 0) / installmentCount;
+}
+
+function isCostRealizedForMonth(cost, month) {
+  return Array.isArray(cost.realizedMonths) && cost.realizedMonths.includes(month);
+}
+
+// Entered cash is the money on hand now: it already includes received income and excludes
+// paid expenses. It therefore replaces the carried balance, and the month's opening balance
+// is derived from it. Months without entered cash start from the previous month's balance.
+function calculateLedgerMonth(ledger, month, carriedBalance, today) {
+  const { transactions, recurringCosts, plannedCosts, monthlyCashByMonth } = ledger;
+  const result = {
+    month,
+    income: 0,
+    realizedIncome: 0,
+    expenses: 0,
+    realizedExpenses: 0,
+    transactionExpenses: 0,
+    recurringExpenses: 0,
+    plannedExpenses: 0,
+    overdueExpenses: 0
+  };
+  const addExpense = (key, amount, realized) => {
+    result[key] += amount;
+    result.expenses += amount;
+    if (realized) result.realizedExpenses += amount;
+  };
+  transactions.forEach(transaction => {
+    if (transaction.type === "income") {
+      if (transactionBudgetMonth(transaction) !== month) return;
+      const amount = Number(transaction.amount) || 0;
+      result.income += amount;
+      if (transaction.realized === true) result.realizedIncome += amount;
+      return;
+    }
+    addExpense(
+      "transactionExpenses",
+      transactionExpenseForMonth(transaction, month),
+      isTransactionRealizedForMonth(transaction, month)
+    );
+  });
+  recurringCosts.forEach(cost => {
+    const amount = recurringCostForMonth(cost, month);
+    const realized = isCostRealizedForMonth(cost, month);
+    if (cost.type !== "income") {
+      addExpense("recurringExpenses", amount, realized);
+      return;
+    }
+    result.income += amount;
+    if (realized) result.realizedIncome += amount;
+  });
+  plannedCosts.forEach(cost => addExpense(
+    "plannedExpenses", plannedCostForMonth(cost, month), isCostRealizedForMonth(cost, month)
+  ));
+  const cash = monthlyCashByMonth[month];
+  result.hasCash = cash != null;
+  // Without entered cash, unpaid expenses were already deducted from the carried balance.
+  if (result.hasCash) {
+    findOverdueExpenses(ledger, today)
+      .filter(item => item.month < month)
+      .forEach(item => addExpense("overdueExpenses", item.amount, false));
+  }
+  result.opening = result.hasCash
+    ? cash + result.realizedExpenses - result.realizedIncome
+    : carriedBalance;
+  // Round to kuruş so installment fractions do not accumulate; + 0 avoids "-0".
+  result.net = Math.round((result.opening + result.income - result.expenses) * 100) / 100 + 0;
+  return result;
+}
+
+function calculateLedgerForecast(ledger, start, today) {
+  const { monthlyCashByMonth } = ledger;
+  // Carry on from the latest month with entered cash, so results do not depend on the start month.
+  const firstMonth = Object.keys(monthlyCashByMonth)
+    .filter(month => isValidMonth(month) && monthlyCashByMonth[month] != null && month <= start)
+    .sort()
+    .pop() || start;
+  const lastMonth = monthOffset(start, 11);
+  const forecast = [];
+  let balance = 0;
+  for (let month = firstMonth; month <= lastMonth; month = monthOffset(month, 1)) {
+    const result = calculateLedgerMonth(ledger, month, balance, today);
+    balance = result.net;
+    if (month >= start) forecast.push(result);
+  }
+  return forecast;
+}
+
+function transactionExpenseForMonth(transaction, month) {
+  const transactionMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
+  if (!transactionMonth || transactionMonth > month) return 0;
+  const installmentCount = Math.max(1, Number(transaction.installments) || 1);
+  const installmentIndex = monthsBetween(transactionMonth, month);
+  if (installmentIndex < 0 || installmentIndex >= installmentCount) return 0;
+  return (Number(transaction.amount) || 0) / installmentCount;
+}
+
+function transactionInstallmentMonths(transaction) {
+  if (transaction.type !== "expense") return [];
+  const startMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
+  if (!isValidMonth(startMonth)) return [];
+  const installmentCount = Math.max(1, Number(transaction.installments) || 1);
+  return Array.from({ length: installmentCount }, (_, index) => monthOffset(startMonth, index));
+}
+
+function realizedMonthsForTransaction(transaction) {
+  if (Array.isArray(transaction.realizedMonths)) {
+    return transaction.realizedMonths.filter(isValidMonth);
+  }
+  if (transaction.type === "expense" && transaction.realized === true) {
+    return transactionInstallmentMonths(transaction).slice(0, 1);
+  }
+  return [];
+}
+
+function isTransactionRealizedForMonth(transaction, month) {
+  if (transaction.type === "expense" && Number(transaction.installments) > 1) {
+    return realizedMonthsForTransaction(transaction).includes(month);
+  }
+  return transaction.realized === true;
+}
+
+function isTransactionFullyRealized(transaction) {
+  if (transaction.type === "expense" && Number(transaction.installments) > 1) {
+    const months = transactionInstallmentMonths(transaction);
+    return months.length > 0 && months.every(month => isTransactionRealizedForMonth(transaction, month));
+  }
+  return transaction.realized === true;
+}
+
+function transactionBudgetMonth(transaction) {
+  return transaction.budgetMonth || transaction.date?.slice(0, 7) || "";
+}
+
+function dueLabel({ dueDate, month }, today) {
+  if (!dueDate) return `${monthLabel(month, true)} · gün girilmemiş`;
+  const days = daysUntil(dueDate, today);
+  const date = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", timeZone: "UTC" })
+    .format(new Date(dueDate));
+  const distance = days === 0 ? "bugün"
+    : days === 1 ? "yarın"
+      : days > 1 ? `${days} gün kaldı` : `${-days} gün geçti`;
+  return `${date} · ${distance}`;
+}
+
+if (typeof module !== "undefined") {
+  module.exports = {
+    localMonth,
+    localDate,
+    monthOffset,
+    monthLabel,
+    isValidMonth,
+    monthsBetween,
+    recurringAmountAt,
+    recurringCostForMonth,
+    changeRecurringAmount,
+    dueDateForMonth,
+    daysUntil,
+    findUpcomingItems,
+    findOverdueExpenses,
+    plannedCostForMonth,
+    isCostRealizedForMonth,
+    calculateLedgerMonth,
+    calculateLedgerForecast,
+    transactionExpenseForMonth,
+    transactionInstallmentMonths,
+    realizedMonthsForTransaction,
+    isTransactionRealizedForMonth,
+    isTransactionFullyRealized,
+    transactionBudgetMonth,
+    dueLabel
+  };
+}
