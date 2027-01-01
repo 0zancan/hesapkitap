@@ -1,0 +1,9 @@
+{
+  "name": "hesapkitap-notifier",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test" },
+  "dependencies": {
+    "firebase-admin": "^14.7.0"
+  }
+}

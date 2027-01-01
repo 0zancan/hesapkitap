@@ -1,0 +1,38 @@
+name: Notifications
+
+on:
+  schedule:
+    # 09:17 and 12:47 in Istanbul. GitHub may delay or skip a run, so the second one
+    # covers devices that the first one did not reach.
+    - cron: "17 6 * * *"
+    - cron: "47 9 * * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test notification to every registered device
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency: notifications
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: notifier
+      - run: node send.js
+        working-directory: notifier
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SEND_TEST: ${{ inputs.test }}

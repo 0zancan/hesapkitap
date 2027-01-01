@@ -34,16 +34,13 @@ On `localhost` or `127.0.0.1`, newly added, edited, or deleted records, percenta
 
 ## Notifications
 
-`functions/` holds two Cloud Functions in `europe-west1`: `sendDailyNotifications` runs every day at 09:00 Istanbul time, and `sendTestNotification` lets a signed-in user test their own device. Each device's messaging token and preferences live in `users/{uid}/notificationDevices`, readable only by that user; the function checks workspace access again before sending. Scheduled functions require the Blaze plan.
+`.github/workflows/notifications.yml` runs `notifier/send.js` twice a day, at about 09:17 and 12:47 Istanbul time. The second run only reaches devices that got nothing in the first one. It needs the repository secret `FIREBASE_SERVICE_ACCOUNT`, which holds the JSON key of a Firebase service account; the key gives full access to the project and must never be committed. Running the workflow by hand sends a test notification.
 
-`functions/finance.js` contains the shared calculations. The site loads the same file, so it must stay free of DOM and Firebase code.
+GitHub disables scheduled workflows in a public repository after 60 days without activity; re-enable it from the Actions tab. Workflow logs are public, so the notifier must not print user data.
 
-```bash
-npm --prefix functions ci
-npx firebase-tools deploy --only functions,firestore:rules
-```
+Each device's messaging token and preferences live in `users/{uid}/notificationDevices`, readable only by that user, which requires the current `firestore.rules`. The notifier checks workspace access again before sending.
 
-Run `npm --prefix functions test` to test the notification rules.
+`notifier/finance.js` contains the shared calculations. The site loads the same file, so it must stay free of DOM and Firebase code. Run `npm --prefix notifier test` to test the notification rules.
 
 ## GitHub Pages
 

@@ -1,4 +1,4 @@
-// Shared by the site (loaded as a plain script) and the notification function (required as a
+// Shared by the site (loaded as a plain script) and the notifier (required as a
 // module), so reminders always agree with what the app shows. Keep it free of DOM and Firebase.
 // A ledger is { transactions, recurringCosts, plannedCosts, monthlyCashByMonth }.
 

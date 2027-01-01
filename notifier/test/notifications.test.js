@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { buildNotifications, notifyAllDevices, todayInIstanbul } = require("../notifications");
+const { buildNotifications, notifyAllDevices, sendTestToAllDevices, todayInIstanbul } = require("../notifications");
 
 const all = { payments: true, income: true, weekly: true, daysBefore: 3 };
 const ledger = overrides => ({
@@ -60,7 +60,7 @@ test("sending checks membership, removes dead tokens, and survives failures", as
   const docs = path => Object.entries(store[path] || {}).map(([id, data]) => ({
     id,
     data: () => data,
-    ref: { parent: { parent: { id: path.split("/")[1] } }, delete: async () => { delete store[path][id]; } }
+    ref: { parent: { parent: { id: path.split("/")[1] } }, delete: async () => { delete store[path][id]; }, update: async data => { Object.assign(store[path][id], data); } }
   }));
   const db = {
     collection: path => ({ get: async () => ({ docs: docs(path) }) }),
@@ -78,10 +78,18 @@ test("sending checks membership, removes dead tokens, and survives failures", as
     if (message.token === "broken") throw new Error("unavailable");
     sent.push(message.token);
   } };
+  const logged = [];
   const original = console.error;
-  console.error = () => {};
-  await notifyAllDevices(db, messaging, "2027-03-11");
+  console.error = text => logged.push(text);
+  const first = await notifyAllDevices(db, messaging, "2027-03-11");
+  const second = await notifyAllDevices(db, messaging, "2027-03-11");
   console.error = original;
+  assert.deepEqual(first, { sent: 1, failed: 1 });
+  assert.deepEqual(second, { sent: 0, failed: 1 }, "a second run must not repeat reminders");
+  assert.deepEqual(logged, ["Device failed: unknown error", "Device failed: unknown error"]);
   assert.deepEqual(sent, ["member"]);
   assert.deepEqual(Object.keys(store["users/a/notificationDevices"]), ["d0"]);
+  delete store["users/a/notificationDevices"].d0;
+  delete store["users/c/notificationDevices"];
+  assert.deepEqual(await sendTestToAllDevices(db, messaging), { sent: 1, failed: 0 });
 });

@@ -49,7 +49,6 @@ let toastTimer;
 let dataLoadId = 0;
 let notificationDevice = null;
 let notificationError = "";
-const FUNCTIONS_REGION = "europe-west1";
 
 monthInput.value = localMonth();
 document.getElementById("transactionDate").value = localDate();
@@ -1900,7 +1899,7 @@ async function renderNotifications() {
   else if (blocked) status.textContent = "Bildirim izni engellenmiş. Telefonun uygulama ayarlarından HesapKitap veya Chrome bildirimlerine izin verip sayfayı yenile.";
   else if (notificationError) status.textContent = notificationError;
   else status.textContent = enabled
-    ? `Bu cihazda açık. Hesap: ${workspaceName}. Her sabah 09.00 civarında kontrol edilir.`
+    ? `Bu cihazda açık. Hesap: ${workspaceName}. Her sabah kontrol edilir; bazen öğleni bulabilir.`
     : `Bu cihazda kapalı. Açarsan şu hesap için gelir: ${workspaceName}.`;
   const saveButton = document.getElementById("saveNotificationsButton");
   saveButton.textContent = enabled ? "Ayarları kaydet" : "Bu cihazda bildirimleri aç";
@@ -1970,25 +1969,25 @@ async function disableNotifications() {
   }
 }
 
-async function sendTestNotification() {
-  const button = document.getElementById("testNotificationButton");
-  button.disabled = true;
+// Checks only this device's permission and display; the scheduled workflow sends the real ones.
+async function showTestNotification() {
   try {
-    await firebase.app().functions(FUNCTIONS_REGION).httpsCallable("sendTestNotification")({
-      deviceId: notificationDeviceRef().id
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification("HesapKitap", {
+      body: "Hatırlatmalar bu şekilde görünecek.",
+      tag: "test",
+      icon: "icons/icon-192.png",
+      badge: "icons/badge-96.png"
     });
-    showToast("Deneme bildirimi gönderildi.");
   } catch (error) {
     console.error("HesapKitap test notification error:", error);
-    showToast("Deneme bildirimi gönderilemedi. Bildirim servisi henüz kurulmamış olabilir.");
-  } finally {
-    button.disabled = false;
+    showToast("Örnek bildirim gösterilemedi. Telefonun bildirim ayarlarını kontrol et.");
   }
 }
 
 function bindNotificationEvents() {
   document.getElementById("notificationForm").addEventListener("submit", saveNotifications);
-  document.getElementById("testNotificationButton").addEventListener("click", sendTestNotification);
+  document.getElementById("testNotificationButton").addEventListener("click", showTestNotification);
   document.getElementById("disableNotificationsButton").addEventListener("click", disableNotifications);
 }
 

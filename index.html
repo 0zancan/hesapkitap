@@ -345,7 +345,7 @@
             <label class="hide-realized-filter"><input id="notifyIncome" type="checkbox" checked /><span>Gelir günü</span></label>
             <label class="hide-realized-filter"><input id="notifyWeekly" type="checkbox" checked /><span>Pazartesi özeti: geciken ödemeler ve eksiye düşecek ay</span></label>
             <button id="saveNotificationsButton" class="primary-button" type="submit">Bu cihazda bildirimleri aç</button>
-            <button id="testNotificationButton" class="secondary-button" type="button" hidden>Deneme bildirimi gönder</button>
+            <button id="testNotificationButton" class="secondary-button" type="button" hidden>Örnek bildirim göster</button>
             <button id="disableNotificationsButton" class="form-reset-button" type="button" hidden>Bu cihazda kapat</button>
           </form>
           <p class="monthly-cash-note">Yalnızca günü girilmiş ve henüz işaretlenmemiş kayıtlar hatırlatılır. Tutarlar bildirimde görünür.</p>
@@ -398,9 +398,8 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="functions/finance.js?v=17"></script>
+    <script src="notifier/finance.js?v=17"></script>
     <script src="app.js?v=17"></script>
   </body>
 </html>

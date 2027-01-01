@@ -106,32 +106,57 @@ async function canReadWorkspace(db, userUid, workspaceUid) {
   return (await db.doc(`users/${workspaceUid}/members/${userUid}`).get()).exists;
 }
 
-async function notifyDevice(db, messaging, device, today) {
-  const { token, workspaceUid, ...preferences } = device.data();
-  const userUid = device.ref.parent.parent.id;
-  if (typeof token !== "string" || !token || !await canReadWorkspace(db, userUid, workspaceUid)) return;
-  const notifications = buildNotifications(await loadLedger(db, workspaceUid), preferences, today);
+// Returns the number of messages sent.
+async function sendToDevice(messaging, device, notifications) {
+  const { token } = device.data();
+  if (typeof token !== "string" || !token) return 0;
   for (const notification of notifications) {
     try {
       await messaging.send(buildMessage(token, notification));
     } catch (error) {
       if (error.code !== "messaging/registration-token-not-registered") throw error;
       await device.ref.delete();
-      return;
+      return 0;
     }
   }
+  return notifications.length;
 }
 
-async function notifyAllDevices(db, messaging, today) {
+async function notifyDevice(db, messaging, device, today) {
+  const { workspaceUid, lastSentOn, ...preferences } = device.data();
+  const userUid = device.ref.parent.parent.id;
+  if (lastSentOn === today || !await canReadWorkspace(db, userUid, workspaceUid)) return 0;
+  const notifications = buildNotifications(await loadLedger(db, workspaceUid), preferences, today);
+  const sent = await sendToDevice(messaging, device, notifications);
+  if (sent) await device.ref.update({ lastSentOn: today });
+  return sent;
+}
+
+async function forEachDevice(db, send) {
   const devices = await db.collectionGroup("notificationDevices").get();
+  const result = { sent: 0, failed: 0 };
   for (const device of devices.docs) {
     try {
-      await notifyDevice(db, messaging, device, today);
+      result.sent += await send(device);
     } catch (error) {
-      // One broken record must not stop the other devices' reminders.
-      console.error("Notification failed for a device:", error);
+      // One broken record must not stop the other devices. Logs are public, so print only the code.
+      result.failed += 1;
+      console.error(`Device failed: ${error?.code ?? "unknown error"}`);
     }
   }
+  return result;
 }
 
-module.exports = { buildMessage, buildNotifications, notifyAllDevices, todayInIstanbul };
+function notifyAllDevices(db, messaging, today) {
+  return forEachDevice(db, device => notifyDevice(db, messaging, device, today));
+}
+
+function sendTestToAllDevices(db, messaging) {
+  return forEachDevice(db, device => sendToDevice(messaging, device, [{
+    title: "HesapKitap bildirimleri çalışıyor",
+    body: "Ödeme ve gelir günlerini buradan hatırlatacağım.",
+    tag: "test"
+  }]));
+}
+
+module.exports = { buildNotifications, notifyAllDevices, sendTestToAllDevices, todayInIstanbul };
