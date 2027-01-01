@@ -401,6 +401,22 @@ h1, h2, h3, p { margin-top: 0; }
 .switch-row input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--green); }
 .toast button { margin: -4px -5px -4px 10px; padding: 6px 10px; border: 0; border-radius: 7px; background: rgb(128 128 128 / .35); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .toast.show:has(button) { pointer-events: auto; }
+.afford-panel { margin-bottom: 16px; }
+.afford-result { display: grid; justify-items: start; gap: 8px; margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 10px; }
+.afford-result.warn { border-left-color: var(--gold); }
+.afford-result.bad { border-left-color: var(--red); }
+.afford-result p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 12px; }
+.calendar-weekday { padding: 4px 0; color: var(--faint); font-size: 11px; text-align: center; }
+.calendar-day { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 62px; padding: 6px 2px; overflow: hidden; border: 1px solid var(--line-soft); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+.calendar-day b { font-size: 12px; }
+.calendar-day i { max-width: 100%; overflow: hidden; font-size: 10px; font-style: normal; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.calendar-day i.income { color: var(--green); }
+.calendar-day i.expense { color: var(--red); }
+.calendar-day.done i { color: var(--muted); text-decoration: line-through; }
+.calendar-day.today b { min-width: 20px; border-radius: 10px; background: var(--button); color: #fff; line-height: 20px; }
+.calendar-day[aria-pressed="true"] { border-color: var(--green); background: var(--green-soft); }
+.calendar-heading { margin: 18px 0 8px; font-size: 14px; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 11px; }
 .cost-realized-checkbox { margin-top: 7px; }
@@ -488,6 +504,8 @@ h1, h2, h3, p { margin-top: 0; }
   .quick-add { margin: auto auto 0; width: 100vw; max-width: 100vw; border-radius: 20px 20px 0 0; border-width: 1px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
   .eye-button svg { width: 16px; height: 16px; }
   .daily-reserve { flex: 1 1 100%; }
+  .calendar-day { min-height: 56px; }
+  .calendar-day i { font-size: 9px; }
   .saving-row { flex-wrap: wrap; }
   .saving-row .data-row-main { flex: 1 0 100%; }
   .saving-filters { grid-template-columns: 1fr 1fr; }

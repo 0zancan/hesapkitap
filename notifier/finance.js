@@ -474,6 +474,49 @@ function groupCardPayments(items, cards = []) {
   }, []);
 }
 
+// What a purchase does to the next 12 months. Returns the months before and after it.
+function simulatePurchase(ledger, { amount, installments, startMonth }, today) {
+  const month = today.slice(0, 7);
+  const before = calculateLedgerForecast(ledger, month, today);
+  const after = calculateLedgerForecast({
+    ...ledger,
+    plannedCosts: [...ledger.plannedCosts, { amount, installments, startMonth }]
+  }, month, today);
+  const lowest = months => months.reduce((low, item) => item.net < low.net ? item : low);
+  return {
+    before,
+    after,
+    lowestBefore: lowest(before),
+    lowestAfter: lowest(after),
+    // Months that turn negative only because of this purchase.
+    newNegative: after.filter((item, index) => item.net < 0 && before[index].net >= 0)
+  };
+}
+
+// Every income and expense of a month with its day, paid or not. Planned costs have no day.
+function monthPayments({ transactions, recurringCosts, plannedCosts }, month) {
+  const items = [];
+  const add = (kind, record, amount, paid) => {
+    if (!(amount > 0)) return;
+    const dueDate = dueDateForMonth(kind, record, month);
+    items.push({
+      kind, record, month, amount, paid, isIncome: record.type === "income",
+      // A single payment may be budgeted for another month than its date.
+      dueDate: dueDate.startsWith(month) ? dueDate : ""
+    });
+  };
+  transactions.forEach(item => add(
+    "transactions", item,
+    item.type === "income"
+      ? transactionBudgetMonth(item) === month ? Number(item.amount) || 0 : 0
+      : transactionExpenseForMonth(item, month),
+    isTransactionRealizedForMonth(item, month)
+  ));
+  recurringCosts.forEach(cost => add("recurringCosts", cost, recurringCostForMonth(cost, month), isCostRealizedForMonth(cost, month)));
+  plannedCosts.forEach(cost => add("plannedCosts", cost, plannedCostForMonth(cost, month), isCostRealizedForMonth(cost, month)));
+  return items;
+}
+
 function longMonthLabel(month) {
   return new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(`${month}-01`));
@@ -537,6 +580,8 @@ if (typeof module !== "undefined") {
     cardDueMonth,
     groupCardPayments,
     summarizeCard,
+    simulatePurchase,
+    monthPayments,
     describeChange,
     longMonthLabel,
     monthOffset,

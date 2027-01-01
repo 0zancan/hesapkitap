@@ -50,6 +50,8 @@ Cards (`cards.js`) are in `settings/cards`. A transaction with a `cardId` is bud
 
 `payments.js` marks payments as paid. With `settings/cash.auto` on, this also moves the entered cash; the amounts are kept in `cashTaken` and `cashTakenMonths`.
 
+`planning.js` has the "can I afford it" check (nothing is saved) and the payment calendar with its `.ics` export.
+
 ## Monthly report
 
 `reports.js` compares a month with the one before it. In the first week of a month the notifier sends the last month's report once per device (`lastReport`).

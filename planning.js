@@ -1,0 +1,182 @@
+// "Can I afford it?" on the planned costs page, and the payment calendar.
+
+let afford = null;
+let calendarMonth = localMonth();
+let calendarDay = "";
+
+function renderAfford() {
+  const result = document.getElementById("affordResult");
+  result.hidden = !afford;
+  if (!afford) return;
+  const format = value => installmentCurrency.format(value);
+  const { lowestBefore, lowestAfter, newNegative, after } = simulatePurchase(currentLedger(), afford, localDate());
+  const monthly = afford.amount / afford.installments;
+  const verdict = newNegative.length ? "bad" : lowestAfter.net < 0 ? "warn" : lowestAfter.net < monthly ? "warn" : "good";
+  result.className = `afford-result ${verdict}`;
+  document.getElementById("affordVerdict").textContent = newNegative.length
+    ? `✕ Zorlar: ${longMonthLabel(newNegative[0].month)} sonunda eksiye düşersin`
+    : lowestAfter.net < 0 ? "! Zaten eksiye düşen ayların var, bu daha da artırır"
+      : verdict === "warn" ? "! Olur ama sınırda kalırsın" : "✓ Karşılayabilirsin";
+  const lines = [
+    `${afford.installments > 1 ? `Ayda ${format(monthly)}, ${afford.installments} ay` : `${longMonthLabel(afford.startMonth)} ayında ${format(afford.amount)}`}.`,
+    `Önümüzdeki 12 ayın en düşük ay sonu bakiyesi ${format(lowestBefore.net)} yerine ${format(lowestAfter.net)} olur (${longMonthLabel(lowestAfter.month)}).`
+  ];
+  const lastMonth = after.at(-1).month;
+  if (monthOffset(afford.startMonth, afford.installments - 1) > lastMonth) {
+    lines.push(`Taksitler ${longMonthLabel(lastMonth)} sonrasında da sürer.`);
+  }
+  if (!Object.keys(monthlyCashByMonth).length) lines.push("Toplam Nakit girmediğin için hesap sıfırdan başlıyor; girersen sonuç daha doğru olur.");
+  document.getElementById("affordDetail").textContent = lines.join(" ");
+  document.getElementById("affordPlan").hidden = !canEditWorkspace();
+}
+
+function submitAfford(event) {
+  event.preventDefault();
+  if (!event.currentTarget.reportValidity()) return;
+  const value = id => document.getElementById(id).value;
+  const installments = Number(value("affordInstallments"));
+  afford = {
+    amount: Number(value("affordAmount")), installments, startMonth: value("affordStart"), name: value("affordName").trim()
+  };
+  renderAfford();
+}
+
+function planAffordedPurchase() {
+  resetEntryForm("plannedCosts");
+  document.getElementById("plannedDescription").value = afford.name;
+  document.getElementById("plannedAmount").value = afford.amount;
+  document.getElementById("plannedInstallments").value = afford.installments;
+  document.getElementById("plannedStart").value = afford.startMonth;
+  updatePlannedInstallmentEntry();
+  document.getElementById("plannedForm").scrollIntoView?.({ behavior: "smooth", block: "center" });
+  showToast("Forma yazıldı; kontrol edip kaydet.");
+}
+
+function calendarItems(month) {
+  const items = monthPayments(currentLedger(), month);
+  // Paid and unpaid parts of a statement stay apart.
+  return [false, true].flatMap(paid => groupCardPayments(items.filter(item => item.paid === paid), cards));
+}
+
+function renderCalendarRow(item) {
+  const today = localDate();
+  if (!item.paid && item.kind !== "plannedCosts") {
+    return renderPaymentRow(item, item.dueDate ? dueLabel(item, today) : "Günü belli değil");
+  }
+  return `<div class="data-row">
+    <div class="data-row-main">
+      <div class="data-row-title">${escapeHtml(item.record.description || "Kayıt")}</div>
+      <div class="data-row-meta">${item.paid ? item.isIncome ? "Yattı" : "Ödendi" : "Planlanan harcama"}</div>
+    </div>
+    <span class="data-row-amount ${item.isIncome ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(item.amount))}</span>
+  </div>`;
+}
+
+function renderCalendar() {
+  const today = localDate();
+  const items = calendarItems(calendarMonth);
+  const [year, monthNumber] = calendarMonth.split("-").map(Number);
+  const firstWeekday = (new Date(year, monthNumber - 1, 1).getDay() + 6) % 7;
+  const dayCount = new Date(year, monthNumber, 0).getDate();
+  if (!calendarDay.startsWith(calendarMonth)) calendarDay = calendarMonth === today.slice(0, 7) ? today : "";
+  document.getElementById("calendarTitle").textContent = longMonthLabel(calendarMonth);
+  const cells = Array.from({ length: firstWeekday }, () => "<span></span>");
+  for (let day = 1; day <= dayCount; day += 1) {
+    const date = `${calendarMonth}-${String(day).padStart(2, "0")}`;
+    const dayItems = items.filter(item => item.dueDate === date);
+    const sum = isIncome => dayItems.filter(item => item.isIncome === isIncome).reduce((total, item) => total + item.amount, 0);
+    const [income, expense] = [sum(true), sum(false)];
+    const isDone = dayItems.length > 0 && dayItems.every(item => item.paid);
+    const label = [
+      formatDay(date), ...(income ? [`gelir ${installmentCurrency.format(income)}`] : []),
+      ...(expense ? [`ödeme ${installmentCurrency.format(expense)}`] : []), ...(isDone ? ["tamamlandı"] : [])
+    ].join(", ");
+    cells.push(`<button type="button" class="calendar-day${date === today ? " today" : ""}${isDone ? " done" : ""}" data-calendar-day="${date}" aria-pressed="${date === calendarDay}" aria-label="${escapeHtml(label)}">
+      <b>${day}</b>${income ? `<i class="income">${escapeHtml(compactAmount(income))}</i>` : ""}${expense ? `<i class="expense">${escapeHtml(compactAmount(expense))}</i>` : ""}
+    </button>`);
+  }
+  document.getElementById("calendarGrid").innerHTML =
+    ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"].map(name => `<span class="calendar-weekday">${name}</span>`).join("") + cells.join("");
+  const dayItems = items.filter(item => calendarDay && item.dueDate === calendarDay);
+  document.getElementById("calendarDayTitle").textContent = calendarDay ? formatDay(calendarDay) : "Bir gün seç";
+  document.getElementById("calendarDayList").innerHTML = dayItems.map(renderCalendarRow).join("")
+    || `<p class="empty-list">${calendarDay ? "Bu günde ödeme veya gelir yok." : "Ayrıntıları görmek için takvimden bir güne dokun."}</p>`;
+  const undated = items.filter(item => !item.dueDate);
+  document.getElementById("calendarUndated").hidden = undated.length === 0;
+  document.getElementById("calendarUndatedList").innerHTML = undated.map(renderCalendarRow).join("");
+}
+
+function stepCalendar(offset) {
+  calendarMonth = monthOffset(calendarMonth, offset);
+  renderCalendar();
+}
+
+// Lines longer than 75 bytes must be folded in an .ics file.
+function foldCalendarLine(line) {
+  const encoder = new TextEncoder();
+  let size = 0;
+  return Array.from(line).map(character => {
+    const bytes = encoder.encode(character).length;
+    if (size + bytes > 73) {
+      size = bytes + 1;
+      return `\r\n ${character}`;
+    }
+    size += bytes;
+    return character;
+  }).join("");
+}
+
+// Unpaid items of the next 12 months that have a day. The same payment keeps its UID, so
+// importing a newer file updates the calendar instead of adding copies.
+function buildCalendarFile(now = new Date()) {
+  const today = localDate(now);
+  const text = value => String(value).replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
+  const stamp = now.toISOString().replace(/[-:]|\.\d+/g, "");
+  const items = Array.from({ length: 12 }, (_, index) => calendarItems(monthOffset(today.slice(0, 7), index))).flat()
+    .filter(item => !item.paid && item.dueDate >= today);
+  const events = items.flatMap(item => [
+    "BEGIN:VEVENT",
+    `UID:${item.kind}-${item.record.id}-${item.month}@hesapkitap`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${item.dueDate.replaceAll("-", "")}`,
+    `SUMMARY:${text(`${item.isIncome ? "Gelir" : "Ödeme"}: ${item.record.description || "Kayıt"} ${installmentCurrency.plain(item.amount)}`)}`,
+    "TRANSP:TRANSPARENT",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${text(item.record.description || "HesapKitap")}`,
+    "TRIGGER:-PT15H",
+    "END:VALARM",
+    "END:VEVENT"
+  ]);
+  return {
+    count: items.length,
+    content: `${["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HesapKitap//TR", "CALSCALE:GREGORIAN", ...events, "END:VCALENDAR"].map(foldCalendarLine).join("\r\n")}\r\n`
+  };
+}
+
+function downloadCalendar() {
+  const { count, content } = buildCalendarFile();
+  if (!count) {
+    showToast("Günü belli olan bekleyen ödeme yok.");
+    return;
+  }
+  downloadFile(`hesapkitap-odemeler-${localDate()}.ics`, content, "text/calendar;charset=utf-8");
+  showToast(`${count} ödeme ve gelir indirildi. Dosyayı açıp takvimine ekle.`);
+}
+
+function bindPlanningEvents() {
+  const on = (id, type, handler) => document.getElementById(id).addEventListener(type, handler);
+  document.getElementById("affordStart").value = localMonth();
+  on("affordForm", "submit", submitAfford);
+  on("affordPlan", "click", planAffordedPurchase);
+  on("calendarPrevious", "click", () => stepCalendar(-1));
+  on("calendarNext", "click", () => stepCalendar(1));
+  on("calendarDownload", "click", downloadCalendar);
+  on("calendarGrid", "click", event => {
+    const button = event.target.closest("[data-calendar-day]");
+    if (!button) return;
+    calendarDay = button.dataset.calendarDay;
+    renderCalendar();
+    document.querySelector(`[data-calendar-day="${calendarDay}"]`).focus();
+  });
+}

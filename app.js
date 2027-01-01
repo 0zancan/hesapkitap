@@ -490,6 +490,7 @@ function handleMonthlyCashInput(event) {
   else monthlyCashByMonth[month] = amount;
   renderOverview(false);
   renderDebts();
+  renderAfford();
   scheduleMonthlyCashSave(month, amount);
 }
 
@@ -1091,6 +1092,8 @@ function render() {
   renderSavings();
   renderDebts();
   renderReports();
+  renderAfford();
+  renderCalendar();
   renderTransactions();
   renderSimpleList("recurringList", recurringCosts, "recurringCosts");
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
@@ -1832,6 +1835,7 @@ async function activateWorkspace(ownerUid) {
   closeOpenedBackup();
   resetCards();
   resetCashSettings();
+  afford = null;
   renderWorkspaceSelector();
   updateWorkspaceAccess();
   render();
@@ -2226,7 +2230,7 @@ function setupInstall() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings", "reports", "cards"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings", "reports", "cards", "calendar"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -2272,6 +2276,7 @@ function configureFirebase() {
       closeOpenedBackup();
       resetCards();
       resetCashSettings();
+      afford = null;
       outgoingInvitations = [];
       incomingInvitations = [];
       sharedMembers = [];
@@ -2305,6 +2310,7 @@ bindAlarmEvents();
 bindReportEvents();
 bindCardEvents();
 bindPaymentEvents();
+bindPlanningEvents();
 bindQuickAddEvents();
 setupInstall();
 configureFirebase();

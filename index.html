@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=30"></script>
-    <script src="privacy.js?v=30"></script>
-    <link rel="stylesheet" href="styles.css?v=30" />
+    <script src="theme.js?v=31"></script>
+    <script src="privacy.js?v=31"></script>
+    <link rel="stylesheet" href="styles.css?v=31" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -40,6 +40,7 @@
           <a href="#transactions" data-view-link="transactions">Hareket ekle</a>
           <a href="#recurring" data-view-link="recurring">Düzenli gelir/gider</a>
           <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
+          <a href="#calendar" data-view-link="calendar">Takvim</a>
           <a href="#debts" data-view-link="debts">Borçlar</a>
           <a href="#cards" data-view-link="cards">Kartlar</a>
           <a href="#savings" data-view-link="savings">Birikimler</a>
@@ -307,6 +308,24 @@
             <p class="subheading">Gelecekte yapmayı düşündüğün harcamaları ve taksitlerini planla.</p>
           </div>
         </section>
+        <section class="panel form-page-panel afford-panel">
+          <div class="section-heading"><div><p class="eyebrow">ALMADAN ÖNCE</p><h2>Alabilir miyim?</h2></div></div>
+          <p class="sharing-intro">Bir şey almadan önce önümüzdeki aylara etkisine bak. Hiçbir şey kaydedilmez.</p>
+          <form id="affordForm" class="entry-form">
+            <label class="input-field"><span>Ne alacaksın? (isteğe bağlı)</span><input id="affordName" maxlength="100" placeholder="Örn. Buzdolabı" autocomplete="off" /></label>
+            <div class="form-row">
+              <label class="input-field"><span>Toplam tutar (₺)</span><input id="affordAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
+              <label class="input-field"><span>Taksit sayısı</span><input id="affordInstallments" type="number" min="1" max="120" step="1" value="1" inputmode="numeric" required /></label>
+            </div>
+            <label class="input-field"><span>İlk ödeme ayı</span><input id="affordStart" type="month" required /></label>
+            <button class="primary-button" type="submit">Hesapla</button>
+          </form>
+          <div id="affordResult" role="status" hidden>
+            <strong id="affordVerdict"></strong>
+            <p id="affordDetail"></p>
+            <button id="affordPlan" class="table-action" type="button">Planlananlara ekle</button>
+          </div>
+        </section>
         <section class="panel form-panel form-page-panel">
           <div class="section-heading"><div><p class="eyebrow">YENİ PLAN</p><h2>Planlanan harcama ekle</h2></div></div>
           <form id="plannedForm" class="entry-form compact-form">
@@ -330,6 +349,36 @@
             <button id="cancelPlannedEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
           </form>
           <div id="plannedList" class="data-list compact-list"></div>
+        </section>
+      </main>
+
+      <main id="calendarView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">ÖDEME TAKVİMİ</p>
+            <h1>Takvim</h1>
+            <p class="subheading">Hangi gün ne ödeyeceğini ve ne zaman para geleceğini gör.</p>
+          </div>
+        </section>
+        <section class="panel savings-section">
+          <div class="section-heading">
+            <div><h2 id="calendarTitle"></h2></div>
+            <div class="report-picker">
+              <button id="calendarPrevious" class="table-action" type="button" aria-label="Önceki ay">‹</button>
+              <button id="calendarNext" class="table-action" type="button" aria-label="Sonraki ay">›</button>
+            </div>
+          </div>
+          <div id="calendarGrid" class="calendar-grid"></div>
+          <h3 id="calendarDayTitle" class="calendar-heading"></h3>
+          <div id="calendarDayList" class="data-list compact-list overdue-list"></div>
+          <div id="calendarUndated" hidden>
+            <h3 class="calendar-heading">Günü belli olmayanlar</h3>
+            <div id="calendarUndatedList" class="data-list compact-list overdue-list"></div>
+          </div>
+        </section>
+        <section class="panel savings-section">
+          <div class="section-heading"><div><p class="eyebrow">TELEFON TAKVİMİ</p><h2>Kendi takvimine aktar</h2></div><button id="calendarDownload" class="table-action" type="button">Takvim dosyasını indir</button></div>
+          <p class="monthly-cash-note">Önümüzdeki 12 ayın günü belli ödemeleri, bir gün önce hatırlatmayla eklenir. Dosya o anki hâlini taşır; sonradan değişirse yeniden indir.</p>
         </section>
       </main>
 
@@ -762,17 +811,18 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=30"></script>
-    <script src="notifier/portfolio.js?v=30"></script>
-    <script src="charts.js?v=30"></script>
-    <script src="debts.js?v=30"></script>
-    <script src="backup.js?v=30"></script>
-    <script src="alarms.js?v=30"></script>
-    <script src="reports.js?v=30"></script>
-    <script src="cards.js?v=30"></script>
-    <script src="quick-add.js?v=30"></script>
-    <script src="payments.js?v=30"></script>
-    <script src="savings.js?v=30"></script>
-    <script src="app.js?v=30"></script>
+    <script src="notifier/finance.js?v=31"></script>
+    <script src="notifier/portfolio.js?v=31"></script>
+    <script src="charts.js?v=31"></script>
+    <script src="debts.js?v=31"></script>
+    <script src="backup.js?v=31"></script>
+    <script src="alarms.js?v=31"></script>
+    <script src="reports.js?v=31"></script>
+    <script src="cards.js?v=31"></script>
+    <script src="quick-add.js?v=31"></script>
+    <script src="payments.js?v=31"></script>
+    <script src="planning.js?v=31"></script>
+    <script src="savings.js?v=31"></script>
+    <script src="app.js?v=31"></script>
   </body>
 </html>
