@@ -378,7 +378,7 @@ function overdueExpenses() {
 }
 
 function upcomingItems() {
-  return findUpcomingItems(currentLedger(), localDate());
+  return findUpcomingItems(currentLedger(), localDate(), upcomingDays);
 }
 
 function renderMonthlyCash(current, syncInput = true) {
@@ -535,7 +535,7 @@ function matchesSearch(item, words) {
   const amount = Number(item.amount) || 0;
   const amounts = [amount, amount / Math.max(1, Number(item.installments) || 1)];
   const text = normalizeText([
-    item.description, transactionTags(item), item.date,
+    item.description, transactionTags(item), item.note, item.date,
     ...amounts.flatMap(value => [installmentCurrency.plain(value), installmentCurrency.plain(value).replaceAll(".", "")])
   ].join(" "));
   return words.every(word => text.includes(word));
@@ -558,27 +558,16 @@ function renderTransactions() {
   const list = document.getElementById("transactionList");
   renderTransactionMonthOptions();
   const selectedMonth = document.getElementById("transactionMonthFilter").value;
-  const category = document.getElementById("transactionCategoryFilter").value;
-  const hideRealized = document.getElementById("hideRealizedTransactions").checked;
-  const words = normalizeText(document.getElementById("transactionSearch").value).split(/\s+/).filter(Boolean);
-  const visibleTransactions = transactions
-    .filter(item => selectedMonth === "all" || (item.type === "expense"
-      ? transactionInstallmentMonths(item).includes(selectedMonth)
-      : transactionBudgetMonth(item) === selectedMonth))
-    .filter(item => category === "all"
-      || (item.type !== "income" && (findCategory(item)?.id || "") === category))
-    .filter(item => !hideRealized || (selectedMonth === "all"
-      ? !isTransactionFullyRealized(item)
-      : !isTransactionRealizedForMonth(item, selectedMonth)))
-    .filter(item => matchesSearch(item, words))
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const visibleTransactions = filteredTransactions();
   document.getElementById("transactionCount").textContent = visibleTransactions.length;
-  const rows = visibleTransactions.map(item => {
+  renderRecordSummary(visibleTransactions);
+  renderSelectionBar(visibleTransactions);
+  const rows = visibleTransactions.slice(0, shownRecords).map(item => {
     const installments = Math.max(1, Number(item.installments) || 1);
     const actualMonth = item.date?.slice(0, 7);
     const budgetMonth = item.budgetMonth || actualMonth;
     const installmentDetail = item.type === "expense" && installments > 1
-      ? `<span class="transaction-detail">${installments} taksit × ${escapeHtml(installmentCurrency.format((Number(item.amount) || 0) / installments))}/ay</span>`
+      ? `<span class="transaction-detail">${installments} taksit × ${escapeHtml(installmentCurrency.format((Number(item.amount) || 0) / installments))}/ay · ${realizedMonthsForTransaction(item).length}/${installments} ödendi</span>`
       : "";
     const installmentMonths = item.type === "expense" && installments > 1
       ? transactionInstallmentMonths(item).filter(month => selectedMonth === "all" || month === selectedMonth)
@@ -598,7 +587,7 @@ function renderTransactions() {
       <tr>
         <td data-label="Tür"><span class="transaction-type ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "Gelir" : "Gider"}</span></td>
         <td data-label="Tarih / bütçe">${item.date ? escapeHtml(formatDay(item.date)) : ""}<span class="transaction-detail">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
-        <td data-label="Açıklama">${recordMark(item)}<div class="record-name">${escapeHtml(item.description || "Hareket")}${transactionTags(item) ? `<span class="transaction-detail">${escapeHtml(transactionTags(item))}</span>` : ""}</div></td>
+        <td data-label="Açıklama">${selectingRecords ? `<input type="checkbox" data-select-record="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.description || "Hareket")} seç" ${selectedRecords.has(item.id) ? "checked" : ""} />` : recordMark(item)}<div class="record-name">${escapeHtml(item.description || "Hareket")}${transactionTags(item) ? `<span class="transaction-detail">${escapeHtml(transactionTags(item))}</span>` : ""}${item.note ? `<span class="transaction-detail">Not: ${escapeHtml(item.note)}</span>` : ""}</div></td>
         <td data-label="Tutar" class="numeric-cell amount-cell ${item.type === "income" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))}${installmentDetail}</td>
         <td data-label="Taksit" class="numeric-cell">${item.type === "expense" ? installments : "—"}</td>
         <td data-label="Gerçekleşti">${realizedControl}</td>
@@ -649,9 +638,14 @@ function renderPaymentRow({ kind, record, month, amount, isIncome = false }, det
 
 function renderUpcoming() {
   const upcoming = groupCardPayments(upcomingItems(), cards);
+  const sum = isIncome => upcoming.filter(item => item.isIncome === isIncome).reduce((total, item) => total + item.amount, 0);
+  document.getElementById("upcomingTotals").textContent = upcoming.length
+    ? `Ödenecek ${installmentCurrency.format(sum(false))} · gelecek ${installmentCurrency.format(sum(true))}` : "";
+  document.querySelectorAll("#upcomingRange [data-days]").forEach(button =>
+    button.setAttribute("aria-pressed", String(Number(button.dataset.days) === upcomingDays)));
   document.getElementById("upcomingList").innerHTML = upcoming.length
     ? upcoming.map(item => renderPaymentRow(item, dueLabel(item, localDate()))).join("")
-    : '<p class="empty-list">Önümüzdeki 30 günde bekleyen ödeme veya gelir yok.</p>';
+    : `<p class="empty-list">Önümüzdeki ${upcomingDays} günde bekleyen ödeme veya gelir yok.</p>`;
 }
 
 // entries: [{ kind, record, data, cloudData }], where "cloudData" replaces data in Firestore.
@@ -872,7 +866,6 @@ function suggestCategory(formName) {
 
 function bindCategoryEvents() {
   document.getElementById("categoryForm").addEventListener("submit", addCategory);
-  document.getElementById("transactionCategoryFilter").addEventListener("change", renderTransactions);
   ["transaction", "recurring", "planned"].forEach(formName => {
     document.getElementById(`${formName}Description`).addEventListener("change", () => suggestCategory(formName));
   });
@@ -1071,13 +1064,17 @@ function render() {
   renderOverview();
   renderOverdue();
   renderUpcoming();
+  renderNotes();
+  renderPace();
   renderCategories();
   renderSavings();
   renderDebts();
   renderReports();
   renderAfford();
   renderCalendar();
+  renderCardFilter();
   renderTransactions();
+  renderDescriptionSuggestions();
   renderSimpleList("recurringList", recurringCosts, "recurringCosts");
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
   renderPercentageCalculations();
@@ -1270,6 +1267,7 @@ function setFormDefaults(collectionName) {
     document.getElementById("transactionBudgetMonth").value = monthInput.value || localMonth();
     document.getElementById("transactionInstallments").value = "1";
     transactionBudgetMonthCustomized = false;
+    document.getElementById("lastAmountButton").hidden = true;
     setAmountMode("transaction", "total");
     updateInstallmentEntry();
   } else if (collectionName === "recurringCosts") {
@@ -1289,6 +1287,7 @@ function setFormDefaults(collectionName) {
 }
 
 function updateInstallmentEntry() {
+  if (editingRecord) document.getElementById("lastAmountButton").hidden = true;
   const type = document.getElementById("transactionType").value;
   const amount = Number(document.getElementById("transactionAmount").value);
   const installmentsInput = document.getElementById("transactionInstallments");
@@ -1465,6 +1464,7 @@ function beginEdit(collectionName, recordId) {
     transactionBudgetMonthCustomized = true;
     document.getElementById("transactionInstallments").value = String(installments);
     document.getElementById("transactionPayDay").value = record.payDay || "";
+    document.getElementById("transactionNote").value = record.note || "";
     document.getElementById("transactionAmount").value = String(
       mode === "perInstallment" ? (Number(record.amount) || 0) / installments : Number(record.amount) || 0
     );
@@ -1897,7 +1897,8 @@ function bindEvents() {
       installments: document.getElementById("transactionType").value === "expense"
         ? Number(document.getElementById("transactionInstallments").value)
         : 1,
-      ...readTransactionPayment()
+      ...readTransactionPayment(),
+      note: document.getElementById("transactionNote").value.trim()
     })
   ));
   document.getElementById("recurringForm").addEventListener("submit", event => handleSubmit(
@@ -1955,9 +1956,6 @@ function bindEvents() {
   document.getElementById("autoStartMonth").addEventListener("change", event => {
     saveStartMonthPreference(event.target.checked ? "" : monthInput.value);
   });
-  document.getElementById("transactionMonthFilter").addEventListener("change", renderTransactions);
-  document.getElementById("hideRealizedTransactions").addEventListener("change", renderTransactions);
-  document.getElementById("transactionSearch").addEventListener("input", renderTransactions);
   document.addEventListener("change", event => {
     if (event.target.matches(".member-role-select")) updateMemberRole(event.target);
     const input = event.target;
@@ -2281,6 +2279,8 @@ function configureFirebase() {
       resetCards();
       resetCashSettings();
       afford = null;
+      selectingRecords = false;
+      selectedRecords = new Set();
       outgoingInvitations = [];
       incomingInvitations = [];
       sharedMembers = [];
@@ -2322,5 +2322,7 @@ bindCardEvents();
 bindPaymentEvents();
 bindPlanningEvents();
 bindQuickAddEvents();
+bindRecordEvents();
+bindOverviewEvents();
 setupInstall();
 configureFirebase();

@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=36"></script>
-    <script src="privacy.js?v=36"></script>
-    <link rel="stylesheet" href="styles.css?v=36" />
+    <script src="theme.js?v=37"></script>
+    <script src="privacy.js?v=37"></script>
+    <link rel="stylesheet" href="styles.css?v=37" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true">
@@ -117,6 +117,11 @@
           </dl>
         </section>
 
+        <section id="notesPanel" class="panel notes-panel" hidden>
+          <div class="section-heading"><div><p class="eyebrow">GÖZÜNE ÇARPSIN</p><h2>Notlar</h2></div></div>
+          <div id="noteList" class="note-list"></div>
+        </section>
+
         <details class="month-details">
           <summary>Gösterilen ay: <strong id="shownMonth"></strong></summary>
           <div class="dashboard-toolbar">
@@ -174,14 +179,31 @@
           <div id="overdueList" class="data-list compact-list overdue-list"></div>
         </section>
 
-        <section class="panel upcoming-panel">
-          <div class="section-heading">
-            <div><p class="eyebrow">ÖNÜMÜZDEKİ 30 GÜN</p><h2>Yaklaşan ödeme ve gelirler</h2></div>
+        <section id="upcomingPanel" class="panel upcoming-panel">
+          <div class="section-heading chart-heading">
+            <div><p class="eyebrow">YAKLAŞANLAR</p><h2>Yaklaşan ödeme ve gelirler</h2></div>
+            <div id="upcomingRange" class="chart-range" role="group" aria-label="Kaç gün ilerisi">
+              <button type="button" data-days="7" aria-pressed="false">7 gün</button>
+              <button type="button" data-days="30" aria-pressed="true">30 gün</button>
+              <button type="button" data-days="90" aria-pressed="false">90 gün</button>
+            </div>
           </div>
+          <p id="upcomingTotals" class="monthly-cash-note"></p>
           <div id="upcomingList" class="data-list compact-list overdue-list"></div>
         </section>
 
-        <section class="panel forecast-panel">
+        <section id="pacePanel" class="panel category-panel" hidden>
+          <div class="section-heading"><div><p class="eyebrow">HARCAMA TEMPOSU</p><h2>Günlük harcamaların</h2></div></div>
+          <dl class="pace-facts">
+            <div><dt>Bugün</dt><dd id="paceToday"></dd></div>
+            <div><dt>Bu hafta</dt><dd id="paceWeek"></dd></div>
+            <div><dt>Bu ay</dt><dd id="paceMonth"></dd></div>
+          </dl>
+          <p id="paceDetail" class="pace-detail"></p>
+          <p class="monthly-cash-note">Market, yakıt gibi tek seferde ödediklerin sayılır; taksitler, krediler ve düzenli giderler sayılmaz.</p>
+        </section>
+
+        <section id="forecastPanel" class="panel forecast-panel">
           <div class="section-heading">
             <div>
               <p class="eyebrow">ÖNÜMÜZDEKİ 12 AY</p>
@@ -227,14 +249,15 @@
           </div>
         </section>
 
-        <section class="panel transactions-panel">
+        <section id="transactionsPanel" class="panel transactions-panel">
           <div class="section-heading">
             <div><p class="eyebrow">HAREKETLER</p><h2>Tüm işlemler</h2></div>
+            <button id="selectRecords" class="table-action" type="button">Birden çok seç</button>
           </div>
           <div class="transaction-filters">
             <label class="transaction-month-filter transaction-search">
               <span>Ara</span>
-              <input id="transactionSearch" type="search" placeholder="Açıklama, kategori veya tutar" autocomplete="off" />
+              <input id="transactionSearch" type="search" placeholder="Açıklama, kategori, not veya tutar" autocomplete="off" />
             </label>
             <label class="transaction-month-filter">
               <span>Bütçe ayı</span>
@@ -246,14 +269,49 @@
               <span>Kategori</span>
               <select id="transactionCategoryFilter" aria-label="İşlemleri kategoriye göre filtrele"></select>
             </label>
+            <label class="transaction-month-filter">
+              <span>Tür</span>
+              <select id="transactionTypeFilter"><option value="all">Tümü</option><option value="expense">Giderler</option><option value="income">Gelirler</option></select>
+            </label>
+            <label class="transaction-month-filter" hidden>
+              <span>Kart</span>
+              <select id="transactionCardFilter"></select>
+            </label>
+            <label class="transaction-month-filter">
+              <span>Sıralama</span>
+              <select id="transactionSort">
+                <option value="date-desc">Önce en yeni</option><option value="date-asc">Önce en eski</option>
+                <option value="amount-desc">Önce en yüksek</option><option value="amount-asc">Önce en düşük</option>
+              </select>
+            </label>
             <label class="hide-realized-filter">
               <input id="hideRealizedTransactions" type="checkbox" />
               <span>Gerçekleşenleri gizle</span>
             </label>
             <span class="transaction-count-label">Gösterilen: <strong id="transactionCount">0</strong></span>
           </div>
+          <div class="record-summary">
+            <strong id="transactionTotals" role="status"></strong>
+            <span>
+              <button id="clearTransactionFilters" class="table-action" type="button" hidden>Filtreleri temizle</button>
+              <button id="downloadFiltered" class="table-action" type="button">Excel'e indir</button>
+            </span>
+          </div>
           <div id="transactionList"></div>
+          <button id="showMoreRecords" class="secondary-button" type="button" hidden></button>
+          <div id="selectionBar" class="selection-bar" role="group" aria-label="Seçilen kayıtlar" hidden>
+            <strong id="selectionCount"></strong>
+            <select id="selectionCategory" data-selection aria-label="Seçilenlere kategori ver"></select>
+            <button id="selectionPaid" data-selection class="table-action" type="button">Gerçekleşti</button>
+            <button id="selectionDelete" data-selection class="table-action delete" type="button">Sil</button>
+          </div>
         </section>
+
+        <details class="month-details section-choices">
+          <summary>Bu sayfada neler görünsün?</summary>
+          <div id="sectionChoices"></div>
+          <p class="monthly-cash-note">Yalnızca bu cihaz için geçerlidir. Gizlediğin bölümler hesaplamaya devam eder.</p>
+        </details>
 
         <p class="disclaimer">Projeksiyonlar seçtiğin bütçe ayları ve mevcut kayıtlarına göre tahmindir.</p>
       </main>
@@ -277,7 +335,8 @@
               <input id="transactionBudgetMonth" type="month" required />
               <small class="input-help">Örneğin 31 Aralık'ta yatan maaş Ocak borçlarını karşılıyorsa burada Ocak'ı seç.</small>
             </label>
-            <label class="input-field"><span>Açıklama</span><input id="transactionDescription" maxlength="100" placeholder="Örn. Maaş, market, fatura" required /></label>
+            <label class="input-field"><span>Açıklama</span><input id="transactionDescription" maxlength="100" placeholder="Örn. Maaş, market, fatura" list="descriptionSuggestions" autocomplete="off" required /></label>
+            <button id="lastAmountButton" class="table-action last-amount" type="button" hidden></button>
             <label id="transactionCategoryField" class="input-field"><span>Kategori (isteğe bağlı)</span><select id="transactionCategory" data-category-select></select></label>
             <label id="transactionCardField" class="input-field" hidden>
               <span>Kartla mı ödedin?</span>
@@ -300,6 +359,7 @@
               <input id="transactionPayDay" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Örn. 15" />
               <small class="input-help">Yaklaşan ödemelerde gün olarak görünür. Kredi kartında son ödeme gününü yaz.</small>
             </label>
+            <label class="input-field"><span>Not (isteğe bağlı)</span><input id="transactionNote" maxlength="200" placeholder="Örn. garanti 2 yıl, fiş dosyada" autocomplete="off" /></label>
             <p id="installmentPreview" class="form-hint" aria-live="polite" hidden></p>
             <button id="transactionSubmit" class="primary-button" type="submit">Hareketi kaydet</button>
             <button id="resetTransactionForm" class="form-reset-button" type="button">Formu sıfırla</button>
@@ -866,7 +926,7 @@
           <label class="input-field"><span>Tutar (₺)</span><input id="quickAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" /></label>
           <button id="quickPlus" class="table-action" type="button" aria-label="Bir tutar daha topla">+</button>
         </div>
-        <label class="input-field"><span>Ne için?</span><input id="quickDescription" maxlength="100" placeholder="Örn. Market" autocomplete="off" /></label>
+        <label class="input-field"><span>Ne için?</span><input id="quickDescription" maxlength="100" placeholder="Örn. Market" list="descriptionSuggestions" autocomplete="off" /></label>
         <label class="input-field"><span>Kategori</span><select id="quickCategory" data-category-select></select></label>
         <div class="form-row">
           <label class="input-field"><span>Nasıl ödedin?</span><select id="quickPayment" data-card-default="cash" data-card-select='<option value="cash">Nakit / banka kartı</option><option value="later">Henüz ödemedim</option>'><option value="cash">Nakit / banka kartı</option></select></label>
@@ -876,25 +936,29 @@
         <button id="quickSubmit" class="primary-button" type="submit">Kaydet</button>
       </form>
     </dialog>
+    <datalist id="descriptionSuggestions"></datalist>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=36"></script>
-    <script src="notifier/portfolio.js?v=36"></script>
-    <script src="charts.js?v=36"></script>
-    <script src="debts.js?v=36"></script>
-    <script src="backup.js?v=36"></script>
-    <script src="alarms.js?v=36"></script>
-    <script src="reports.js?v=36"></script>
-    <script src="cards.js?v=36"></script>
-    <script src="quick-text.js?v=36"></script>
-    <script src="quick-add.js?v=36"></script>
-    <script src="payments.js?v=36"></script>
-    <script src="planning.js?v=36"></script>
-    <script src="savings.js?v=36"></script>
-    <script src="app.js?v=36"></script>
+    <script src="notifier/finance.js?v=37"></script>
+    <script src="notifier/portfolio.js?v=37"></script>
+    <script src="notifier/insights.js?v=37"></script>
+    <script src="charts.js?v=37"></script>
+    <script src="debts.js?v=37"></script>
+    <script src="backup.js?v=37"></script>
+    <script src="alarms.js?v=37"></script>
+    <script src="reports.js?v=37"></script>
+    <script src="cards.js?v=37"></script>
+    <script src="quick-text.js?v=37"></script>
+    <script src="quick-add.js?v=37"></script>
+    <script src="payments.js?v=37"></script>
+    <script src="planning.js?v=37"></script>
+    <script src="overview.js?v=37"></script>
+    <script src="records.js?v=37"></script>
+    <script src="savings.js?v=37"></script>
+    <script src="app.js?v=37"></script>
   </body>
 </html>

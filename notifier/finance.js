@@ -78,16 +78,18 @@ function daysUntil(date, today) {
   return Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
 }
 
-// Unpaid expenses and pending income of this month, plus whatever falls due within 30 days.
+// Unpaid expenses and pending income of this month, plus whatever falls due within the given days.
 // Planned costs are left out because they may never happen.
-function findUpcomingItems({ transactions, recurringCosts }, today) {
+function findUpcomingItems({ transactions, recurringCosts }, today, days = 30) {
   const currentMonth = today.slice(0, 7);
   const items = [];
-  [currentMonth, monthOffset(currentMonth, 1)].forEach(month => {
+  const lastMonth = new Date(Date.parse(today) + days * 86400000).toISOString().slice(0, 7);
+  const months = Array.from({ length: monthsBetween(currentMonth, lastMonth) + 1 }, (_, index) => monthOffset(currentMonth, index));
+  months.forEach(month => {
     const add = (kind, record, amount, realized) => {
       if (amount <= 0 || realized) return;
       const dueDate = dueDateForMonth(kind, record, month);
-      if (dueDate ? daysUntil(dueDate, today) > 30 : month !== currentMonth) return;
+      if (dueDate ? daysUntil(dueDate, today) > days : month !== currentMonth) return;
       items.push({ kind, record, month, amount, dueDate, isIncome: record.type === "income" });
     };
     transactions.forEach(transaction => add(
@@ -591,6 +593,7 @@ function describeChange(value, previous, format) {
 if (typeof module !== "undefined") {
   module.exports = {
     DEFAULT_CATEGORIES,
+    DEBT_CATEGORY_IDS,
     buildMonthlyReport,
     cardDueMonth,
     groupCardPayments,

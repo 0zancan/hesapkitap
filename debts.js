@@ -125,7 +125,7 @@ function renderDebtRow(debt) {
     ${debt.count > 1 ? `<div class="category-bar"><span style="width: ${percent}%"></span></div>` : ""}
     <div class="holding-details">
       <span class="data-row-meta">${escapeHtml(details.join(" · "))}</span>
-      ${kind === "cards" ? '<a class="table-action category-link" href="#cards">Kart</a>' : canEditWorkspace() ? `<button class="table-action" type="button" data-edit-collection="${kind}" data-id="${escapeHtml(record.id)}">Düzenle</button>` : ""}
+      ${kind === "cards" ? '<a class="table-action category-link" href="#cards">Kart</a>' : canEditWorkspace() ? `<div class="debt-actions"><button class="table-action" type="button" data-edit-collection="${kind}" data-id="${escapeHtml(record.id)}">Düzenle</button>${debt.unpaid.length > 1 ? `<button class="table-action" type="button" data-close-debt="${kind}:${escapeHtml(record.id)}">Kalanı kapattım</button>` : ""}</div>` : ""}
     </div>
   </div>`;
 }
@@ -149,6 +149,21 @@ function renderExtraPayment() {
     // A third of the way earlier is a goal that stays within reach.
     const goal = payoff[Math.max(0, Math.floor(payoff.length * 2 / 3) - 1)];
     result.textContent = `Örneğin ${longMonthLabel(goal.month)} sonunda bitirmek için taksitlerin dışında ayda ${installmentCurrency.format(Math.ceil(extraForDebtEnd(debts, goal.month, today)))} ödemen gerekir.`;
+  }
+}
+
+// For a debt paid off early: every installment left is marked paid.
+async function closeDebt(key) {
+  const debt = listDebts(currentLedger()).find(({ kind, record }) => `${kind}:${record.id}` === key);
+  if (!debt || !canEditWorkspace()) return;
+  const question = `${debt.record.description}: kalan ${debt.unpaid.length} taksit (${installmentCurrency.format(debt.remaining)}) ödendi olarak işaretlensin mi?`;
+  if (!confirm(question)) return;
+  try {
+    await setPaid(debt.unpaid.map(({ month }) => ({ kind: debt.kind, record: debt.record, month })), true, "Borç kapatıldı.");
+  } catch (error) {
+    console.error("HesapKitap debt closing error:", error);
+    showToast("Borç kapatılamadı. Lütfen tekrar dene.");
+    render();
   }
 }
 
@@ -187,6 +202,10 @@ function renderDebts() {
 }
 
 function bindDebtEvents() {
+  document.getElementById("debtList").addEventListener("click", event => {
+    const button = event.target.closest("[data-close-debt]");
+    if (button) closeDebt(button.dataset.closeDebt);
+  });
   document.getElementById("extraPayment").addEventListener("input", renderExtraPayment);
   redrawOnResize("netWorthLine", () => drawDebtCharts());
 }
