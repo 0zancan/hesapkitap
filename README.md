@@ -28,6 +28,10 @@ To enable cloud-saved percentage calculations, monthly cash balances, and worksp
 
 On `localhost` or `127.0.0.1`, newly added, edited, or deleted records, percentage calculations, and monthly cash balances stay in the current browser tab and do not change Firestore data. Sharing actions are disabled in local preview.
 
+## Installable app
+
+`manifest.webmanifest`, `sw.js`, and `icons/` make the site installable. The service worker only provides `offline.html` when a page cannot be loaded; everything else always comes from the network. Recurring records and installment expenses can have a `payDay` (1–31, clamped to the month's last day), which the upcoming payments list uses.
+
 ## GitHub Pages
 
 The public repository `0zancan/hesapkitap` publishes the repository root from the `main` branch. Pushes to `main` trigger a Pages rebuild.

@@ -355,6 +355,48 @@ function changeRecurringAmount(cost, startMonth, fromMonth, amount) {
   };
 }
 
+// Due date of a record in a budget month, or "" when its payment day is unknown.
+function dueDateForMonth(kind, record, month) {
+  if (Number(record.payDay) >= 1) {
+    const [year, monthNumber] = month.split("-").map(Number);
+    const lastDay = new Date(year, monthNumber, 0).getDate();
+    return `${month}-${String(Math.min(Number(record.payDay), lastDay)).padStart(2, "0")}`;
+  }
+  const hasInstallments = record.type === "expense" && Number(record.installments) > 1;
+  return kind === "transactions" && !hasInstallments ? record.date || "" : "";
+}
+
+function daysUntil(date) {
+  return Math.round((Date.parse(date) - Date.parse(localDate())) / 86400000);
+}
+
+// Unpaid expenses and pending income of this month, plus whatever falls due within 30 days.
+// Planned costs are left out because they may never happen.
+function upcomingItems() {
+  const currentMonth = localMonth();
+  const items = [];
+  [currentMonth, monthOffset(currentMonth, 1)].forEach(month => {
+    const add = (kind, record, amount, realized) => {
+      if (amount <= 0 || realized) return;
+      const dueDate = dueDateForMonth(kind, record, month);
+      if (dueDate ? daysUntil(dueDate) > 30 : month !== currentMonth) return;
+      items.push({ kind, record, month, amount, dueDate, isIncome: record.type === "income" });
+    };
+    transactions.forEach(transaction => add(
+      "transactions",
+      transaction,
+      transaction.type === "income"
+        ? transactionBudgetMonth(transaction) === month ? Number(transaction.amount) || 0 : 0
+        : transactionExpenseForMonth(transaction, month),
+      isTransactionRealizedForMonth(transaction, month)
+    ));
+    recurringCosts.forEach(cost => add(
+      "recurringCosts", cost, recurringCostForMonth(cost, month), isCostRealizedForMonth(cost, month)
+    ));
+  });
+  return items.sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999"));
+}
+
 // Unpaid expenses of past months. Planned costs are left out because they may never happen.
 function overdueExpenses() {
   const currentMonth = localMonth();
@@ -763,27 +805,48 @@ function renderTransactions() {
 
 function renderOverdue() {
   const overdue = overdueExpenses();
-  const disabled = canEditWorkspace() ? "" : "disabled";
   document.getElementById("overduePanel").hidden = overdue.length === 0;
   document.getElementById("payAllOverdueButton").hidden = !canEditWorkspace();
   document.getElementById("overdueTotal").textContent =
     installmentCurrency.format(overdue.reduce((total, item) => total + item.amount, 0));
-  document.getElementById("overdueList").innerHTML = overdue.map(({ kind, record, month, amount }) => {
-    const id = escapeHtml(record.id);
-    const target = kind === "recurringCosts"
-      ? `data-realized-cost="${id}" data-cost-collection="recurringCosts" data-cost-month="${month}"`
-      : Number(record.installments) > 1
-        ? `data-realized-installment="${id}" data-installment-month="${month}"`
-        : `data-realized-transaction="${id}"`;
-    return `<div class="data-row">
-      <div class="data-row-main">
-        <div class="data-row-title">${escapeHtml(record.description || "Gider")}</div>
-        <div class="data-row-meta">${escapeHtml(monthLabel(month, true))}</div>
-      </div>
-      <span class="data-row-amount expense">${escapeHtml(installmentCurrency.format(amount))}</span>
-      <label class="realized-checkbox"><input type="checkbox" ${target} ${disabled} /><span>Ödendi</span></label>
-    </div>`;
-  }).join("");
+  document.getElementById("overdueList").innerHTML = overdue
+    .map(item => renderPaymentRow(item, monthLabel(item.month, true)))
+    .join("");
+}
+
+function renderPaymentRow({ kind, record, month, amount, isIncome = false }, detail) {
+  const id = escapeHtml(record.id);
+  const target = kind === "recurringCosts"
+    ? `data-realized-cost="${id}" data-cost-collection="recurringCosts" data-cost-month="${month}"`
+    : record.type === "expense" && Number(record.installments) > 1
+      ? `data-realized-installment="${id}" data-installment-month="${month}"`
+      : `data-realized-transaction="${id}"`;
+  return `<div class="data-row">
+    <div class="data-row-main">
+      <div class="data-row-title">${escapeHtml(record.description || (isIncome ? "Gelir" : "Gider"))}</div>
+      <div class="data-row-meta">${escapeHtml(detail)}</div>
+    </div>
+    <span class="data-row-amount ${isIncome ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(amount))}</span>
+    <label class="realized-checkbox"><input type="checkbox" ${target} ${canEditWorkspace() ? "" : "disabled"} /><span>${isIncome ? "Yattı" : "Ödendi"}</span></label>
+  </div>`;
+}
+
+function dueLabel({ dueDate, month }) {
+  if (!dueDate) return `${monthLabel(month, true)} · gün girilmemiş`;
+  const days = daysUntil(dueDate);
+  const date = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", timeZone: "UTC" })
+    .format(new Date(dueDate));
+  const distance = days === 0 ? "bugün"
+    : days === 1 ? "yarın"
+      : days > 1 ? `${days} gün kaldı` : `${-days} gün geçti`;
+  return `${date} · ${distance}`;
+}
+
+function renderUpcoming() {
+  const upcoming = upcomingItems();
+  document.getElementById("upcomingList").innerHTML = upcoming.length
+    ? upcoming.map(item => renderPaymentRow(item, dueLabel(item))).join("")
+    : '<p class="empty-list">Önümüzdeki 30 günde bekleyen ödeme veya gelir yok.</p>';
 }
 
 async function payAllOverdue() {
@@ -840,7 +903,8 @@ function recurringDetail(cost) {
   const period = `${cost.startMonth ? monthLabel(cost.startMonth, true) : "—"} – ${cost.endMonth ? monthLabel(cost.endMonth, true) : "devam ediyor"}`;
   const changes = (Array.isArray(cost.amountChanges) ? cost.amountChanges : [])
     .map(item => `${monthLabel(item.month, true)} itibarıyla ${installmentCurrency.format(Number(item.amount) || 0)}`);
-  return [cost.type === "income" ? "Aylık gelir" : "Aylık gider", period, ...changes].join(" · ");
+  const payDay = Number(cost.payDay) >= 1 ? [`ayın ${cost.payDay}. günü`] : [];
+  return [cost.type === "income" ? "Aylık gelir" : "Aylık gider", ...payDay, period, ...changes].join(" · ");
 }
 
 function renderSimpleList(elementId, entries, kind) {
@@ -1017,6 +1081,7 @@ function renderOverview(syncInput = true) {
 function render() {
   renderOverview();
   renderOverdue();
+  renderUpcoming();
   renderTransactions();
   renderSimpleList("recurringList", recurringCosts, "recurringCosts");
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
@@ -1240,6 +1305,10 @@ function updateInstallmentEntry() {
     ? "Değişiklikleri kaydet"
     : !isExpense ? "Geliri kaydet" : installments > 1 ? "Taksitli gideri ekle" : "Gideri kaydet";
 
+  const payDayField = document.getElementById("transactionPayDayField");
+  payDayField.hidden = !isExpense || !(installments > 1);
+  document.getElementById("transactionPayDay").disabled = payDayField.hidden || !canEditWorkspace();
+
   const showPreview = isExpense && amount > 0 && Number.isInteger(installments) && installments > 1;
   preview.hidden = !showPreview;
   preview.textContent = showPreview
@@ -1264,6 +1333,10 @@ function updateRecurringEntry() {
     : isIncome ? "Düzenli gelir ekle" : "Sabit gider ekle";
 }
 
+function readPayDay(inputId) {
+  return Number(document.getElementById(inputId).value) || null;
+}
+
 function readRecurringForm() {
   const startMonth = document.getElementById("recurringStart").value;
   const amount = Number(document.getElementById("recurringAmount").value);
@@ -1271,7 +1344,8 @@ function readRecurringForm() {
     type: document.getElementById("recurringType").value,
     description: document.getElementById("recurringDescription").value.trim(),
     startMonth,
-    endMonth: document.getElementById("recurringEnd").value
+    endMonth: document.getElementById("recurringEnd").value,
+    payDay: readPayDay("recurringPayDay")
   };
   const existing = editingRecord?.collection === "recurringCosts"
     ? recurringCosts.find(item => item.id === editingRecord.id)
@@ -1355,6 +1429,7 @@ function beginEdit(collectionName, recordId) {
     document.getElementById("transactionBudgetMonth").value = record.budgetMonth || record.date?.slice(0, 7) || localMonth();
     document.getElementById("transactionDescription").value = record.description || "";
     document.getElementById("transactionInstallments").value = String(installments);
+    document.getElementById("transactionPayDay").value = record.payDay || "";
     document.getElementById("transactionAmount").value = String(
       mode === "perInstallment" ? (Number(record.amount) || 0) / installments : Number(record.amount) || 0
     );
@@ -1373,6 +1448,7 @@ function beginEdit(collectionName, recordId) {
     document.getElementById("recurringAmountFrom").value = amountFrom;
     document.getElementById("recurringStart").value = startMonth;
     document.getElementById("recurringEnd").value = record.endMonth || "";
+    document.getElementById("recurringPayDay").value = record.payDay || "";
     updateRecurringEntry();
   } else {
     const installments = Math.max(1, Number(record.installments) || 1);
@@ -1425,6 +1501,7 @@ function duplicateTransaction(recordId) {
   document.getElementById("transactionBudgetMonth").value = monthInput.value || localMonth();
   document.getElementById("transactionDescription").value = record.description || "";
   document.getElementById("transactionInstallments").value = String(installments);
+  document.getElementById("transactionPayDay").value = record.payDay || "";
   document.getElementById("transactionAmount").value = String(
     mode === "perInstallment" ? (Number(record.amount) || 0) / installments : Number(record.amount) || 0
   );
@@ -1896,7 +1973,8 @@ function bindEvents() {
         : "total",
       installments: document.getElementById("transactionType").value === "expense"
         ? Number(document.getElementById("transactionInstallments").value)
-        : 1
+        : 1,
+      payDay: document.getElementById("transactionPayDayField").hidden ? null : readPayDay("transactionPayDay")
     })
   ));
   document.getElementById("recurringForm").addEventListener("submit", event => handleSubmit(
@@ -2002,6 +2080,28 @@ function bindEvents() {
   updatePlannedInstallmentEntry();
 }
 
+function setupInstall() {
+  const button = document.getElementById("installButton");
+  let installPrompt = null;
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    installPrompt = event;
+    button.hidden = false;
+  });
+  window.addEventListener("appinstalled", () => {
+    button.hidden = true;
+  });
+  button.addEventListener("click", () => {
+    // A prompt can be shown only once; the browser sends a new one if it is dismissed.
+    button.hidden = true;
+    installPrompt?.prompt();
+    installPrompt = null;
+  });
+  navigator.serviceWorker?.register("sw.js").catch(error => {
+    console.error("HesapKitap service worker error:", error);
+  });
+}
+
 function updatePageView() {
   const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage"];
   const requestedView = window.location.hash.slice(1);
@@ -2064,4 +2164,5 @@ function configureFirebase() {
 }
 
 bindEvents();
+setupInstall();
 configureFirebase();
