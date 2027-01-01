@@ -10,6 +10,7 @@ const authView = document.getElementById("authView");
 const setupMessage = document.getElementById("firebaseSetupMessage");
 const toast = document.getElementById("toast");
 const monthInput = document.getElementById("startMonth");
+const compactLayout = window.matchMedia("(max-width: 600px)");
 const localPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname);
 const currency = new Intl.NumberFormat("tr-TR", {
   style: "currency",
@@ -197,10 +198,9 @@ async function loadUserData() {
     }
     try {
       const monthlyCashSnapshot = await collection("monthlyCash").get();
-      monthlyCashByMonth = Object.fromEntries(monthlyCashSnapshot.docs.map(doc => [
-        doc.id,
-        Number(doc.data().amount) || 0
-      ]));
+      monthlyCashByMonth = Object.fromEntries(monthlyCashSnapshot.docs
+        .filter(doc => doc.data().amount != null)
+        .map(doc => [doc.id, Number(doc.data().amount) || 0]));
     } catch (error) {
       monthlyCashByMonth = {};
       console.error("HesapKitap monthly cash load error:", error);
@@ -304,50 +304,99 @@ function updateWorkspaceAccess() {
   renderSharing();
 }
 
+function monthsBetween(startMonth, month) {
+  return (Number(month.slice(0, 4)) - Number(startMonth.slice(0, 4))) * 12
+    + Number(month.slice(5, 7)) - Number(startMonth.slice(5, 7));
+}
+
+function recurringCostForMonth(cost, month) {
+  return cost.startMonth && cost.startMonth <= month ? Number(cost.amount) || 0 : 0;
+}
+
+function plannedCostForMonth(cost, month) {
+  if (!isValidMonth(cost.startMonth)) return 0;
+  const installmentCount = Math.max(1, Number(cost.installments) || 1);
+  const installmentIndex = monthsBetween(cost.startMonth, month);
+  if (installmentIndex < 0 || installmentIndex >= installmentCount) return 0;
+  return (Number(cost.amount) || 0) / installmentCount;
+}
+
+function isCostRealizedForMonth(cost, month) {
+  return Array.isArray(cost.realizedMonths) && cost.realizedMonths.includes(month);
+}
+
+// Entered cash is the money on hand now: it already includes received income and excludes
+// paid expenses. It therefore replaces the carried balance, and the month's opening balance
+// is derived from it. Months without entered cash start from the previous month's balance.
+function calculateMonth(month, carriedBalance) {
+  const result = {
+    month,
+    income: 0,
+    realizedIncome: 0,
+    expenses: 0,
+    realizedExpenses: 0,
+    transactionExpenses: 0,
+    recurringExpenses: 0,
+    plannedExpenses: 0
+  };
+  const addExpense = (key, amount, realized) => {
+    result[key] += amount;
+    result.expenses += amount;
+    if (realized) result.realizedExpenses += amount;
+  };
+  transactions.forEach(transaction => {
+    if (transaction.type === "income") {
+      if (transactionBudgetMonth(transaction) !== month) return;
+      const amount = Number(transaction.amount) || 0;
+      result.income += amount;
+      if (transaction.realized === true) result.realizedIncome += amount;
+      return;
+    }
+    addExpense(
+      "transactionExpenses",
+      transactionExpenseForMonth(transaction, month),
+      isTransactionRealizedForMonth(transaction, month)
+    );
+  });
+  recurringCosts.forEach(cost => addExpense(
+    "recurringExpenses", recurringCostForMonth(cost, month), isCostRealizedForMonth(cost, month)
+  ));
+  plannedCosts.forEach(cost => addExpense(
+    "plannedExpenses", plannedCostForMonth(cost, month), isCostRealizedForMonth(cost, month)
+  ));
+  const cash = monthlyCashByMonth[month];
+  result.hasCash = cash != null;
+  result.opening = result.hasCash
+    ? cash + result.realizedExpenses - result.realizedIncome
+    : carriedBalance;
+  // Round to kuruş so installment fractions do not accumulate; + 0 avoids "-0".
+  result.net = Math.round((result.opening + result.income - result.expenses) * 100) / 100 + 0;
+  return result;
+}
+
 function calculateForecast() {
   const start = monthInput.value || localMonth();
-  return Array.from({ length: 12 }, (_, index) => {
-    const month = monthOffset(start, index);
-    let income = 0;
-    let expenses = 0;
-    let realizedExpenses = 0;
-
-    transactions.forEach(transaction => {
-      if (transaction.type === "income") {
-        const transactionMonth = transactionBudgetMonth(transaction);
-        if (transactionMonth === month) income += Number(transaction.amount) || 0;
-        return;
-      }
-      const amount = transactionExpenseForMonth(transaction, month);
-      expenses += amount;
-      if (isTransactionRealizedForMonth(transaction, month)) realizedExpenses += amount;
-    });
-
-    recurringCosts.forEach(cost => {
-      if (cost.startMonth && cost.startMonth <= month) expenses += Number(cost.amount) || 0;
-    });
-
-    plannedCosts.forEach(cost => {
-      if (!cost.startMonth || cost.startMonth > month) return;
-      const installmentCount = Math.max(1, Number(cost.installments) || 1);
-      const installmentIndex = (Number(month.slice(0, 4)) - Number(cost.startMonth.slice(0, 4))) * 12
-        + Number(month.slice(5, 7)) - Number(cost.startMonth.slice(5, 7));
-      if (installmentIndex >= 0 && installmentIndex < installmentCount) {
-        expenses += (Number(cost.amount) || 0) / installmentCount;
-      }
-    });
-
-    income += (Number(monthlyCashByMonth[month]) || 0) + realizedExpenses;
-    return { month, income, expenses, net: income - expenses };
-  });
+  // Carry on from the latest month with entered cash, so results do not depend on the start month.
+  const firstMonth = Object.keys(monthlyCashByMonth)
+    .filter(month => isValidMonth(month) && monthlyCashByMonth[month] != null && month <= start)
+    .sort()
+    .pop() || start;
+  const lastMonth = monthOffset(start, 11);
+  const forecast = [];
+  let balance = 0;
+  for (let month = firstMonth; month <= lastMonth; month = monthOffset(month, 1)) {
+    const result = calculateMonth(month, balance);
+    balance = result.net;
+    if (month >= start) forecast.push(result);
+  }
+  return forecast;
 }
 
 function transactionExpenseForMonth(transaction, month) {
   const transactionMonth = transaction.budgetMonth || transaction.date?.slice(0, 7);
   if (!transactionMonth || transactionMonth > month) return 0;
   const installmentCount = Math.max(1, Number(transaction.installments) || 1);
-  const installmentIndex = (Number(month.slice(0, 4)) - Number(transactionMonth.slice(0, 4))) * 12
-    + Number(month.slice(5, 7)) - Number(transactionMonth.slice(5, 7));
+  const installmentIndex = monthsBetween(transactionMonth, month);
   if (installmentIndex < 0 || installmentIndex >= installmentCount) return 0;
   return (Number(transaction.amount) || 0) / installmentCount;
 }
@@ -385,36 +434,21 @@ function isTransactionFullyRealized(transaction) {
   return transaction.realized === true;
 }
 
-function renderMonthlyCash(syncInput = true) {
-  const month = monthInput.value || localMonth();
+function renderMonthlyCash(current, syncInput = true) {
+  const month = current.month;
   const input = document.getElementById("monthlyCashInput");
   const queueKey = `${activeWorkspaceUid}:${month}`;
-  const totalCash = Number(monthlyCashByMonth[month]) || 0;
-  let expenses = 0;
-  let realizedExpenses = 0;
-  let incomeTransactions = 0;
-  transactions.forEach(transaction => {
-    if (transaction.type === "income") {
-      if (transactionBudgetMonth(transaction) === month) {
-        incomeTransactions += Number(transaction.amount) || 0;
-      }
-      return;
-    }
-    const amount = transactionExpenseForMonth(transaction, month);
-    expenses += amount;
-    if (isTransactionRealizedForMonth(transaction, month)) realizedExpenses += amount;
-  });
-  const waitingExpenses = expenses - realizedExpenses;
-  const income = incomeTransactions + totalCash + realizedExpenses;
-  const net = income - expenses;
-  if (syncInput) input.value = monthlyCashByMonth[month] == null ? "" : String(totalCash);
+  const format = value => installmentCurrency.format(value);
+  const net = current.net;
+  if (syncInput) input.value = current.hasCash ? String(monthlyCashByMonth[month]) : "";
   document.getElementById("monthlyCashMonth").textContent = monthLabel(month, true);
-  document.getElementById("monthlyCashIncome").textContent = installmentCurrency.format(income);
-  document.getElementById("monthlyCashIncomeDetail").textContent =
-    `Gelir hareketleri ${installmentCurrency.format(incomeTransactions)} + toplam nakit ${installmentCurrency.format(totalCash)} + ödenmiş gider ${installmentCurrency.format(realizedExpenses)}`;
-  document.getElementById("monthlyCashExpenses").textContent = installmentCurrency.format(expenses);
+  document.getElementById("monthlyCashIncome").textContent = format(current.opening + current.income);
+  document.getElementById("monthlyCashIncomeDetail").textContent = current.hasCash
+    ? `Toplam nakit ${format(monthlyCashByMonth[month])} + ödenmiş gider ${format(current.realizedExpenses)} + bekleyen gelir ${format(current.income - current.realizedIncome)}`
+    : `Önceki aydan devreden ${format(current.opening)} + bu ayın geliri ${format(current.income)}`;
+  document.getElementById("monthlyCashExpenses").textContent = format(current.expenses);
   document.getElementById("monthlyCashExpensesDetail").textContent =
-    `Ödenmiş ${installmentCurrency.format(realizedExpenses)} + bekleyen ${installmentCurrency.format(waitingExpenses)}`;
+    `Hareket ${format(current.transactionExpenses)} + sabit ${format(current.recurringExpenses)} + planlanan ${format(current.plannedExpenses)} · Ödenmiş ${format(current.realizedExpenses)}, bekleyen ${format(current.expenses - current.realizedExpenses)}`;
   const netElement = document.getElementById("monthlyCashNet");
   netElement.textContent = installmentCurrency.format(net);
   netElement.classList.toggle("negative", net < 0);
@@ -422,7 +456,7 @@ function renderMonthlyCash(syncInput = true) {
     || (localPreview
       ? "Yerel önizlemede, bu sekme açıkken saklanır."
       : monthlyCashByMonth[month] == null
-        ? "Gerçekleşmiş giderler düşüldükten sonra kalan nakdi gir."
+        ? "Şu an elindeki toplam parayı gir."
         : "Kaydedildi.");
 }
 
@@ -506,17 +540,22 @@ async function flushAllMonthlyCashSaves() {
 function handleMonthlyCashInput(event) {
   const month = monthInput.value || localMonth();
   const rawAmount = event.currentTarget.value;
-  const amount = Number(rawAmount);
-  if (rawAmount !== "" && (!Number.isFinite(amount) || amount < 0)) return;
-  monthlyCashByMonth[month] = amount;
-  renderMonthlyCash(false);
+  if (rawAmount === "" && event.currentTarget.validity.badInput) return;
+  // An empty field means "not entered", which is different from having zero cash.
+  const amount = rawAmount === "" ? null : Number(rawAmount);
+  if (amount !== null && (!Number.isFinite(amount) || amount < 0)) return;
+  if (amount === null) delete monthlyCashByMonth[month];
+  else monthlyCashByMonth[month] = amount;
+  renderOverview(false);
   scheduleMonthlyCashSave(month, amount);
 }
 
 function renderChart(forecast) {
   const svg = document.getElementById("cashFlowChart");
-  const width = 900;
-  const height = 250;
+  const compact = compactLayout.matches;
+  const width = compact ? 340 : 900;
+  const height = compact ? 190 : 250;
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   const left = 60;
   const right = 12;
   const top = 14;
@@ -532,11 +571,11 @@ function renderChart(forecast) {
     <line class="chart-gridline" x1="${left}" y1="${y(value)}" x2="${width - right}" y2="${y(value)}"></line>
     <text class="chart-label" x="${left - 8}" y="${y(value) + 3}" text-anchor="end">${escapeHtml(currency.format(value))}</text>
   `).join("");
-  const labels = forecast.map((item, index) => `
+  const labels = forecast.map((item, index) => compact && index % 2 ? "" : `
     <text class="chart-label" x="${x(index)}" y="${height - 5}" text-anchor="middle">${escapeHtml(monthLabel(item.month))}</text>
   `).join("");
   const circles = key => forecast.map((item, index) => `
-    <circle class="chart-point-${key}" cx="${x(index)}" cy="${y(item[key])}" r="3.5">
+    <circle class="chart-point-${key === "income" ? "income" : "expense"}" cx="${x(index)}" cy="${y(item[key])}" r="3.5">
       <title>${escapeHtml(monthLabel(item.month, true))}: ${escapeHtml(currency.format(item[key]))}</title>
     </circle>
   `).join("");
@@ -546,12 +585,16 @@ function renderChart(forecast) {
 }
 
 function renderForecast(forecast) {
+  const formatter = compactLayout.matches ? currency : installmentCurrency;
+  const format = value => escapeHtml(formatter.format(value));
+  const balanceClass = value => `numeric-cell amount-cell ${value < 0 ? "expense" : "income"}`;
   document.getElementById("forecastTableBody").innerHTML = forecast.map(item => `
     <tr>
       <td>${escapeHtml(monthLabel(item.month, true))}</td>
-      <td class="numeric-cell amount-cell income">${escapeHtml(installmentCurrency.format(item.income))}</td>
-      <td class="numeric-cell amount-cell expense">${escapeHtml(installmentCurrency.format(item.expenses))}</td>
-      <td class="numeric-cell ${item.net < 0 ? "amount-cell expense" : "amount-cell income"}">${escapeHtml(installmentCurrency.format(item.net))}</td>
+      <td class="numeric-cell">${format(item.opening)}</td>
+      <td class="numeric-cell amount-cell income">${format(item.income)}</td>
+      <td class="numeric-cell amount-cell expense">${format(item.expenses)}</td>
+      <td class="${balanceClass(item.net)}">${format(item.net)}</td>
     </tr>
   `).join("");
 }
@@ -634,6 +677,8 @@ function renderTransactions() {
 
 function renderSimpleList(elementId, entries, kind) {
   const element = document.getElementById(elementId);
+  const month = monthInput.value || localMonth();
+  const costForMonth = kind === "recurringCosts" ? recurringCostForMonth : plannedCostForMonth;
   element.innerHTML = entries.length ? entries.map(item => {
     const amount = Number(item.amount) || 0;
     const installments = Math.max(1, Number(item.installments) || 1);
@@ -644,6 +689,10 @@ function renderSimpleList(elementId, entries, kind) {
       <div class="data-row-main">
         <div class="data-row-title">${escapeHtml(item.description || "Harcama")}</div>
         <div class="data-row-meta">${escapeHtml(detail)}</div>
+        ${costForMonth(item, month) > 0 ? `<label class="realized-checkbox cost-realized-checkbox">
+          <input type="checkbox" data-realized-cost="${escapeHtml(item.id)}" data-cost-collection="${kind}" data-cost-month="${escapeHtml(month)}" ${isCostRealizedForMonth(item, month) ? "checked" : ""} ${canEditWorkspace() ? "" : "disabled"} />
+          <span>${escapeHtml(monthLabel(month, true))} ödendi</span>
+        </label>` : ""}
       </div>
       <span class="data-row-amount expense">${escapeHtml(installmentCurrency.format(kind === "recurringCosts" ? amount : amount / installments))}<small>${kind === "recurringCosts" ? "/ay" : "/taksit"}</small></span>
       ${canEditWorkspace() ? `<div class="row-actions">
@@ -776,11 +825,15 @@ async function saveStartMonthPreference() {
   }
 }
 
-function render() {
+function renderOverview(syncInput = true) {
   const forecast = calculateForecast();
-  renderMonthlyCash();
+  renderMonthlyCash(forecast[0], syncInput);
   renderChart(forecast);
   renderForecast(forecast);
+}
+
+function render() {
+  renderOverview();
   renderTransactions();
   renderSimpleList("recurringList", recurringCosts, "recurringCosts");
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
@@ -1513,7 +1566,48 @@ async function updateTransactionInstallmentRealized(input) {
   }
 }
 
+async function updateCostRealized(input) {
+  if (!canEditWorkspace()) return;
+  const collectionName = input.dataset.costCollection;
+  const month = input.dataset.costMonth;
+  const cost = recordsForCollection(collectionName).find(item => item.id === input.dataset.realizedCost);
+  if (!cost || !isValidMonth(month)) {
+    showToast("Gider bulunamadı.");
+    return;
+  }
+  const realized = input.checked;
+  const previousMonths = Array.isArray(cost.realizedMonths) ? cost.realizedMonths : [];
+  const realizedMonths = realized
+    ? [...new Set([...previousMonths, month])]
+    : previousMonths.filter(item => item !== month);
+  if (localPreview) {
+    cost.realizedMonths = realizedMonths;
+    render();
+    return;
+  }
+  input.disabled = true;
+  try {
+    await collection(collectionName).doc(cost.id).update({
+      realizedMonths: realized
+        ? firebase.firestore.FieldValue.arrayUnion(month)
+        : firebase.firestore.FieldValue.arrayRemove(month),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    cost.realizedMonths = realizedMonths;
+    render();
+  } catch (error) {
+    console.error("HesapKitap cost realization update error:", error);
+    input.checked = !realized;
+    showToast("Ödeme durumu kaydedilemedi. Lütfen tekrar dene.");
+  } finally {
+    input.disabled = false;
+  }
+}
+
 function bindEvents() {
+  compactLayout.addEventListener("change", () => {
+    if (currentUser) renderOverview(false);
+  });
   window.addEventListener("hashchange", updatePageView);
   updatePageView();
   document.getElementById("signInButton").addEventListener("click", async () => {
@@ -1626,6 +1720,7 @@ function bindEvents() {
   document.addEventListener("change", event => {
     if (event.target.matches(".member-role-select")) updateMemberRole(event.target);
     if (event.target.matches("[data-realized-transaction]")) updateTransactionRealized(event.target);
+    if (event.target.matches("[data-realized-cost]")) updateCostRealized(event.target);
     if (event.target.matches("[data-realized-installment]")) updateTransactionInstallmentRealized(event.target);
   });
   updateInstallmentEntry();

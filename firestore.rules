@@ -36,6 +36,8 @@ service cloud.firestore {
         request.resource.data.memberUid == memberUid &&
         request.resource.data.role in ["viewer", "editor"] &&
         request.resource.data.invitationId is string &&
+        // Must be pending before this write, so a removed member cannot reuse an old invitation.
+        get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.status == "pending" &&
         existsAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)) &&
         getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.ownerUid == ownerUid &&
         getAfter(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.inviteeEmail == request.auth.token.email &&
