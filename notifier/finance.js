@@ -419,9 +419,69 @@ function netWorthHistoryId(year) {
   return `netWorth-${year}`;
 }
 
+function longMonthLabel(month) {
+  return new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(`${month}-01`));
+}
+
+// Income, expenses, and purchases of savings in one month, next to the month before it.
+// Planned costs count only once they are marked paid.
+function buildMonthlyReport(ledger, categories, savings, month) {
+  const previousMonth = monthOffset(month, -1);
+  const summarize = reportMonth => {
+    const spentLedger = {
+      ...ledger,
+      plannedCosts: ledger.plannedCosts.filter(cost => isCostRealizedForMonth(cost, reportMonth))
+    };
+    const rows = summarizeCategories(spentLedger, categories, reportMonth);
+    const income = ledger.transactions
+      .filter(item => item.type === "income" && transactionBudgetMonth(item) === reportMonth)
+      .reduce((total, item) => total + (Number(item.amount) || 0), 0)
+      + ledger.recurringCosts.filter(cost => cost.type === "income")
+        .reduce((total, cost) => total + recurringCostForMonth(cost, reportMonth), 0);
+    const expenses = rows.reduce((total, row) => total + row.spent, 0);
+    const saved = savings.filter(record => record.date.startsWith(reportMonth)).reduce((total, record) => {
+      const amount = Number(record.quantity) * Number(record.unitPrice);
+      const fee = Number(record.fee) || 0;
+      return total + (record.side === "sell" ? fee - amount : amount + fee);
+    }, 0);
+    return { rows, income, expenses, left: income - expenses, saved };
+  };
+  const current = summarize(month);
+  const previous = summarize(previousMonth);
+  const { rows, ...totals } = current;
+  const { rows: previousRows, ...previousTotals } = previous;
+  return {
+    month,
+    previousMonth,
+    ...totals,
+    previous: previousTotals,
+    isEmpty: !totals.income && !totals.expenses && !totals.saved,
+    categories: rows.map((row, index) => ({
+      id: row.id,
+      name: row.name,
+      spent: row.spent,
+      previous: previousRows[index].spent,
+      change: row.spent - previousRows[index].spent
+    })).filter(row => row.spent || row.previous).sort((a, b) => b.spent - a.spent)
+  };
+}
+
+// "%20 arttı", "₺500 yeni" or "değişmedi".
+function describeChange(value, previous, format) {
+  const change = value - previous;
+  if (Math.abs(change) < 0.5) return "değişmedi";
+  if (previous <= 0) return `${format(change)} yeni`;
+  return `%${Math.max(1, Math.round(Math.abs(change) / previous * 100))} ${change > 0 ? "arttı" : "azaldı"}`;
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     DEFAULT_CATEGORIES,
+    buildMonthlyReport,
+    describeChange,
+    longMonthLabel,
+    monthOffset,
     listDebts,
     debtPayoff,
     currentCash,

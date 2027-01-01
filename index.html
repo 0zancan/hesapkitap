@@ -12,8 +12,8 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=26"></script>
-    <link rel="stylesheet" href="styles.css?v=26" />
+    <script src="theme.js?v=27"></script>
+    <link rel="stylesheet" href="styles.css?v=27" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -41,6 +41,7 @@
           <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
           <a href="#debts" data-view-link="debts">Borçlar</a>
           <a href="#savings" data-view-link="savings">Birikimler</a>
+          <a href="#reports" data-view-link="reports">Raporlar</a>
           <a href="#percentage" data-view-link="percentage">YüzdeHesap</a>
           <a href="#categories" data-view-link="categories">Kategoriler</a>
           <a href="#sharing" data-view-link="sharing">Hesap paylaşımı</a>
@@ -540,6 +541,36 @@
         <p id="workspaceAccessNotice" class="sharing-message access-notice" hidden></p>
       </main>
 
+      <main id="reportsView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">AYIN ÖZETİ</p>
+            <h1>Raporlar</h1>
+            <p class="subheading">Bir ayı öncekiyle karşılaştır; neyin arttığını gör.</p>
+          </div>
+        </section>
+        <section class="panel savings-section">
+          <div class="section-heading">
+            <div><p class="eyebrow">AYLIK RAPOR</p><h2 id="reportTitle"></h2></div>
+            <div class="report-picker">
+              <button id="reportPrevious" class="table-action" type="button" aria-label="Önceki ay">‹</button>
+              <input id="reportMonth" type="month" aria-label="Rapor ayı" />
+              <button id="reportNext" class="table-action" type="button" aria-label="Sonraki ay">›</button>
+            </div>
+          </div>
+          <p id="reportSummary" class="report-summary"></p>
+          <div class="metric-grid cash-balance-grid savings-grid">
+            <article class="metric-card"><span class="metric-label">Gelir</span><strong id="reportIncome"></strong><small id="reportIncomeChange"></small></article>
+            <article class="metric-card"><span class="metric-label">Gider</span><strong id="reportExpenses"></strong><small id="reportExpensesChange"></small></article>
+            <article class="metric-card"><span class="metric-label">Artan</span><strong id="reportLeft" class="signed-value"></strong><small id="reportLeftChange"></small></article>
+            <article class="metric-card"><span class="metric-label">Birikime eklenen</span><strong id="reportSaved"></strong><small id="reportSavedChange"></small></article>
+          </div>
+          <div class="section-heading report-categories-heading"><div><p class="eyebrow">KATEGORİLER</p></div><div id="reportLegend" class="report-legend"></div></div>
+          <div id="reportCategories" class="data-list compact-list"></div>
+          <p class="monthly-cash-note">Aylar bütçe ayına göredir. Planlanan harcamalar ancak "ödendi" işaretlenince sayılır.</p>
+        </section>
+      </main>
+
       <main id="settingsView" class="dashboard view-page" hidden>
         <section class="page-heading">
           <div>
@@ -597,6 +628,7 @@
             <label class="hide-realized-filter"><input id="notifyIncome" type="checkbox" checked /><span>Gelir günü</span></label>
             <label class="hide-realized-filter"><input id="notifyWeekly" type="checkbox" checked /><span>Pazartesi özeti: geciken ödemeler ve eksiye düşecek ay</span></label>
             <label class="hide-realized-filter"><input id="notifyLimits" type="checkbox" checked /><span>Kategori limiti %80'e ulaşınca ve dolunca</span></label>
+            <label class="hide-realized-filter"><input id="notifyReport" type="checkbox" checked /><span>Ay başında geçen ayın raporu</span></label>
             <label class="hide-realized-filter"><input id="notifyAlarms" type="checkbox" checked /><span>Birikimler'de kurduğun fiyat alarmları</span></label>
             <button id="saveNotificationsButton" class="primary-button" type="submit">Bu cihazda bildirimleri aç</button>
             <button id="testNotificationButton" class="secondary-button" type="button" hidden>Örnek bildirim göster</button>
@@ -653,13 +685,14 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=26"></script>
-    <script src="notifier/portfolio.js?v=26"></script>
-    <script src="charts.js?v=26"></script>
-    <script src="debts.js?v=26"></script>
-    <script src="backup.js?v=26"></script>
-    <script src="alarms.js?v=26"></script>
-    <script src="savings.js?v=26"></script>
-    <script src="app.js?v=26"></script>
+    <script src="notifier/finance.js?v=27"></script>
+    <script src="notifier/portfolio.js?v=27"></script>
+    <script src="charts.js?v=27"></script>
+    <script src="debts.js?v=27"></script>
+    <script src="backup.js?v=27"></script>
+    <script src="alarms.js?v=27"></script>
+    <script src="reports.js?v=27"></script>
+    <script src="savings.js?v=27"></script>
+    <script src="app.js?v=27"></script>
   </body>
 </html>

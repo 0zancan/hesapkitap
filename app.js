@@ -1089,6 +1089,7 @@ function render() {
   renderCategories();
   renderSavings();
   renderDebts();
+  renderReports();
   renderTransactions();
   renderSimpleList("recurringList", recurringCosts, "recurringCosts");
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
@@ -2148,6 +2149,7 @@ function readNotificationPreferences() {
     weekly: checked("notifyWeekly"),
     limits: checked("notifyLimits"),
     alarms: checked("notifyAlarms"),
+    report: checked("notifyReport"),
     daysBefore: Number(document.getElementById("notifyDaysBefore").value)
   };
 }
@@ -2206,6 +2208,7 @@ async function renderNotifications() {
     document.getElementById("notifyIncome").checked = notificationDevice.income;
     document.getElementById("notifyWeekly").checked = notificationDevice.weekly;
     document.getElementById("notifyLimits").checked = notificationDevice.limits !== false;
+    document.getElementById("notifyReport").checked = notificationDevice.report !== false;
     document.getElementById("notifyAlarms").checked = notificationDevice.alarms !== false;
     document.getElementById("notifyDaysBefore").value = String(notificationDevice.daysBefore);
   }
@@ -2313,7 +2316,7 @@ function setupInstall() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings", "reports"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -2387,5 +2390,6 @@ bindSavingEvents();
 bindDebtEvents();
 bindBackupEvents();
 bindAlarmEvents();
+bindReportEvents();
 setupInstall();
 configureFirebase();

@@ -1,9 +1,13 @@
 const {
   DEFAULT_CATEGORIES,
+  buildMonthlyReport,
   calculateLedgerForecast,
   daysUntil,
+  describeChange,
   findOverdueExpenses,
   findUpcomingItems,
+  longMonthLabel,
+  monthOffset,
   summarizeCategories
 } = require("./finance");
 const { SAVING_ASSETS, isAlarmReached } = require("./portfolio");
@@ -69,9 +73,7 @@ function buildNotifications(ledger, preferences, today) {
     const lines = [];
     if (late.length) lines.push(`${late.length} geciken ödeme: ${total(late)}`);
     if (negative) {
-      const month = new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "UTC" })
-        .format(new Date(`${negative.month}-01`));
-      lines.push(`Bu gidişle ${month} sonunda bakiyen ${currency.format(negative.net)} olacak.`);
+      lines.push(`Bu gidişle ${longMonthLabel(negative.month)} sonunda bakiyen ${currency.format(negative.net)} olacak.`);
     }
     if (lines.length) notifications.push({ title: "Haftalık özet", body: lines.join("\n"), tag: "weekly" });
   }
@@ -96,6 +98,26 @@ function buildLimitAlerts(ledger, categories, sentAlerts, today) {
     notifications: lines.length ? [{ title: "Kategori limiti", body: lines.join("\n"), tag: "limits" }] : [],
     limitAlerts: { month, levels }
   };
+}
+
+// Last month's report, sent once during the first week of a month.
+function buildReportNotification(ledger, categories, savings, lastReport, today) {
+  const month = monthOffset(today.slice(0, 7), -1);
+  if (Number(today.slice(8)) > 7 || lastReport === month) return null;
+  const report = buildMonthlyReport(ledger, categories, savings, month);
+  if (report.isEmpty) return null;
+  const lines = [
+    `Gelir ${currency.format(report.income)}, gider ${currency.format(report.expenses)}, ${report.left < 0 ? "açık" : "artan"} ${currency.format(Math.abs(report.left))}`
+  ];
+  if (report.previous.expenses > 0) {
+    lines.push(`Toplam gider önceki aya göre ${describeChange(report.expenses, report.previous.expenses, currency.format)}.`);
+  }
+  report.categories.filter(row => row.id && row.previous > 0 && Math.abs(row.change) >= 1)
+    .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
+    .slice(0, 2)
+    .forEach(row => lines.push(`${row.name} ${describeChange(row.spent, row.previous, currency.format)}.`));
+  if (report.saved > 0) lines.push(`Birikime ${currency.format(report.saved)} ekledin.`);
+  return { title: `${longMonthLabel(month)} raporu`, body: lines.join("\n"), tag: "report", view: "reports" };
 }
 
 // "sentAlarms" holds the ids this device was already told about; each alarm is sent once.
@@ -165,17 +187,26 @@ async function sendToDevice(messaging, device, notifications) {
 }
 
 async function notifyDevice(db, messaging, device, today) {
-  const { workspaceUid, lastSentOn, limitAlerts, ...preferences } = device.data();
+  const { workspaceUid, lastSentOn, limitAlerts, lastReport, ...preferences } = device.data();
   const userUid = device.ref.parent.parent.id;
   if (lastSentOn === today || !await canReadWorkspace(db, userUid, workspaceUid)) return 0;
   const ledger = await loadLedger(db, workspaceUid);
   const notifications = buildNotifications(ledger, preferences, today);
   const update = { lastSentOn: today };
   // Devices registered before limits existed have no "limits" preference; treat them as on.
+  const categories = await loadCategories(db, workspaceUid);
   if (preferences.limits !== false) {
-    const limits = buildLimitAlerts(ledger, await loadCategories(db, workspaceUid), limitAlerts, today);
+    const limits = buildLimitAlerts(ledger, categories, limitAlerts, today);
     notifications.push(...limits.notifications);
     update.limitAlerts = limits.limitAlerts;
+  }
+  if (preferences.report !== false) {
+    const savings = (await db.collection(`users/${workspaceUid}/savings`).get()).docs.map(doc => doc.data());
+    const report = buildReportNotification(ledger, categories, savings, lastReport, today);
+    if (report) {
+      notifications.push(report);
+      update.lastReport = monthOffset(today.slice(0, 7), -1);
+    }
   }
   const sent = await sendToDevice(messaging, device, notifications);
   if (sent) await device.ref.update(update);
@@ -226,6 +257,7 @@ module.exports = {
   buildLimitAlerts,
   buildNotifications,
   buildPriceAlarms,
+  buildReportNotification,
   loadLedger,
   notifyAllDevices,
   sendPriceAlarms,

@@ -359,6 +359,16 @@ h1, h2, h3, p { margin-top: 0; }
 #alarmNotice a { color: inherit; font-weight: 700; }
 #alarmList .data-row-main { flex: 1; }
 #alarmList .data-row-title { white-space: normal; }
+.report-picker { display: flex; align-items: center; gap: 6px; }
+.report-picker input { height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 12px; }
+.report-picker .table-action { min-width: 36px; min-height: 36px; font-size: 18px; }
+.report-summary { margin: 12px 0 16px; line-height: 1.55; }
+.report-categories-heading { margin: 20px 0 10px; }
+.report-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 11px; }
+.report-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; background: var(--green); }
+.report-legend i.previous, .category-bar.previous span { background: var(--series-none); }
+.category-bar.previous { margin-top: -4px; }
+.metric-card small { color: var(--muted); font-size: 11px; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 11px; }
 .cost-realized-checkbox { margin-top: 7px; }
@@ -442,6 +452,7 @@ h1, h2, h3, p { margin-top: 0; }
   .donut-layout .chart { width: 190px; margin: 0 auto; }
   .alarm-form { grid-template-columns: 1fr 1fr; }
   .transaction-search { grid-column: 1 / -1; max-width: none; }
+  .report-picker input { width: 128px; }
   .saving-row { flex-wrap: wrap; }
   .saving-row .data-row-main { flex: 1 0 100%; }
   .saving-filters { grid-template-columns: 1fr 1fr; }
