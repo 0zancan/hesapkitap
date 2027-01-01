@@ -12,7 +12,7 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <link rel="stylesheet" href="styles.css?v=18" />
+    <link rel="stylesheet" href="styles.css?v=19" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -38,6 +38,7 @@
           <a href="#transactions" data-view-link="transactions">Hareket ekle</a>
           <a href="#recurring" data-view-link="recurring">Düzenli gelir/gider</a>
           <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
+          <a href="#savings" data-view-link="savings">Birikimler</a>
           <a href="#percentage" data-view-link="percentage">YüzdeHesap</a>
           <a href="#categories" data-view-link="categories">Kategoriler</a>
           <a href="#sharing" data-view-link="sharing">Hesap paylaşımı</a>
@@ -135,6 +136,14 @@
               <tbody id="forecastTableBody"></tbody>
             </table>
           </div>
+        </section>
+
+        <section id="savingsPanel" class="panel category-panel" hidden>
+          <div class="section-heading">
+            <div><p class="eyebrow">BİRİKİMLER</p><h2 id="savingsPanelValue"></h2></div>
+            <a class="table-action category-link" href="#savings">Ayrıntılar</a>
+          </div>
+          <p id="savingsPanelProfit" class="monthly-cash-note"></p>
         </section>
 
         <section id="categoryPanel" class="panel category-panel" hidden>
@@ -283,6 +292,76 @@
             <button id="cancelPlannedEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
           </form>
           <div id="plannedList" class="data-list compact-list"></div>
+        </section>
+      </main>
+
+      <main id="savingsView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">ALTIN, DÖVİZ VE DİĞERLERİ</p>
+            <h1>Birikimler</h1>
+            <p class="subheading">Ne aldığını, nereden aldığını ve bugün ne ettiğini takip et.</p>
+          </div>
+        </section>
+        <section class="panel savings-section">
+          <div class="metric-grid cash-balance-grid savings-grid">
+            <article class="metric-card"><span class="metric-label">Toplam değer</span><strong id="savingsValue"></strong></article>
+            <article class="metric-card"><span class="metric-label">Toplam maliyet</span><strong id="savingsCost"></strong></article>
+            <article class="metric-card"><span class="metric-label">Elindekilerin kâr / zararı</span><strong id="savingsProfit"></strong></article>
+            <article class="metric-card"><span class="metric-label">Satışlardan kâr / zarar</span><strong id="savingsRealized"></strong></article>
+          </div>
+          <form id="savingGoalForm" class="entry-form saving-goal-form">
+            <label class="input-field"><span>Birikim hedefi (₺, isteğe bağlı)</span><input id="savingGoal" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Örn. 500000" /></label>
+            <button class="table-action" type="submit">Hedefi kaydet</button>
+          </form>
+          <div id="savingGoalProgress"></div>
+          <p class="monthly-cash-note">Birikimler aylık nakit ve tahmin hesabına karışmaz.</p>
+        </section>
+        <section class="panel savings-section">
+          <div class="section-heading"><div><p class="eyebrow">ELİNDEKİLER</p><h2>Varlıkların</h2></div></div>
+          <div id="holdingList" class="data-list compact-list"></div>
+        </section>
+        <section class="panel form-panel form-page-panel savings-section">
+          <div class="section-heading"><div><p class="eyebrow">YENİ İŞLEM</p><h2>Alış veya satış ekle</h2></div></div>
+          <form id="savingForm" class="entry-form compact-form">
+            <div class="form-row">
+              <label class="input-field"><span>İşlem</span><select id="savingSide"><option value="buy">Aldım</option><option value="sell">Sattım</option></select></label>
+              <label class="input-field"><span>Tarih</span><input id="savingDate" type="date" required /></label>
+            </div>
+            <label class="input-field"><span>Varlık</span><select id="savingAsset"></select></label>
+            <div id="savingNewAsset" class="form-row" hidden>
+              <label class="input-field"><span>Varlık adı</span><input id="savingAssetName" maxlength="40" placeholder="Örn. Bitcoin, yatırım fonu" /></label>
+              <label class="input-field"><span>Birim</span><input id="savingAssetUnit" maxlength="10" value="adet" /></label>
+            </div>
+            <div class="form-row">
+              <label class="input-field"><span id="savingQuantityLabel">Miktar</span><input id="savingQuantity" type="number" min="0.00000001" step="any" inputmode="decimal" placeholder="0" required /></label>
+              <label class="input-field"><span id="savingAmountLabel">Birim fiyat (₺)</span><input id="savingAmount" type="number" min="0.000001" step="any" inputmode="decimal" placeholder="0,00" required /></label>
+            </div>
+            <fieldset class="input-field installment-mode">
+              <legend>Tutarı nasıl gireceksin?</legend>
+              <div class="radio-options">
+                <label class="radio-option"><input type="radio" name="savingAmountMode" value="unit" checked /> Birim fiyat</label>
+                <label class="radio-option"><input type="radio" name="savingAmountMode" value="total" /> Toplam tutar</label>
+              </div>
+            </fieldset>
+            <p id="savingPreview" class="form-hint" aria-live="polite" hidden></p>
+            <div class="form-row">
+              <label class="input-field"><span id="savingPlaceLabel">Nereden alındı? (isteğe bağlı)</span><input id="savingPlace" list="savingPlaces" maxlength="60" placeholder="Örn. Kuyumcu, banka" /></label>
+              <label class="input-field"><span>İşçilik / masraf (₺)</span><input id="savingFee" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00" /></label>
+            </div>
+            <datalist id="savingPlaces"></datalist>
+            <label class="input-field"><span>Not (isteğe bağlı)</span><input id="savingNote" maxlength="200" /></label>
+            <button id="savingSubmit" class="primary-button" type="submit">Alışı kaydet</button>
+            <button id="cancelSavingEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
+          </form>
+        </section>
+        <section class="panel savings-section">
+          <div class="section-heading"><div><p class="eyebrow">GEÇMİŞ</p><h2>Alış ve satışlar</h2></div></div>
+          <div class="transaction-filters saving-filters">
+            <label class="transaction-month-filter"><span>Varlık</span><select id="savingAssetFilter"></select></label>
+            <label class="transaction-month-filter"><span>İşlem</span><select id="savingSideFilter"><option value="all">Tümü</option><option value="buy">Alışlar</option><option value="sell">Satışlar</option></select></label>
+          </div>
+          <div id="savingHistory" class="data-list"></div>
         </section>
       </main>
 
@@ -442,7 +521,8 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=18"></script>
-    <script src="app.js?v=18"></script>
+    <script src="notifier/finance.js?v=19"></script>
+    <script src="savings.js?v=19"></script>
+    <script src="app.js?v=19"></script>
   </body>
 </html>

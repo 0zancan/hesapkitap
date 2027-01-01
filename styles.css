@@ -207,6 +207,20 @@ h1, h2, h3, p { margin-top: 0; }
 .category-bar.over span { background: var(--red); }
 .category-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; padding: 10px; border: 1px solid #f0f1ee; border-radius: 9px; }
 .category-edit-row .row-actions { padding-bottom: 7px; }
+.savings-section { margin-bottom: 16px; }
+.savings-grid { margin: 0 0 14px; }
+.savings-grid strong { font-size: clamp(18px, 2vw, 24px); }
+.savings-grid .positive { color: var(--green); }
+.savings-grid .negative { color: var(--red); }
+.saving-goal-form { grid-template-columns: minmax(0, 260px) auto; justify-content: start; align-items: end; margin-bottom: 10px; }
+.saving-goal-form .table-action, .holding-price .table-action { min-height: 42px; }
+.holding-details { display: flex; justify-content: space-between; gap: 12px; }
+.holding-details .data-row-meta { line-height: 1.5; }
+.holding-price { display: grid; grid-template-columns: minmax(0, 200px) auto; justify-content: start; align-items: end; gap: 8px; }
+.saving-filters { margin-top: 14px; }
+.saving-row .data-row-main { flex: 1; }
+.saving-row .data-row-meta { line-height: 1.5; }
+.saving-row .data-row-amount { text-align: right; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 11px; }
 .cost-realized-checkbox { margin-top: 7px; }
@@ -224,7 +238,7 @@ h1, h2, h3, p { margin-top: 0; }
   .workspace-grid { grid-template-columns: 1fr; }
   .side-stack { grid-template-columns: 1fr 1fr; align-items: start; }
 }
-@media (max-width: 1700px) {
+@media (max-width: 1800px) {
   .topbar { height: auto; flex-wrap: wrap; gap: 9px 16px; padding-top: 12px; padding-bottom: 12px; }
   .app-nav { width: 100%; justify-content: flex-start; margin: 0; order: 3; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .app-nav::-webkit-scrollbar { display: none; }
@@ -282,6 +296,12 @@ h1, h2, h3, p { margin-top: 0; }
   #recurringList .data-row-main { flex: 1 0 100%; }
   .category-edit-row { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }
   .category-edit-row .row-actions { grid-column: 1 / -1; justify-content: flex-end; padding-bottom: 0; }
+  .savings-grid .metric-card:last-child, .cash-balance-grid.savings-grid .metric-card:last-child { grid-column: auto; }
+  .savings-grid strong { font-size: 17px; }
+  .saving-row { flex-wrap: wrap; }
+  .saving-row .data-row-main { flex: 1 0 100%; }
+  .saving-filters { grid-template-columns: 1fr 1fr; }
+  .saving-filters .transaction-month-filter { grid-column: auto; }
   .forecast-table { min-width: 0; }
   .forecast-table th, .forecast-table td { padding: 10px 2px; font-size: 10px; letter-spacing: -.02em; }
   .forecast-table th { font-size: 9px; }

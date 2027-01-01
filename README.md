@@ -32,6 +32,10 @@ On `localhost` or `127.0.0.1`, newly added, edited, or deleted records, percenta
 
 Expenses can have a `categoryId`. The workspace's list, with optional monthly limits, is stored in `settings/categories`; until it is saved, `DEFAULT_CATEGORIES` in `notifier/finance.js` is used. Records of a deleted category count as uncategorized. The remaining debt shown per category covers unpaid transactions and recurring costs with an end month.
 
+## Savings
+
+`savings.js` tracks purchases and sales of gold, silver, currencies, and custom assets in the `savings` collection. Cost uses the weighted average method, and a sale larger than the amount held on that date is refused. Current prices, custom assets, and the goal are stored in `settings/savings`; prices are entered by hand, and a later purchase or sale price takes precedence over an older entered one. Savings are separate from the cash forecast.
+
 ## Installable app
 
 `manifest.webmanifest`, `sw.js`, and `icons/` make the site installable. The service worker only provides `offline.html` when a page cannot be loaded; everything else always comes from the network. Recurring records and installment expenses can have a `payDay` (1–31, clamped to the month's last day), which the upcoming payments list uses.

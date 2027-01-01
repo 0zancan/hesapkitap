@@ -191,6 +191,12 @@ async function loadUserData({ applyStartMonth = false } = {}) {
         "categories",
         "Kategoriler için Firestore kurallarının güncellenmesi gerekiyor.",
         "Kategoriler yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
+      ),
+      optional(
+        Promise.all([load("savings", "date"), userCollection(ownerUid, "settings").doc("savings").get()]),
+        "savings",
+        "Birikimler için Firestore kurallarının güncellenmesi gerekiyor.",
+        "Birikimler yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
       )
     ]);
   } catch (error) {
@@ -198,10 +204,15 @@ async function loadUserData({ applyStartMonth = false } = {}) {
     throw error;
   }
   if (isStale()) return;
-  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories] = loaded;
+  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories, loadedSavings] = loaded;
   transactions = loadedTransactions;
   recurringCosts = loadedRecurring;
   plannedCosts = loadedPlanned;
+  savingsLoaded = Boolean(loadedSavings);
+  if (loadedSavings) {
+    savings = loadedSavings[0];
+    savingSettings = loadedSavings[1].data() || {};
+  }
   categoriesLoaded = Boolean(loadedCategories);
   if (loadedCategories) categories = loadedCategories;
   if (!localPreview) {
@@ -297,7 +308,7 @@ function updateWorkspaceAccess() {
     control.disabled = localPreview || Boolean(sharingError);
   });
 
-  document.querySelectorAll("#transactionsView .entry-form, #recurringView .entry-form, #plannedView .entry-form, #percentageView .entry-form, #categoriesView .entry-form").forEach(form => {
+  document.querySelectorAll("#transactionsView .entry-form, #recurringView .entry-form, #plannedView .entry-form, #percentageView .entry-form, #categoriesView .entry-form, #savingsView .entry-form").forEach(form => {
     Array.from(form.elements).forEach(control => {
       control.disabled = !canEdit;
     });
@@ -1049,6 +1060,7 @@ function render() {
   renderOverdue();
   renderUpcoming();
   renderCategories();
+  renderSavings();
   renderTransactions();
   renderSimpleList("recurringList", recurringCosts, "recurringCosts");
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
@@ -1753,6 +1765,7 @@ async function activateWorkspace(ownerUid) {
   monthlyCashStatuses.clear();
   categories = DEFAULT_CATEGORIES;
   categoriesLoaded = false;
+  resetSavings();
   renderWorkspaceSelector();
   updateWorkspaceAccess();
   render();
@@ -2265,7 +2278,7 @@ function setupInstall() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -2306,6 +2319,7 @@ function configureFirebase() {
       monthlyCashStatuses.clear();
       categories = DEFAULT_CATEGORIES;
       categoriesLoaded = false;
+      resetSavings();
       outgoingInvitations = [];
       incomingInvitations = [];
       sharedMembers = [];
@@ -2332,5 +2346,6 @@ function configureFirebase() {
 bindEvents();
 bindNotificationEvents();
 bindCategoryEvents();
+bindSavingEvents();
 setupInstall();
 configureFirebase();
