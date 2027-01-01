@@ -908,9 +908,10 @@ function renderSimpleList(elementId, entries, kind) {
           <span>${escapeHtml(monthLabel(month, true))} ${isIncome ? "yattı" : "ödendi"}</span>
         </label>` : ""}
       </div>
-      <span class="data-row-amount ${isIncome ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(kind === "recurringCosts" ? amount : amount / installments))}<small>${kind === "recurringCosts" ? "/ay" : "/taksit"}</small></span>
+      <span class="data-row-amount ${isIncome ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(kind === "recurringCosts" ? amount : amount / installments))}<small>${kind === "recurringCosts" ? "/ay" : "/taksit"}</small>${kind === "recurringCosts" && !isIncome ? `<small class="yearly">yılda ${escapeHtml(currency.format(amount * 12))}</small>` : ""}</span>
       ${canEditWorkspace() ? `<div class="row-actions">
         <button class="table-action" type="button" data-edit-collection="${kind}" data-id="${escapeHtml(item.id)}">Düzenle</button>
+        ${simpleListActions(kind, item)}
         <button class="table-action delete delete-entry" type="button" data-collection="${kind}" data-id="${escapeHtml(item.id)}">Sil</button>
       </div>` : ""}
     </div>`;
@@ -1075,7 +1076,7 @@ function render() {
   renderCardFilter();
   renderTransactions();
   renderDescriptionSuggestions();
-  renderSimpleList("recurringList", recurringCosts, "recurringCosts");
+  renderRecurringList();
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
   renderPercentageCalculations();
   renderPercentageResults();
@@ -2323,6 +2324,7 @@ bindPaymentEvents();
 bindPlanningEvents();
 bindQuickAddEvents();
 bindRecordEvents();
+bindRecurringEvents();
 bindOverviewEvents();
 setupInstall();
 configureFirebase();

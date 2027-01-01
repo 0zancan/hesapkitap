@@ -1,4 +1,4 @@
-// The + button: a short form for an expense made just now.
+// The + button: a short form for an expense or income of today or the last days.
 
 // Accepts "1.250,50", "12.5", and sums such as "120+45,5". Returns 0 when it is not an amount.
 function parseAmount(text) {
@@ -9,23 +9,39 @@ function parseAmount(text) {
   return Number.isFinite(total) ? Math.round(total * 100) / 100 : 0;
 }
 
+function quickType() {
+  return document.querySelector('input[name="quickType"]:checked').value;
+}
+
 function updateQuickAdd() {
-  const card = selectedCard("quickPayment");
+  const isIncome = quickType() === "income";
+  const card = isIncome ? undefined : selectedCard("quickPayment");
   const amount = parseAmount(document.getElementById("quickAmount").value);
   const payment = document.getElementById("quickPayment").value;
+  const date = document.getElementById("quickDate").value || localDate();
   const installments = card ? Number(document.getElementById("quickInstallments").value) || 1 : 1;
+  document.querySelectorAll("[data-quick-expense]").forEach(element => { element.hidden = isIncome; });
   document.getElementById("quickInstallmentsField").hidden = !card;
+  document.querySelectorAll("[data-quick-day]").forEach(button =>
+    button.setAttribute("aria-pressed", String(quickDay(button.dataset.quickDay) === date)));
   const hints = [];
   if (document.getElementById("quickAmount").value.includes("+") && amount > 0) hints.push(`Toplam ${installmentCurrency.format(amount)}`);
   if (card) {
     if (installments > 1 && amount > 0) hints.push(`${installments} × ${installmentCurrency.format(amount / installments)}`);
-    hints.push(`${monthLabel(cardDueMonth(card, localDate()), true)} ekstresinde ödenir`);
-  } else if (payment === "cash" && monthlyCashByMonth[localMonth()] != null) {
-    hints.push("Toplam Nakit'ten düşülür");
+    hints.push(`${monthLabel(cardDueMonth(card, date), true)} ekstresinde ödenir`);
+  } else if ((isIncome || payment === "cash") && monthlyCashByMonth[localMonth()] != null) {
+    hints.push(!date.startsWith(localMonth()) ? "Geçmiş ay olduğu için Toplam Nakit değişmez"
+      : isIncome ? "Toplam Nakit'e eklenir" : "Toplam Nakit'ten düşülür");
   }
   const hint = document.getElementById("quickHint");
   hint.hidden = hints.length === 0;
   hint.textContent = hints.join(" · ");
+}
+
+function quickDay(daysAgo) {
+  const date = new Date();
+  date.setDate(date.getDate() - Number(daysAgo));
+  return localDate(date);
 }
 
 function openQuickAdd() {
@@ -33,6 +49,8 @@ function openQuickAdd() {
   const payment = document.getElementById("quickPayment").value;
   document.getElementById("quickForm").reset();
   document.getElementById("quickPayment").value = payment;
+  document.getElementById("quickDate").max = localDate();
+  document.getElementById("quickDate").value = localDate();
   renderFrequentExpenses();
   updateQuickAdd();
   const dialog = document.getElementById("quickAdd");
@@ -43,7 +61,7 @@ function openQuickAdd() {
 function renderFrequentExpenses() {
   const container = document.getElementById("quickFrequent");
   const records = frequentExpenses(transactions, localDate());
-  container.hidden = records.length === 0;
+  container.hidden = records.length === 0 || quickType() === "income";
   container.replaceChildren(...records.map(record => {
     const button = htmlElement("button", { text: `${record.description} ${installmentCurrency.format(Number(record.amount))}` });
     button.type = "button";
@@ -59,6 +77,7 @@ function renderFrequentExpenses() {
 }
 
 function fillQuickAdd({ amount, description, installments = 1 }) {
+  document.querySelector('input[name="quickType"][value="expense"]').checked = true;
   document.getElementById("quickAmount").value = amount ? String(amount).replace(".", ",") : "";
   document.getElementById("quickInstallments").value = installments;
   document.getElementById("quickDescription").value = description;
@@ -141,17 +160,23 @@ async function saveQuickAdd(event) {
     amountInput.focus();
     return;
   }
-  const today = localDate();
-  const card = selectedCard("quickPayment");
-  const isPaid = document.getElementById("quickPayment").value === "cash";
-  const categoryId = document.getElementById("quickCategory").value;
+  const isIncome = quickType() === "income";
+  const addsMore = event.submitter?.id === "quickSubmitMore";
+  const date = document.getElementById("quickDate").value || localDate();
+  if (date > localDate()) {
+    showToast("Gelecekteki kayıtlar için menüden Hareket ekle'yi kullan.");
+    return;
+  }
+  const card = isIncome ? undefined : selectedCard("quickPayment");
+  const isPaid = isIncome || document.getElementById("quickPayment").value === "cash";
+  const categoryId = isIncome ? "" : document.getElementById("quickCategory").value;
   const installments = card ? Math.max(1, Number(document.getElementById("quickInstallments").value) || 1) : 1;
   const record = {
-    type: "expense",
-    date: today,
-    budgetMonth: card ? cardDueMonth(card, today) : localMonth(),
+    type: isIncome ? "income" : "expense",
+    date,
+    budgetMonth: card ? cardDueMonth(card, date) : date.slice(0, 7),
     description: document.getElementById("quickDescription").value.trim()
-      || categories.find(item => item.id === categoryId)?.name || "Harcama",
+      || categories.find(item => item.id === categoryId)?.name || (isIncome ? "Gelir" : "Harcama"),
     categoryId,
     cardId: card?.id || "",
     realized: isPaid,
@@ -160,26 +185,36 @@ async function saveQuickAdd(event) {
     installments,
     payDay: card?.dueDay || null
   };
-  const button = document.getElementById("quickSubmit");
-  button.disabled = true;
+  const isKnown = transactions.some(item => item.type === record.type && item.date === date
+    && Number(item.amount) === amount && normalizeText(item.description) === normalizeText(record.description));
+  if (isKnown && !confirm(`${record.description} ${installmentCurrency.format(amount)} bu tarihte zaten kayıtlı. Yine de eklensin mi?`)) return;
+  const buttons = [document.getElementById("quickSubmit"), document.getElementById("quickSubmitMore")];
+  buttons.forEach(button => { button.disabled = true; });
   try {
-    const hasCash = isPaid && monthlyCashByMonth[localMonth()] >= amount;
-    if (hasCash) record.cashTaken = amount;
-    if (localPreview) transactions.push({ id: `preview-${Date.now()}`, ...record });
-    else await collection("transactions").add({ ...record, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
-    if (hasCash) {
-      changeCash(-amount);
+    const cashTaken = isIncome ? -amount : amount;
+    const movesCash = isPaid && date.startsWith(localMonth()) && canChangeCash(-cashTaken);
+    if (movesCash) record.cashTaken = cashTaken;
+    let id = `preview-${Date.now()}`;
+    if (localPreview) transactions.push({ id, ...record });
+    else ({ id } = await collection("transactions").add({ ...record, createdAt: firebase.firestore.FieldValue.serverTimestamp() }));
+    if (movesCash) {
+      changeCash(-cashTaken);
       await flushMonthlyCashSave(localMonth());
     }
-    document.getElementById("quickAdd").close();
+    if (!addsMore) document.getElementById("quickAdd").close();
     if (localPreview) render();
     else await loadUserData();
-    showToast(`${record.description} ${installmentCurrency.format(amount)} kaydedildi.`);
+    if (addsMore) openQuickAdd();
+    const ownerUid = activeWorkspaceUid;
+    showToast(`${record.description} ${installmentCurrency.format(amount)} kaydedildi.`, {
+      label: "Geri al",
+      run: () => ownerUid === activeWorkspaceUid && runSelection(() => deleteTransactions([{ ...record, id }]))
+    });
   } catch (error) {
     console.error("HesapKitap quick add error:", error);
     showToast("Kaydedilemedi. Bağlantını kontrol edip tekrar dene.");
   } finally {
-    button.disabled = false;
+    buttons.forEach(button => { button.disabled = false; });
   }
 }
 
@@ -189,6 +224,11 @@ function bindQuickAddEvents() {
   on("quickAddButton", "click", openQuickAdd);
   on("quickForm", "submit", saveQuickAdd);
   on("quickForm", "input", updateQuickAdd);
+  document.querySelectorAll('input[name="quickType"]').forEach(input => input.addEventListener("change", renderFrequentExpenses));
+  document.querySelectorAll("[data-quick-day]").forEach(button => button.addEventListener("click", () => {
+    document.getElementById("quickDate").value = quickDay(button.dataset.quickDay);
+    updateQuickAdd();
+  }));
   on("quickDescription", "change", suggestQuickCategory);
   on("quickPaste", "click", pasteBankMessage);
   on("quickSpeak", "click", toggleSpeech);

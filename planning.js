@@ -28,6 +28,11 @@ function renderAfford() {
   if (!Object.keys(monthlyCashByMonth).length) lines.push("Toplam Nakit girmediğin için hesap sıfırdan başlıyor; girersen sonuç daha doğru olur.");
   document.getElementById("affordDetail").textContent = lines.join(" ");
   document.getElementById("affordPlan").hidden = !canEditWorkspace();
+  const laterMonth = verdict === "good" ? "" : earliestAffordableMonth(currentLedger(), afford, localDate());
+  const later = document.getElementById("affordLater");
+  later.hidden = !laterMonth || laterMonth <= afford.startMonth;
+  later.dataset.month = laterMonth;
+  later.textContent = laterMonth ? `${longMonthLabel(laterMonth)} ayında alırsan rahat edersin; öyle hesapla` : "";
 }
 
 function submitAfford(event) {
@@ -81,6 +86,24 @@ function renderCalendar() {
   const dayCount = new Date(year, monthNumber, 0).getDate();
   if (!calendarDay.startsWith(calendarMonth)) calendarDay = calendarMonth === today.slice(0, 7) ? today : "";
   document.getElementById("calendarTitle").textContent = longMonthLabel(calendarMonth);
+  const total = filter => items.filter(filter).reduce((sum, item) => sum + item.amount, 0);
+  const format = value => installmentCurrency.format(value);
+  const expenses = total(item => !item.isIncome);
+  const unpaid = total(item => !item.isIncome && !item.paid);
+  document.getElementById("calendarTotals").textContent = items.length
+    ? `Gelir ${format(total(item => item.isIncome))} · ödeme ${format(expenses)}${unpaid > 0 && unpaid < expenses ? ` (${format(unpaid)} bekliyor)` : unpaid > 0 ? "" : " (hepsi ödendi)"}`
+    : "Bu ay için kayıt yok.";
+  const isThisMonth = calendarMonth === today.slice(0, 7);
+  document.getElementById("calendarToday").hidden = isThisMonth && calendarDay === today;
+  const lowest = isThisMonth ? lowestCashDay(currentLedger(), today) : null;
+  const lowestText = document.getElementById("calendarLowest");
+  lowestText.hidden = !lowest;
+  lowestText.classList.toggle("bad", lowest?.amount < 0);
+  if (lowest) {
+    lowestText.textContent = lowest.amount < 0
+      ? `${formatDay(lowest.date)} günü ${format(-lowest.amount)} eksik kalıyor; o günden önce para bulman ya da bir ödemeyi ertelemen gerekir.`
+      : `Bu ayın en dar günü ${formatDay(lowest.date)}: elinde ${format(lowest.amount)} kalır.`;
+  }
   const cells = Array.from({ length: firstWeekday }, () => "<span></span>");
   for (let day = 1; day <= dayCount; day += 1) {
     const date = `${calendarMonth}-${String(day).padStart(2, "0")}`;
@@ -170,6 +193,24 @@ function bindPlanningEvents() {
   document.getElementById("affordStart").value = localMonth();
   on("affordForm", "submit", submitAfford);
   on("affordPlan", "click", planAffordedPurchase);
+  on("affordLater", "click", event => {
+    document.getElementById("affordStart").value = event.currentTarget.dataset.month;
+    afford = { ...afford, startMonth: event.currentTarget.dataset.month };
+    renderAfford();
+  });
+  on("calendarToday", "click", () => {
+    calendarMonth = localMonth();
+    calendarDay = localDate();
+    renderCalendar();
+  });
+  let touchStart = null;
+  on("calendarGrid", "touchstart", event => { touchStart = event.touches[0]; });
+  on("calendarGrid", "touchend", event => {
+    const end = event.changedTouches[0];
+    const distance = touchStart ? end.clientX - touchStart.clientX : 0;
+    if (Math.abs(distance) > 60 && Math.abs(distance) > 2 * Math.abs(end.clientY - touchStart.clientY)) stepCalendar(distance < 0 ? 1 : -1);
+    touchStart = null;
+  });
   on("calendarPrevious", "click", () => stepCalendar(-1));
   on("calendarNext", "click", () => stepCalendar(1));
   on("calendarDownload", "click", downloadCalendar);

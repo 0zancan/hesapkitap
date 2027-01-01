@@ -550,6 +550,27 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .55; }
 .selection-bar :disabled { opacity: .5; }
 .last-amount { justify-self: start; }
 .debt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: 0 0 auto; }
+.chart-range label { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; }
+.chart-range label:has(:checked) { border-color: var(--green-line); background: var(--green-soft); color: var(--green-dark); }
+.chart-range label:has(:focus-visible) { outline: 3px solid var(--focus-line); outline-offset: 2px; }
+.chart-range label input { position: absolute; opacity: 0; }
+.quick-type label { flex: 1; justify-content: center; }
+.quick-date { display: flex; gap: 7px; }
+.quick-date .table-action { min-height: 42px; }
+.quick-date [aria-pressed="true"] { border-color: var(--green-line); background: var(--green-soft); color: var(--green-dark); }
+.quick-date input { flex: 1; }
+.data-row-amount { text-align: right; }
+.data-row-amount .yearly { display: block; margin-top: 2px; color: var(--faint); font-weight: 500; }
+#recurringList .row-actions, #endedRecurringList .row-actions, #plannedList .row-actions { flex-wrap: wrap; justify-content: flex-end; }
+#endedRecurring { margin: 14px 0 0; }
+.calendar-today { font-size: 12px !important; }
+.calendar-lowest { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--green-soft); font-size: 13px; line-height: 1.5; }
+.calendar-lowest.bad { background: var(--red-soft); }
+.debt-months { display: grid; gap: 7px; margin: 10px 0; font-size: 13px; }
+.debt-months > div { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.debt-list-heading { margin-top: 16px; }
+.best-card { margin: 0 0 12px; border-color: var(--green-line); background: var(--green-soft); color: var(--ink); }
+.card-statements { margin: 8px 0 0; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 12px; }
 .cost-realized-checkbox { margin-top: 7px; }
@@ -656,6 +677,8 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .55; }
   .pace-facts dd { font-size: 16px; }
   .pace-facts div { padding: 10px; }
   .transactions-table [data-select-record] { margin-right: 0; }
+  #plannedList .data-row, #endedRecurringList .data-row { flex-wrap: wrap; }
+  #plannedList .data-row-main, #endedRecurringList .data-row-main { flex: 1 0 100%; }
   .saving-row { flex-wrap: wrap; }
   .saving-row .data-row-main { flex: 1 0 100%; }
   .saving-filters { grid-template-columns: 1fr 1fr; }

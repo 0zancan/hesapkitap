@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=37"></script>
-    <script src="privacy.js?v=37"></script>
-    <link rel="stylesheet" href="styles.css?v=37" />
+    <script src="theme.js?v=38"></script>
+    <script src="privacy.js?v=38"></script>
+    <link rel="stylesheet" href="styles.css?v=38" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true">
@@ -376,6 +376,14 @@
             <p class="subheading">Maaş, kira ve abonelik gibi her ay tekrarlananları bir kez gir.</p>
           </div>
         </section>
+        <section id="recurringSummary" class="panel form-page-panel savings-section" hidden>
+          <dl class="pace-facts">
+            <div><dt>Aylık gelir</dt><dd id="recurringIncome"></dd></div>
+            <div><dt>Aylık gider</dt><dd id="recurringExpense"></dd></div>
+            <div><dt>Yılda gider</dt><dd id="recurringYear"></dd></div>
+          </dl>
+          <p id="recurringLeft" class="pace-detail"></p>
+        </section>
         <section class="panel form-panel form-page-panel">
           <div class="section-heading"><div><p class="eyebrow">YENİ KAYIT</p><h2>Düzenli gelir veya gider ekle</h2></div></div>
           <form id="recurringForm" class="entry-form compact-form">
@@ -400,6 +408,10 @@
             <button id="cancelRecurringEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
           </form>
           <div id="recurringList" class="data-list compact-list"></div>
+          <details id="endedRecurring" class="month-details" hidden>
+            <summary id="endedRecurringTitle"></summary>
+            <div id="endedRecurringList" class="data-list compact-list"></div>
+          </details>
         </section>
       </main>
 
@@ -426,6 +438,7 @@
           <div id="affordResult" role="status" hidden>
             <strong id="affordVerdict"></strong>
             <p id="affordDetail"></p>
+            <button id="affordLater" class="table-action" type="button" hidden></button>
             <button id="affordPlan" class="table-action" type="button">Planlananlara ekle</button>
           </div>
         </section>
@@ -467,10 +480,13 @@
           <div class="section-heading">
             <div><h2 id="calendarTitle"></h2></div>
             <div class="report-picker">
+              <button id="calendarToday" class="table-action calendar-today" type="button">Bugün</button>
               <button id="calendarPrevious" class="table-action" type="button" aria-label="Önceki ay">‹</button>
               <button id="calendarNext" class="table-action" type="button" aria-label="Sonraki ay">›</button>
             </div>
           </div>
+          <p id="calendarTotals" class="monthly-cash-note"></p>
+          <p id="calendarLowest" class="calendar-lowest" hidden></p>
           <div id="calendarGrid" class="calendar-grid"></div>
           <h3 id="calendarDayTitle" class="calendar-heading"></h3>
           <div id="calendarDayList" class="data-list compact-list overdue-list"></div>
@@ -502,6 +518,7 @@
           </div>
           <div id="netWorthLine" class="chart"></div>
           <p id="netWorthNote" class="monthly-cash-note">Net varlık her gün kaydedilir; çizgi yarından itibaren oluşmaya başlar.</p>
+          <p id="netWorthEquivalent" class="pace-detail" hidden></p>
           <p class="monthly-cash-note">Net varlık = nakit + birikim − kalan borç. Nakit, Genel bakış'a girdiğin "Toplam Nakit"ten gelir.</p>
         </section>
         <section class="panel savings-section">
@@ -512,6 +529,16 @@
             <label class="input-field"><span>Her ay fazladan ne kadar ödeyebilirsin? (₺)</span><input id="extraPayment" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Örn. 2000" /></label>
             <p id="extraResult" role="status"></p>
             <p class="monthly-cash-note">Fazla ödemenin hep en son taksitlerden düştüğü varsayılır; faiz indirimi hesaba katılmaz, yani gerçekte daha da erken bitebilir.</p>
+          </div>
+          <div id="debtMonthsPanel" hidden>
+            <h3 class="calendar-heading">Önümüzdeki 6 ayın taksitleri</h3>
+            <p id="debtRatio" class="pace-detail"></p>
+            <div id="debtMonths" class="debt-months"></div>
+          </div>
+          <div class="section-heading debt-list-heading"><h3 class="calendar-heading">Borçların</h3>
+            <label class="transaction-month-filter"><span class="visually-hidden">Borç sıralaması</span><select id="debtSort">
+              <option value="end">Önce bitecek olan</option><option value="small">Önce en küçük</option><option value="large">Önce en büyük</option>
+            </select></label>
           </div>
           <div id="debtList" class="data-list compact-list"></div>
           <p id="debtHint" class="sharing-message debt-hint" hidden></p>
@@ -528,6 +555,7 @@
           </div>
         </section>
         <section class="panel savings-section">
+          <p id="bestCard" class="sharing-message best-card" hidden></p>
           <div id="cardList" class="data-list compact-list"></div>
           <p class="monthly-cash-note">Yalnızca harcama eklerken bu kartı seçtiğin kayıtlar sayılır. Kartta önceden borcun varsa onu da bir gider olarak ekleyip kartı seç.</p>
         </section>
@@ -903,7 +931,7 @@
         <a href="#debts" data-view-link="debts"><svg class="icon" aria-hidden="true"><use href="#icon-debt"/></svg>Borçlar</a>
         <button id="menuButton" type="button" aria-expanded="false" aria-controls="appMenu"><svg class="icon" aria-hidden="true"><use href="#icon-menu"/></svg>Menü</button>
       </nav>
-      <button id="quickAddButton" class="quick-add-button" type="button" aria-label="Hızlı gider ekle" hidden><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg></button>
+      <button id="quickAddButton" class="quick-add-button" type="button" aria-label="Hızlı kayıt ekle" hidden><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg></button>
     </div>
 
     <section id="lockScreen" class="lock-screen" aria-labelledby="lockTitle">
@@ -916,8 +944,12 @@
 
     <dialog id="quickAdd" class="quick-add" aria-labelledby="quickTitle">
       <form id="quickForm" class="entry-form" novalidate>
-        <div class="section-heading"><h2 id="quickTitle">Hızlı gider</h2><button id="quickClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
-        <div class="quick-tools">
+        <div class="section-heading"><h2 id="quickTitle">Hızlı kayıt</h2><button id="quickClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
+        <div class="chart-range quick-type" role="radiogroup" aria-label="Kayıt türü">
+          <label><input type="radio" name="quickType" value="expense" checked />Gider</label>
+          <label><input type="radio" name="quickType" value="income" />Gelir</label>
+        </div>
+        <div class="quick-tools" data-quick-expense>
           <button id="quickSpeak" class="table-action" type="button" aria-pressed="false">🎤 Söyle</button>
           <button id="quickPaste" class="table-action" type="button">Banka mesajını yapıştır</button>
         </div>
@@ -927,13 +959,17 @@
           <button id="quickPlus" class="table-action" type="button" aria-label="Bir tutar daha topla">+</button>
         </div>
         <label class="input-field"><span>Ne için?</span><input id="quickDescription" maxlength="100" placeholder="Örn. Market" list="descriptionSuggestions" autocomplete="off" /></label>
-        <label class="input-field"><span>Kategori</span><select id="quickCategory" data-category-select></select></label>
-        <div class="form-row">
+        <label class="input-field" data-quick-expense><span>Kategori</span><select id="quickCategory" data-category-select></select></label>
+        <div class="input-field"><span id="quickDateLabel">Ne zaman?</span>
+          <div class="quick-date"><button type="button" class="table-action" data-quick-day="0">Bugün</button><button type="button" class="table-action" data-quick-day="1">Dün</button><input id="quickDate" type="date" aria-labelledby="quickDateLabel" /></div>
+        </div>
+        <div class="form-row" data-quick-expense>
           <label class="input-field"><span>Nasıl ödedin?</span><select id="quickPayment" data-card-default="cash" data-card-select='<option value="cash">Nakit / banka kartı</option><option value="later">Henüz ödemedim</option>'><option value="cash">Nakit / banka kartı</option></select></label>
           <label id="quickInstallmentsField" class="input-field" hidden><span>Taksit</span><input id="quickInstallments" type="number" min="1" max="120" step="1" value="1" inputmode="numeric" /></label>
         </div>
         <p id="quickHint" class="form-hint" aria-live="polite" hidden></p>
         <button id="quickSubmit" class="primary-button" type="submit">Kaydet</button>
+        <button id="quickSubmitMore" class="secondary-button" type="submit">Kaydet, yenisini ekle</button>
       </form>
     </dialog>
     <datalist id="descriptionSuggestions"></datalist>
@@ -943,22 +979,23 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=37"></script>
-    <script src="notifier/portfolio.js?v=37"></script>
-    <script src="notifier/insights.js?v=37"></script>
-    <script src="charts.js?v=37"></script>
-    <script src="debts.js?v=37"></script>
-    <script src="backup.js?v=37"></script>
-    <script src="alarms.js?v=37"></script>
-    <script src="reports.js?v=37"></script>
-    <script src="cards.js?v=37"></script>
-    <script src="quick-text.js?v=37"></script>
-    <script src="quick-add.js?v=37"></script>
-    <script src="payments.js?v=37"></script>
-    <script src="planning.js?v=37"></script>
-    <script src="overview.js?v=37"></script>
-    <script src="records.js?v=37"></script>
-    <script src="savings.js?v=37"></script>
-    <script src="app.js?v=37"></script>
+    <script src="notifier/finance.js?v=38"></script>
+    <script src="notifier/portfolio.js?v=38"></script>
+    <script src="notifier/insights.js?v=38"></script>
+    <script src="charts.js?v=38"></script>
+    <script src="debts.js?v=38"></script>
+    <script src="backup.js?v=38"></script>
+    <script src="alarms.js?v=38"></script>
+    <script src="reports.js?v=38"></script>
+    <script src="cards.js?v=38"></script>
+    <script src="quick-text.js?v=38"></script>
+    <script src="quick-add.js?v=38"></script>
+    <script src="payments.js?v=38"></script>
+    <script src="planning.js?v=38"></script>
+    <script src="overview.js?v=38"></script>
+    <script src="records.js?v=38"></script>
+    <script src="recurring.js?v=38"></script>
+    <script src="savings.js?v=38"></script>
+    <script src="app.js?v=38"></script>
   </body>
 </html>

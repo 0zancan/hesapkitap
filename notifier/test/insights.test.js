@@ -67,3 +67,48 @@ test("installments about to end, and upcoming items further ahead", () => {
   const march = { transactions: [expense("2027-03-01", 5)], recurringCosts: [], plannedCosts: [] };
   assert.equal(findUpcomingItems(march, "2027-01-31").length, 1);
 });
+
+const {
+  bestCardToday, earliestAffordableMonth, lowestCashDay, monthsToGoal, upcomingInstallments
+} = require("../insights");
+const { listDebts } = require("../finance");
+
+test("the tightest day of the month", () => {
+  const ledger = {
+    monthlyCashByMonth: { "2027-03": 1000 }, plannedCosts: [],
+    transactions: [
+      expense("2027-03-20", 300, "Fatura"), expense("2027-03-05", 100, "Gecikmiş"),
+      { ...expense("2027-03-25", 5000, "Maaş"), type: "income" }, expense("2027-03-28", 50, "Son")
+    ],
+    recurringCosts: [{ id: "r", type: "expense", amount: 200, startMonth: "2027-03" }]
+  };
+  // 1000 − 100 late − 200 without a day, then the bill.
+  assert.deepEqual(lowestCashDay(ledger, "2027-03-10"), { date: "2027-03-20", amount: 400 });
+  assert.equal(lowestCashDay({ ...ledger, monthlyCashByMonth: {} }, "2027-03-10"), null);
+});
+
+test("the first month a purchase fits", () => {
+  const ledger = {
+    monthlyCashByMonth: { "2027-03": 0 }, plannedCosts: [], transactions: [],
+    recurringCosts: [{ id: "m", type: "income", amount: 1000, startMonth: "2027-04" }]
+  };
+  assert.equal(earliestAffordableMonth(ledger, { amount: 1500, installments: 1 }, "2027-03-10"), "");
+  const rich = { ...ledger, monthlyCashByMonth: { "2027-03": 1500 } };
+  assert.equal(earliestAffordableMonth(rich, { amount: 1000, installments: 1 }, "2027-03-10"), "2027-04");
+  assert.equal(earliestAffordableMonth(rich, { amount: 500, installments: 1 }, "2027-03-10"), "2027-03");
+});
+
+test("coming installments, the best card, and the savings pace", () => {
+  const debts = listDebts({ transactions: [expense("2027-02-01", 300, "A", { installments: 3 })], recurringCosts: [] });
+  assert.deepEqual(upcomingInstallments(debts, "2027-03-10", 3).map(item => item.amount), [200, 100, 0]);
+  const cards = [
+    { id: "a", name: "A", limit: 1000, statementDay: 20, dueDay: 30 },
+    { id: "b", name: "B", limit: null, statementDay: 8, dueDay: 18 }
+  ];
+  assert.deepEqual([bestCardToday(cards, [], "2027-03-10")].map(({ card, dueDate, days }) => [card.id, dueDate, days]), [["b", "2027-04-18", 39]]);
+  const full = [expense("2027-03-09", 1000, "X", { cardId: "a" })];
+  assert.equal(bestCardToday([cards[0]], full, "2027-03-10"), null);
+  const buy = (date, unitPrice, side = "buy") => ({ date, quantity: 1, unitPrice, side });
+  assert.deepEqual(monthsToGoal([buy("2027-01-05", 300), buy("2027-02-05", 100, "sell"), buy("2027-03-02", 9999)], 350, "2027-03-10"), { months: 4, monthly: 100 });
+  assert.equal(monthsToGoal([buy("2027-03-02", 5)], 10, "2027-03-10"), null);
+});

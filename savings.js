@@ -175,11 +175,13 @@ function renderSavings() {
 
   const goal = Number(savingSettings.goal) || 0;
   const goalPercent = goal > 0 ? Math.floor(portfolio.value / goal * 100 + 1e-9) : 0;
+  const pace = goal > portfolio.value ? monthsToGoal(savings, goal - portfolio.value, localDate()) : null;
+  const paceText = pace ? pace.months > 600 ? "" : ` · ayda ortalama ${format(pace.monthly)} ekliyorsun; bu hızla ${longMonthLabel(monthOffset(localMonth(), pace.months))} gibi ulaşırsın` : "";
   document.getElementById("savingGoalProgress").innerHTML = goal > 0
     ? `<div class="category-bar"><span style="width: ${Math.min(goalPercent, 100)}%"></span></div>
        <p class="monthly-cash-note">${escapeHtml(portfolio.value >= goal
          ? `Hedefe ulaştın: ${format(goal)}`
-         : `Hedef ${format(goal)} · %${goalPercent} · ${format(goal - portfolio.value)} kaldı`)}</p>`
+         : `Hedef ${format(goal)} · %${goalPercent} · ${format(goal - portfolio.value)} kaldı${paceText}`)}</p>`
     : "";
   const goalInput = document.getElementById("savingGoal");
   if (document.activeElement !== goalInput) goalInput.value = goal || "";

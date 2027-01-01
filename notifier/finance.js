@@ -596,6 +596,7 @@ if (typeof module !== "undefined") {
     DEBT_CATEGORY_IDS,
     buildMonthlyReport,
     cardDueMonth,
+    cardPayments,
     groupCardPayments,
     summarizeCard,
     simulatePurchase,

@@ -179,7 +179,7 @@ async function deleteTransactions(records) {
   };
   const reference = record => userCollection(ownerUid, "transactions").doc(record.id);
   const isCashChanged = await apply((batch, record) => batch.delete(reference(record)), cash);
-  if (localPreview) transactions = transactions.filter(item => !records.includes(item));
+  if (localPreview) transactions = transactions.filter(item => !records.some(record => record.id === item.id));
   render();
   showToast(`${records.length} kayıt silindi${isCashChanged ? ", Toplam Nakit geri alındı" : ""}.`, {
     label: "Geri al",

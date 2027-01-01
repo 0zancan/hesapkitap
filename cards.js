@@ -17,12 +17,20 @@ function renderCards() {
     setSelectOptions(select, `${select.dataset.cardSelect}${cards.map(card =>
       `<option value="card:${escapeHtml(card.id)}">${escapeHtml(card.name)}</option>`).join("")}`, select.dataset.cardDefault);
   });
+  const best = bestCardToday(cards, transactions, today);
+  const bestText = document.getElementById("bestCard");
+  bestText.hidden = !best;
+  if (best) bestText.textContent = `Bugün ${best.card.name} ile alışveriş yaparsan ${formatDay(best.dueDate)} günü ödersin; ${best.days} gün vaden olur.`;
   document.getElementById("cardList").innerHTML = cards.map(card => {
     const summary = summarizeCard(card, transactions, today);
     const percent = card.limit > 0 ? summary.used / card.limit * 100 : 0;
     const level = percent >= 100 ? " over" : percent >= 80 ? " near" : "";
     const isLate = summary.dueDate && summary.dueDate < today;
     const id = escapeHtml(card.id);
+    const openMonth = cardDueMonth(card, today);
+    const statements = new Map();
+    cardPayments(card, transactions).filter(item => item.month > openMonth)
+      .forEach(item => statements.set(item.month, (statements.get(item.month) || 0) + item.amount));
     return `<div class="category-row">
       <div class="category-row-head"><span>${escapeHtml(card.name)}</span><span>${card.limit > 0 ? `<small>%${Math.round(percent)} dolu</small>` : ""}${escapeHtml(format(summary.used))}</span></div>
       ${card.limit > 0 ? `<div class="category-bar${level}"><span style="width: ${Math.min(percent, 100)}%"></span></div>
@@ -32,6 +40,8 @@ function renderCards() {
         <div><dt>Dönem içi harcama</dt><dd>${escapeHtml(`${format(summary.openAmount)} · son ödeme ${formatDay(summary.openDueDate)}`)}</dd></div>
         <div><dt>Hesap kesimi</dt><dd>${escapeHtml(formatDay(summary.statementDate))}</dd></div>
       </dl>
+      ${statements.size ? `<details class="month-details card-statements"><summary>Sonraki ekstreler (${statements.size})</summary><dl class="card-dates">${[...statements].slice(0, 12).map(([month, amount]) =>
+        `<div><dt>${escapeHtml(longMonthLabel(month))}</dt><dd>${escapeHtml(format(amount))}</dd></div>`).join("")}</dl></details>` : ""}
       ${canEditWorkspace() ? `<div class="row-actions card-actions">
         ${summary.dueAmount > 0 ? `<button class="table-action" type="button" data-card-action="pay" data-id="${id}">Ekstreyi ödedim</button>` : ""}
         <button class="table-action" type="button" data-card-action="edit" data-id="${id}">Düzenle</button>

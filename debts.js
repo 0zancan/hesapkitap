@@ -152,6 +152,37 @@ function renderExtraPayment() {
   }
 }
 
+function renderDebtMonths(debts) {
+  const today = localDate();
+  const format = value => installmentCurrency.format(value);
+  const months = upcomingInstallments(debts, today);
+  const largest = Math.max(1, ...months.map(item => item.amount));
+  document.getElementById("debtMonthsPanel").hidden = debts.length === 0;
+  document.getElementById("debtMonths").innerHTML = months.map(({ month, amount }) => `<div>
+    <span>${escapeHtml(monthLabel(month, true))}</span>
+    <div class="category-bar"><span style="width: ${amount / largest * 100}%"></span></div>
+    <strong>${escapeHtml(format(amount))}</strong>
+  </div>`).join("");
+  // Next month is whole; this month may already be partly paid.
+  const nextMonth = monthOffset(today.slice(0, 7), 1);
+  const income = recurringCosts.filter(cost => cost.type === "income")
+    .reduce((total, cost) => total + recurringCostForMonth(cost, nextMonth), 0);
+  const ratio = document.getElementById("debtRatio");
+  ratio.hidden = !(income > 0);
+  ratio.textContent = income > 0
+    ? `${longMonthLabel(nextMonth)} taksitlerin, düzenli gelirinin %${Math.round(months[1].amount / income * 100)} kadarı.` : "";
+}
+
+// Net worth in gold and dollars, which says more over the years than an amount in lira.
+function renderNetWorthEquivalent(netWorth) {
+  const element = document.getElementById("netWorthEquivalent");
+  const { "gram-altin": gold, usd } = marketPrices?.prices || {};
+  element.hidden = !(netWorth.net > 0 && gold && usd);
+  if (element.hidden) return;
+  const number = (value, digits) => Privacy.isHidden() ? "•••" : new Intl.NumberFormat("tr-TR", { maximumFractionDigits: digits }).format(value);
+  element.textContent = `Bugünkü fiyatla yaklaşık ${number(netWorth.net / gold, 1)} gram altın ya da ${number(netWorth.net / usd, 0)} dolar eder.`;
+}
+
 // For a debt paid off early: every installment left is marked paid.
 async function closeDebt(key) {
   const debt = listDebts(currentLedger()).find(({ kind, record }) => `${kind}:${record.id}` === key);
@@ -174,6 +205,7 @@ function renderDebts() {
   const debts = groupCardDebts(listDebts(ledger));
   const netWorth = calculateNetWorth(ledger, currentPortfolio().value, today);
   renderNetWorth(netWorth);
+  renderNetWorthEquivalent(netWorth);
   recordNetWorth(netWorth);
 
   const dueThisMonth = debts.flatMap(debt => debt.unpaid)
@@ -185,7 +217,10 @@ function renderDebts() {
     ? `${debts.length} borç · bu ay ödenecek ${installmentCurrency.format(dueThisMonth)} · hepsi ${monthLabel(lastMonth, true)} sonunda biter`
     : "Ödenmemiş borcun yok.";
   document.getElementById("debtPayoffLine").hidden = debts.length === 0;
-  document.getElementById("debtList").innerHTML = debts.map(renderDebtRow).join("")
+  renderDebtMonths(debts);
+  const order = document.getElementById("debtSort").value;
+  const sorted = order === "end" ? debts : [...debts].sort((a, b) => (a.remaining - b.remaining) * (order === "small" ? 1 : -1));
+  document.getElementById("debtList").innerHTML = sorted.map(renderDebtRow).join("")
     || '<p class="empty-list">Taksitli giderler ve bitiş ayı olan düzenli giderler burada görünür.</p>';
 
   const endless = recurringCosts.filter(cost => cost.type !== "income" && !cost.endMonth
@@ -202,6 +237,7 @@ function renderDebts() {
 }
 
 function bindDebtEvents() {
+  document.getElementById("debtSort").addEventListener("change", renderDebts);
   document.getElementById("debtList").addEventListener("click", event => {
     const button = event.target.closest("[data-close-debt]");
     if (button) closeDebt(button.dataset.closeDebt);

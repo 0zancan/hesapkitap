@@ -82,8 +82,80 @@ function findEndingDebts(ledger, today) {
   return listDebts(ledger).filter(debt => debt.count > 1 && debt.endMonth <= nextMonth)
     .map(debt => ({ record: debt.record, endMonth: debt.endMonth, amount: debt.unpaid.at(-1).amount }));
 }
+
+// The first month, within a year, in which this can be bought without going below zero and with
+// at least one installment to spare every month. "" when there is none.
+function earliestAffordableMonth(ledger, { amount, installments }, today) {
+  for (let offset = 0; offset < 12; offset += 1) {
+    const startMonth = monthOffset(today.slice(0, 7), offset);
+    const { lowestAfter } = simulatePurchase(ledger, { amount, installments, startMonth }, today);
+    if (lowestAfter.net >= amount / installments) return startMonth;
+  }
+  return "";
+}
+
+// The day of this month with the least money left, or null when this month's cash is not entered.
+// To stay on the safe side, overdue expenses and expenses without a day leave today, and income
+// that is late or has no day arrives on the last day.
+function lowestCashDay(ledger, today) {
+  const month = today.slice(0, 7);
+  const cash = ledger.monthlyCashByMonth[month];
+  if (cash == null) return null;
+  const lastDay = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
+  const changes = new Map();
+  const add = (date, amount) => changes.set(date, (changes.get(date) || 0) + amount);
+  findOverdueExpenses(ledger, today).forEach(item => add(today, -item.amount));
+  monthPayments(ledger, month).filter(item => !item.paid).forEach(item => {
+    const isAhead = item.dueDate >= today;
+    add(isAhead ? item.dueDate : item.isIncome ? lastDay : today, item.isIncome ? item.amount : -item.amount);
+  });
+  let balance = Number(cash);
+  let lowest = { date: today, amount: balance };
+  [...changes].sort(([a], [b]) => a.localeCompare(b)).forEach(([date, change]) => {
+    balance += change;
+    if (balance < lowest.amount - 0.005) lowest = { date, amount: balance };
+  });
+  return lowest;
+}
+
+// Installments left to pay in each of the coming months; overdue ones count in the first.
+function upcomingInstallments(debts, today, count = 6) {
+  const first = today.slice(0, 7);
+  return Array.from({ length: count }, (_, index) => {
+    const month = monthOffset(first, index);
+    return {
+      month,
+      amount: sumAmounts(debts.flatMap(debt => debt.unpaid)
+        .filter(payment => payment.month === month || (index === 0 && payment.month < month)))
+    };
+  });
+}
+
+// The card on which a purchase made today is paid the latest. Full cards are left out.
+function bestCardToday(cards, transactions, today) {
+  return cards.map(card => {
+    const { used, openDueDate } = summarizeCard(card, transactions, today);
+    return { card, dueDate: openDueDate, days: daysUntil(openDueDate, today), free: card.limit > 0 ? card.limit - used : Infinity };
+  }).filter(({ free }) => free > 0).sort((a, b) => b.days - a.days)[0] || null;
+}
+
+// Months until the goal at the pace of the last six full months. Null when nothing was added.
+function monthsToGoal(savings, missing, today) {
+  const end = `${today.slice(0, 7)}-01`;
+  const start = `${monthOffset(today.slice(0, 7), -6)}-01`;
+  const recent = savings.filter(record => record.date < end && record.date >= start);
+  if (!recent.length) return null;
+  // Someone who began two months ago is measured over two months.
+  const first = recent.reduce((date, record) => record.date < date ? record.date : date, end);
+  const months = monthsBetween(first.slice(0, 7), end.slice(0, 7));
+  const added = recent.reduce((total, record) =>
+    total + (record.side === "sell" ? -1 : 1) * Number(record.quantity) * Number(record.unitPrice), 0) / months;
+  return added > 0 ? { months: Math.max(1, Math.ceil(missing / added)), monthly: added } : null;
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
+    earliestAffordableMonth, lowestCashDay, upcomingInstallments, bestCardToday, monthsToGoal,
     isEverydayExpense, spendingPace, findLimitRisks, findDuplicates, findUnusualExpenses, findEndingDebts
   };
 }
