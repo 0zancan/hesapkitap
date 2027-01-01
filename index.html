@@ -12,7 +12,7 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <link rel="stylesheet" href="styles.css?v=20" />
+    <link rel="stylesheet" href="styles.css?v=21" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -317,6 +317,39 @@
           <div id="savingGoalProgress"></div>
           <p class="monthly-cash-note">Birikimler aylık nakit ve tahmin hesabına karışmaz.</p>
         </section>
+        <div id="savingCharts" class="saving-charts" hidden>
+          <section class="panel">
+            <div class="section-heading"><div><p class="eyebrow">DAĞILIM</p><h2>Birikimin nerede?</h2></div></div>
+            <div class="donut-layout">
+              <div id="savingDonut" class="chart"></div>
+              <ul id="savingDonutLegend" class="donut-legend"></ul>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="section-heading chart-heading">
+              <div><p class="eyebrow">ZAMAN İÇİNDE</p><h2>Değer ve maliyet</h2></div>
+              <div id="savingRange" class="chart-range" role="group" aria-label="Grafik aralığı">
+                <button type="button" data-range="30" aria-pressed="false">1 ay</button>
+                <button type="button" data-range="90" aria-pressed="false">3 ay</button>
+                <button type="button" data-range="365" aria-pressed="false">1 yıl</button>
+                <button type="button" data-range="all" aria-pressed="true">Tümü</button>
+              </div>
+            </div>
+            <div class="chart-legend"><span><i class="line-key value"></i>Değer</span><span><i class="line-key cost"></i>Maliyet</span></div>
+            <div id="savingLine" class="chart"></div>
+            <p id="savingLineNote" class="monthly-cash-note" hidden></p>
+            <details class="chart-table"><summary>Tablo olarak göster</summary><div id="savingLineTable"></div></details>
+          </section>
+          <section class="panel">
+            <div class="section-heading"><div><p class="eyebrow">FİYAT ETKİSİ</p><h2>Ne kadar kazandırdı?</h2></div></div>
+            <div id="savingChanges" class="saving-changes"></div>
+            <p class="monthly-cash-note">Yalnızca fiyat değişiminden gelen kâr / zarar; yeni alışların tutarı sayılmaz.</p>
+          </section>
+          <section class="panel">
+            <div class="section-heading"><div><p class="eyebrow">SON 12 AY</p><h2>Aylık alışların</h2></div></div>
+            <div id="savingMonths" class="chart"></div>
+          </section>
+        </div>
         <section class="panel savings-section">
           <div class="section-heading"><div><p class="eyebrow">ELİNDEKİLER</p><h2>Varlıkların</h2></div></div>
           <div id="marketStatus" class="market-status" hidden>
@@ -525,8 +558,10 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=20"></script>
-    <script src="savings.js?v=20"></script>
-    <script src="app.js?v=20"></script>
+    <script src="notifier/finance.js?v=21"></script>
+    <script src="notifier/portfolio.js?v=21"></script>
+    <script src="savings-charts.js?v=21"></script>
+    <script src="savings.js?v=21"></script>
+    <script src="app.js?v=21"></script>
   </body>
 </html>

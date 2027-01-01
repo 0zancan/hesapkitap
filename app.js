@@ -193,7 +193,7 @@ async function loadUserData({ applyStartMonth = false } = {}) {
         "Kategoriler yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
       ),
       optional(
-        Promise.all([load("savings", "date"), userCollection(ownerUid, "settings").doc("savings").get()]),
+        Promise.all([load("savings", "date"), loadSavingSettings(ownerUid)]),
         "savings",
         "Birikimler için Firestore kurallarının güncellenmesi gerekiyor.",
         "Birikimler yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
@@ -211,7 +211,8 @@ async function loadUserData({ applyStartMonth = false } = {}) {
   savingsLoaded = Boolean(loadedSavings);
   if (loadedSavings) {
     savings = loadedSavings[0];
-    savingSettings = loadedSavings[1].data() || {};
+    savingSettings = loadedSavings[1].settings;
+    savingPriceDays = loadedSavings[1].priceDays;
   }
   categoriesLoaded = Boolean(loadedCategories);
   if (loadedCategories) categories = loadedCategories;

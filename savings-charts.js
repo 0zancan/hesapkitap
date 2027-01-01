@@ -1,0 +1,350 @@
+// Charts of the savings page, drawn as plain SVG. Calculations are in notifier/portfolio.js.
+
+const DONUT_PARTS = 5;
+const SERIES_COLORS = [1, 2, 3, 4, 5].map(slot => `var(--series-${slot})`);
+
+let savingRange = "all";
+let drawSavingCharts = () => {};
+
+function svgElement(name, attributes = {}, text = "") {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+  Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, value));
+  if (text) element.textContent = text;
+  return element;
+}
+
+function htmlElement(name, { className = "", text = "" } = {}, children = []) {
+  const element = document.createElement(name);
+  if (className) element.className = className;
+  if (text) element.textContent = text;
+  element.append(...children);
+  return element;
+}
+
+function compactAmount(value) {
+  return `₺${new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 }).format(value)}`;
+}
+
+function shortDay(date, withYear) {
+  return new Intl.DateTimeFormat("tr-TR", {
+    day: "numeric", month: "short", ...(withYear ? { year: "2-digit" } : {}), timeZone: "UTC"
+  }).format(new Date(date));
+}
+
+// Rows are [amount, label, line key class]. x is in chart pixels.
+function showChartTooltip(container, title, rows, x) {
+  let tooltip = container.querySelector(".chart-tooltip");
+  if (!tooltip) {
+    tooltip = htmlElement("div", { className: "chart-tooltip" });
+    container.append(tooltip);
+  }
+  tooltip.replaceChildren(
+    htmlElement("span", { text: title }),
+    ...rows.map(([amount, label, key]) => htmlElement("div", {}, [
+      ...(key ? [htmlElement("i", { className: `line-key ${key}` })] : []),
+      htmlElement("strong", { text: amount }),
+      ...(label ? [htmlElement("span", { text: label })] : [])
+    ]))
+  );
+  const left = x + 12 + tooltip.offsetWidth > container.clientWidth ? x - 12 - tooltip.offsetWidth : x + 12;
+  tooltip.style.left = `${Math.max(0, Math.min(left, container.clientWidth - tooltip.offsetWidth))}px`;
+}
+
+function hideChartTooltip(container) {
+  container.querySelector(".chart-tooltip")?.remove();
+}
+
+// Shows the tooltip of one mark on hover, touch, and keyboard focus.
+function bindMarkTooltip(container, mark, title, rows, x) {
+  const show = () => showChartTooltip(container, title, rows, x);
+  const hide = () => hideChartTooltip(container);
+  mark.setAttribute("tabindex", "0");
+  mark.setAttribute("role", "img");
+  mark.setAttribute("aria-label", `${title}: ${rows.map(row => row[0]).join(", ")}`);
+  ["pointerenter", "pointerdown", "focus"].forEach(type => mark.addEventListener(type, show));
+  ["pointerleave", "blur"].forEach(type => mark.addEventListener(type, hide));
+}
+
+// An asset keeps its color when the ranking changes: colors follow the order of first purchase,
+// and only a clash between visible assets moves one of them to a free color.
+function assetColors(assetIds) {
+  const order = [...new Set([...savings].sort((a, b) => a.date.localeCompare(b.date)).map(record => record.assetId))];
+  const colors = new Map();
+  const visible = order.filter(id => assetIds.includes(id));
+  visible.forEach(id => {
+    const preferred = SERIES_COLORS[order.indexOf(id)];
+    if (preferred) colors.set(id, preferred);
+  });
+  visible.filter(id => !colors.has(id)).forEach(id => {
+    colors.set(id, SERIES_COLORS.find(color => ![...colors.values()].includes(color)));
+  });
+  return colors;
+}
+
+function drawDonut(portfolio, owned) {
+  const container = document.getElementById("savingDonut");
+  const shown = owned.slice(0, DONUT_PARTS);
+  const rest = owned.slice(shown.length);
+  const colors = assetColors(shown.map(row => row.assetId));
+  const parts = shown.map(row => ({
+    name: savingAsset(row.assetId).name, value: row.value, color: colors.get(row.assetId)
+  }));
+  if (rest.length) {
+    parts.push({
+      name: rest.length === 1 ? savingAsset(rest[0].assetId).name : `Diğer (${rest.length} varlık)`,
+      value: rest.reduce((sum, row) => sum + row.value, 0),
+      color: "var(--series-other)"
+    });
+  }
+  const size = 190;
+  const center = size / 2;
+  const radius = 78;
+  const circumference = 2 * Math.PI * radius;
+  const svg = svgElement("svg", { viewBox: `0 0 ${size} ${size}`, role: "group", "aria-label": "Birikim dağılımı" });
+  const percentText = value => {
+    const percent = value / portfolio.value * 100;
+    return percent > 0 && percent < 1 ? "<%1" : `%${Math.round(percent)}`;
+  };
+  let offset = 0;
+  container.replaceChildren(svg);
+  parts.forEach(part => {
+    const length = part.value / portfolio.value * circumference;
+    const gap = parts.length > 1 ? Math.min(2, length / 2) : 0;
+    const arc = svgElement("circle", {
+      class: "donut-part", cx: center, cy: center, r: radius, fill: "none", "stroke-width": 24,
+      "stroke-dasharray": `${length - gap} ${circumference - length + gap}`,
+      "stroke-dashoffset": -offset, transform: `rotate(-90 ${center} ${center})`,
+      "pointer-events": "stroke"
+    });
+    arc.style.stroke = part.color;
+    bindMarkTooltip(container, arc, part.name, [[installmentCurrency.format(part.value), percentText(part.value)]], center - 60);
+    svg.append(arc);
+    offset += length;
+  });
+  svg.append(
+    svgElement("text", { class: "donut-total", x: center, y: center + 1, "text-anchor": "middle" }, compactAmount(portfolio.value)),
+    svgElement("text", { x: center, y: center + 18, "text-anchor": "middle" }, "toplam")
+  );
+  document.getElementById("savingDonutLegend").replaceChildren(...parts.map(part => {
+    const swatch = htmlElement("i");
+    swatch.style.background = part.color;
+    return htmlElement("li", {}, [
+      swatch,
+      htmlElement("span", { text: part.name }),
+      htmlElement("strong", { text: percentText(part.value) }),
+      htmlElement("small", { text: installmentCurrency.format(part.value) })
+    ]);
+  }));
+}
+
+function niceTicks(minimum, maximum, count = 4) {
+  // A flat line sits in the middle of a small range around it.
+  const padding = maximum > minimum ? 0 : Math.abs(maximum) * 0.05 || 1;
+  const low = minimum - padding;
+  const high = maximum + padding;
+  const span = high - low;
+  const rough = span / count;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map(factor => factor * power).find(candidate => candidate >= rough);
+  const ticks = [];
+  for (let tick = Math.floor(low / step) * step; ; tick += step) {
+    ticks.push(tick);
+    if (tick >= high) return ticks;
+  }
+}
+
+function drawValueLine(portfolio) {
+  const container = document.getElementById("savingLine");
+  const width = container.clientWidth;
+  if (!width) return;
+  const today = localDate();
+  const firstTrade = savings.reduce((first, record) => record.date < first ? record.date : first, today);
+  const firstPriceDay = Object.keys(savingPriceDays).sort()[0] || today;
+  const rangeStart = savingRange === "all" ? firstTrade : shiftDate(today, -Number(savingRange));
+  const start = rangeStart > firstTrade ? rangeStart : firstTrade;
+  const points = portfolioHistory(savings, savingPriceDays, start, today, portfolio);
+  const height = 220;
+  const margin = { top: 10, right: 12, bottom: 24, left: 54 };
+  const amounts = points.flatMap(point => [point.value, point.cost]);
+  const ticks = niceTicks(Math.min(...amounts), Math.max(...amounts));
+  const low = ticks[0];
+  const high = ticks.at(-1);
+  const startTime = Date.parse(start);
+  const duration = Date.parse(today) - startTime;
+  const x = date => duration
+    ? margin.left + (Date.parse(date) - startTime) / duration * (width - margin.left - margin.right)
+    : (margin.left + width - margin.right) / 2;
+  const y = value => height - margin.bottom - (value - low) / (high - low) * (height - margin.top - margin.bottom);
+  const path = (items, key) => items.map((point, index) =>
+    `${index ? "L" : "M"}${x(point.date).toFixed(1)} ${y(point[key]).toFixed(1)}`).join("");
+  const svg = svgElement("svg", {
+    class: "chart-interactive", viewBox: `0 0 ${width} ${height}`, height, tabindex: 0, role: "img",
+    "aria-label": `Birikim değeri ve maliyeti. Bugün değer ${installmentCurrency.format(portfolio.value)}, maliyet ${installmentCurrency.format(portfolio.cost)}. Ok tuşlarıyla günler arasında gezebilirsin.`
+  });
+  ticks.forEach(tick => svg.append(
+    svgElement("line", { class: "grid-line", x1: margin.left, x2: width - margin.right, y1: y(tick), y2: y(tick) }),
+    svgElement("text", { x: margin.left - 8, y: y(tick) + 4, "text-anchor": "end" }, compactAmount(tick))
+  ));
+  const withYear = start.slice(0, 4) !== today.slice(0, 4);
+  if (duration) svg.append(svgElement("text", { x: margin.left, y: height - 6 }, shortDay(start, withYear)));
+  svg.append(svgElement("text", {
+    x: duration ? width - margin.right : x(today), y: height - 6, "text-anchor": duration ? "end" : "middle"
+  }, "Bugün"));
+
+  const estimated = points.filter(point => point.date < firstPriceDay);
+  const tracked = points.slice(estimated.length);
+  svg.append(svgElement("path", { class: "cost-line", d: path(points, "cost") }));
+  if (estimated.length) svg.append(svgElement("path", { class: "value-line estimated", d: path([...estimated, tracked[0]], "value") }));
+  if (tracked.length > 1) svg.append(svgElement("path", { class: "value-line", d: path(tracked, "value") }));
+
+  const crosshair = svgElement("line", { class: "crosshair", y1: margin.top, y2: height - margin.bottom });
+  const costMarker = svgElement("circle", { class: "marker cost", r: 5 });
+  const valueMarker = svgElement("circle", { class: "marker value", r: 5 });
+  svg.append(crosshair, costMarker, valueMarker);
+  let selected = points.length - 1;
+  const place = index => {
+    selected = index;
+    const point = points[index];
+    const left = x(point.date);
+    crosshair.setAttribute("x1", left);
+    crosshair.setAttribute("x2", left);
+    [[costMarker, point.cost], [valueMarker, point.value]].forEach(([marker, amount]) => {
+      marker.setAttribute("cx", left);
+      marker.setAttribute("cy", y(amount));
+    });
+    return left;
+  };
+  const show = index => {
+    const point = points[index];
+    const left = place(index);
+    crosshair.style.visibility = "visible";
+    showChartTooltip(container, `${formatDay(point.date)}${point.date < firstPriceDay ? " · tahmini" : ""}`, [
+      [installmentCurrency.format(point.value), "değer", "value"],
+      [installmentCurrency.format(point.cost), "maliyet", "cost"],
+      [formatProfit(point.value - point.cost, point.cost), "fark"]
+    ], left);
+  };
+  const reset = () => {
+    place(points.length - 1);
+    crosshair.style.visibility = "hidden";
+    hideChartTooltip(container);
+  };
+  const follow = event => {
+    const pointer = event.clientX - svg.getBoundingClientRect().left;
+    show(points.reduce((best, point, index) =>
+      Math.abs(x(point.date) - pointer) < Math.abs(x(points[best].date) - pointer) ? index : best, 0));
+  };
+  svg.addEventListener("pointermove", follow);
+  svg.addEventListener("pointerdown", follow);
+  svg.addEventListener("pointerleave", reset);
+  svg.addEventListener("blur", reset);
+  svg.addEventListener("focus", () => show(selected));
+  svg.addEventListener("keydown", event => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    show(Math.max(0, Math.min(points.length - 1, selected + step)));
+  });
+  container.replaceChildren(svg);
+  reset();
+
+  const note = document.getElementById("savingLineNote");
+  note.hidden = !estimated.length;
+  note.textContent = `Kesik çizgi tahminidir: ${formatDay(firstPriceDay)} öncesinde günlük fiyat kaydı olmadığı için alış ve satış fiyatların kullanıldı.`;
+
+  const every = Math.ceil(points.length / 30);
+  const rows = points.filter((_, index) => (points.length - 1 - index) % every === 0).reverse();
+  document.getElementById("savingLineTable").replaceChildren(htmlElement("table", {}, [
+    htmlElement("thead", {}, [htmlElement("tr", {}, ["Tarih", "Değer", "Maliyet"].map(text => htmlElement("th", { text })))]),
+    htmlElement("tbody", {}, rows.map(point => htmlElement("tr", {}, [
+      formatDay(point.date), installmentCurrency.format(point.value), installmentCurrency.format(point.cost)
+    ].map(text => htmlElement("td", { text })))))
+  ]));
+}
+
+function drawMonthlyPurchases() {
+  const container = document.getElementById("savingMonths");
+  const width = container.clientWidth;
+  if (!width) return;
+  const months = monthlyPurchases(savings, localDate());
+  const height = 200;
+  const margin = { top: 18, right: 4, bottom: 24, left: 4 };
+  const highest = Math.max(...months.map(item => item.total));
+  const slot = (width - margin.left - margin.right) / months.length;
+  const barWidth = Math.min(24, slot - 6);
+  const base = height - margin.bottom;
+  const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "group", "aria-label": "Son 12 ayın alışları" });
+  svg.append(svgElement("line", { class: "grid-line", x1: margin.left, x2: width - margin.right, y1: base, y2: base }));
+  container.replaceChildren(svg);
+  const highestIndex = months.findIndex(item => highest > 0 && item.total === highest);
+  months.forEach((item, index) => {
+    const center = margin.left + slot * (index + 0.5);
+    const barHeight = highest ? item.total / highest * (base - margin.top) : 0;
+    const left = center - barWidth / 2;
+    const radius = Math.min(4, barHeight);
+    const group = svgElement("g", { class: "month-slot" });
+    group.append(svgElement("rect", { x: center - slot / 2, y: 0, width: slot, height: base, fill: "transparent" }));
+    if (barHeight) {
+      group.append(svgElement("path", {
+        class: "month-bar",
+        d: `M${left} ${base}V${base - barHeight + radius}q0 ${-radius} ${radius} ${-radius}h${barWidth - 2 * radius}q${radius} 0 ${radius} ${radius}V${base}Z`
+      }));
+    }
+    const label = new Intl.DateTimeFormat("tr-TR", { month: "short", timeZone: "UTC" }).format(new Date(`${item.month}-01`));
+    svg.append(svgElement("text", { x: center, y: height - 7, "text-anchor": "middle" }, slot < 30 ? label.slice(0, 1) : label));
+    if (index === highestIndex) {
+      const edge = Math.max(24, Math.min(center, width - 24));
+      svg.append(svgElement("text", { x: edge, y: base - barHeight - 6, "text-anchor": "middle" }, compactAmount(item.total)));
+    }
+    bindMarkTooltip(container, group, monthLabel(item.month), [[installmentCurrency.format(item.total), ""]], center);
+    svg.append(group);
+  });
+  if (!highest) hideChartTooltip(container);
+}
+
+function drawChanges(portfolio) {
+  const today = localDate();
+  const firstPriceDay = Object.keys(savingPriceDays).sort()[0] || today;
+  document.getElementById("savingChanges").replaceChildren(...[
+    ["Dünden beri", 1], ["Son 7 gün", 7], ["Son 30 gün", 30]
+  ].map(([label, days]) => {
+    const profit = profitSince(savings, savingPriceDays, shiftDate(today, -days), portfolio);
+    const wait = Math.round((Date.parse(shiftDate(firstPriceDay, days)) - Date.parse(today)) / 86400000);
+    return htmlElement("div", {}, [
+      htmlElement("span", { text: label }),
+      profit == null
+        ? htmlElement("span", { text: `${wait} gün sonra görünür` })
+        : htmlElement("strong", { className: `data-row-amount ${profitClass(profit)}`, text: formatProfit(profit, 0) })
+    ]);
+  }));
+}
+
+function renderSavingCharts(portfolio, owned) {
+  document.getElementById("savingCharts").hidden = portfolio.value <= 0;
+  drawSavingCharts = () => {
+    if (portfolio.value <= 0) return;
+    drawDonut(portfolio, owned);
+    drawValueLine(portfolio);
+    drawChanges(portfolio);
+    drawMonthlyPurchases();
+  };
+  if (document.getElementById("savingLine").clientWidth) drawSavingCharts();
+}
+
+function bindSavingCharts() {
+  document.getElementById("savingRange").addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    savingRange = button.dataset.range;
+    document.querySelectorAll("#savingRange button").forEach(item =>
+      item.setAttribute("aria-pressed", String(item === button)));
+    drawSavingCharts();
+  });
+  // Also fires when the page is opened, because a hidden chart has no width.
+  let width = 0;
+  new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width === width) return;
+    width = entry.contentRect.width;
+    if (width) drawSavingCharts();
+  }).observe(document.getElementById("savingLine"));
+}
