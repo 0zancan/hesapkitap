@@ -4,6 +4,8 @@ function renderReports() {
   const format = value => installmentCurrency.format(value);
   const input = document.getElementById("reportMonth");
   renderYear();
+  renderTrend();
+  renderWeekdays();
   // The last full month says more than the one that has just begun.
   if (!isValidMonth(input.value)) input.value = monthOffset(localMonth(), -1);
   const month = input.value;
@@ -19,6 +21,7 @@ function renderReports() {
   setMetric("reportSaved", report.saved, report.previous.saved);
   document.getElementById("reportLeft").classList.toggle("negative", report.left < 0);
   document.getElementById("reportTitle").textContent = longMonthLabel(month);
+  renderReportKinds(month);
 
   const sentences = [];
   if (report.isEmpty) sentences.push("Bu ay için kayıt yok.");
@@ -43,6 +46,78 @@ function renderReports() {
     <span class="data-row-meta">${escapeHtml(`${previousLabel}: ${format(row.previous)}`)}</span>
   </div>`).join("") || '<p class="empty-list">Karşılaştırılacak gider yok.</p>';
   document.getElementById("reportLegend").innerHTML = `<span><i></i>${escapeHtml(longMonthLabel(month))}</span><span><i class="previous"></i>${escapeHtml(previousLabel)}</span>`;
+}
+
+// Regular costs, installments, and the rest, which is the easiest part to change.
+function renderReportKinds(month) {
+  const format = value => installmentCurrency.format(value);
+  const ledger = currentLedger();
+  const kinds = expenseKinds(ledger, month);
+  const total = kinds.regular + kinds.installments + kinds.other;
+  const percent = value => Math.round(value / total * 100);
+  document.getElementById("reportKinds").innerHTML = total > 0 ? [
+    ["Düzenli", kinds.regular], ["Taksit", kinds.installments], ["Diğer", kinds.other]
+  ].map(([name, value]) => `<div><span>${name}</span><strong>${escapeHtml(format(value))}</strong><small>%${percent(value)}</small></div>`).join("") : "";
+  const largest = largestExpenses(ledger, month);
+  document.getElementById("largestPanel").hidden = largest.length === 0;
+  document.getElementById("largestList").innerHTML = largest.map(({ record, amount }) =>
+    `<li><span>${escapeHtml(record.description || "Gider")}</span><strong>${escapeHtml(format(amount))}</strong><small>%${percent(amount)}</small></li>`).join("");
+}
+
+function renderTrend() {
+  const select = document.getElementById("trendCategory");
+  if (!select.options.length) select.innerHTML = '<option value="all" selected></option>';
+  setSelectOptions(select, `<option value="all">Bütün giderler</option>${categoryOptions("Kategorisiz")}`, "all");
+  const months = categoryTrend(currentLedger(), categories, select.value, localDate());
+  const format = value => currency.format(value);
+  // This month is not over, so it is left out of the average.
+  const past = months.slice(0, -1);
+  const active = past.slice(Math.max(0, past.findIndex(item => item.total > 0)));
+  const hasPast = active.some(item => item.total > 0);
+  const average = hasPast ? active.reduce((total, item) => total + item.total, 0) / active.length : 0;
+  const current = months.at(-1).total;
+  document.getElementById("trendSummary").textContent = hasPast
+    ? `Aylık ortalaman ${format(average)}. Bu ay şimdiden ${format(current)}.`
+    : current > 0 ? `Bu ay ${format(current)}; karşılaştıracak geçmiş ay yok.` : "Son 12 ayda bu kategoride gider yok.";
+  drawTrendChart = () => drawMonthBars(document.getElementById("trendChart"), months, `${select.selectedOptions[0].textContent}, son 12 ay`);
+  drawTrendChart();
+}
+
+function renderWeekdays() {
+  const { weeks, averages } = weekdaySpending(transactions, localDate());
+  const largest = Math.max(...averages);
+  const names = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+  // Less than two weeks would only show which days happened to be busy.
+  document.getElementById("weekdayPanel").hidden = largest <= 0 || weeks < 2;
+  const format = value => currency.format(value);
+  document.getElementById("weekdaySummary").textContent =
+    `En çok ${names[averages.indexOf(largest)].toLocaleLowerCase("tr")} günleri harcıyorsun: ortalama ${format(largest)}.`;
+  document.getElementById("weekdayBars").innerHTML = averages.map((value, index) => `<div>
+    <span>${names[index]}</span>
+    <div class="category-bar"><span style="width: ${largest > 0 ? value / largest * 100 : 0}%"></span></div>
+    <strong>${escapeHtml(format(value))}</strong>
+  </div>`).join("");
+  document.getElementById("weekdayNote").textContent = `Son ${weeks} haftanın tek seferlik harcamaları; taksit, kredi ve düzenli giderler sayılmaz.`;
+}
+
+async function shareReport() {
+  const text = id => document.getElementById(id).textContent;
+  const message = [
+    `${text("reportTitle")} özeti`, text("reportSummary"),
+    `Gelir: ${text("reportIncome")}`, `Gider: ${text("reportExpenses")}`, `Artan: ${text("reportLeft")}`
+  ].join("\n");
+  try {
+    if (navigator.share) await navigator.share({ text: message });
+    else {
+      await navigator.clipboard.writeText(message);
+      showToast("Özet kopyalandı; istediğin yere yapıştır.");
+    }
+  } catch (error) {
+    // Closing the share menu is not a failure.
+    if (error.name === "AbortError") return;
+    console.error("HesapKitap share error:", error);
+    showToast("Özet paylaşılamadı.");
+  }
 }
 
 // Months of this year that have not come yet are left out.
@@ -93,6 +168,10 @@ function stepReportMonth(offset) {
 }
 
 function bindReportEvents() {
+  document.getElementById("trendCategory").addEventListener("change", renderTrend);
+  document.getElementById("shareReport").addEventListener("click", shareReport);
+  document.getElementById("printReport").addEventListener("click", () => window.print());
+  redrawOnResize("trendChart", () => drawTrendChart());
   document.getElementById("reportYear").addEventListener("change", renderYear);
   document.getElementById("reportMonth").addEventListener("change", renderReports);
   document.getElementById("reportPrevious").addEventListener("click", () => stepReportMonth(-1));

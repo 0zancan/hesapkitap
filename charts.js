@@ -8,6 +8,7 @@ const OTHER_COLOR = "var(--series-other)";
 let savingRange = "all";
 let drawSavingCharts = () => {};
 let drawForecastChart = () => {};
+let drawTrendChart = () => {};
 
 function svgElement(name, attributes = {}, text = "") {
   const element = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -321,17 +322,20 @@ function drawValueLine(portfolio) {
 }
 
 function drawMonthlyPurchases() {
-  const container = document.getElementById("savingMonths");
+  drawMonthBars(document.getElementById("savingMonths"), monthlyPurchases(savings, localDate()), "Son 12 ayın alışları");
+}
+
+// months: [{ month, total }]
+function drawMonthBars(container, months, label) {
   const width = container.clientWidth;
   if (!width) return;
-  const months = monthlyPurchases(savings, localDate());
   const height = 200;
   const margin = { top: 18, right: 4, bottom: 24, left: 4 };
   const highest = Math.max(...months.map(item => item.total));
   const slot = (width - margin.left - margin.right) / months.length;
   const barWidth = Math.min(24, slot - 6);
   const base = height - margin.bottom;
-  const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "group", "aria-label": "Son 12 ayın alışları" });
+  const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "group", "aria-label": label });
   svg.append(svgElement("line", { class: "grid-line", x1: margin.left, x2: width - margin.right, y1: base, y2: base }));
   container.replaceChildren(svg);
   const highestIndex = months.findIndex(item => highest > 0 && item.total === highest);
@@ -348,8 +352,8 @@ function drawMonthlyPurchases() {
         d: `M${left} ${base}V${base - barHeight + radius}q0 ${-radius} ${radius} ${-radius}h${barWidth - 2 * radius}q${radius} 0 ${radius} ${radius}V${base}Z`
       }));
     }
-    const label = new Intl.DateTimeFormat("tr-TR", { month: "short", timeZone: "UTC" }).format(new Date(`${item.month}-01`));
-    svg.append(svgElement("text", { x: center, y: height - 7, "text-anchor": "middle" }, slot < 30 ? label.slice(0, 1) : label));
+    const name = monthLabel(item.month);
+    svg.append(svgElement("text", { x: center, y: height - 7, "text-anchor": "middle" }, slot < 30 ? name.slice(0, 1) : name));
     if (index === highestIndex) {
       const edge = Math.max(24, Math.min(center, width - 24));
       svg.append(svgElement("text", { x: edge, y: base - barHeight - 6, "text-anchor": "middle" }, compactAmount(item.total)));

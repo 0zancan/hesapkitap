@@ -112,3 +112,32 @@ test("coming installments, the best card, and the savings pace", () => {
   assert.deepEqual(monthsToGoal([buy("2027-01-05", 300), buy("2027-02-05", 100, "sell"), buy("2027-03-02", 9999)], 350, "2027-03-10"), { months: 4, monthly: 100 });
   assert.equal(monthsToGoal([buy("2027-03-02", 5)], 10, "2027-03-10"), null);
 });
+
+const { categoryTrend, expenseKinds, largestExpenses, loanPayment, weekdaySpending } = require("../insights");
+
+test("report helpers", () => {
+  const ledger = {
+    transactions: [expense("2027-03-02", 50, "Market", { categoryId: "m" }), expense("2027-02-02", 300, "Telefon", { installments: 3 })],
+    recurringCosts: [{ id: "r", type: "expense", amount: 200, startMonth: "2027-03", description: "Kira" }],
+    plannedCosts: [{ id: "p", amount: 999, installments: 1, startMonth: "2027-03", description: "Plan" }]
+  };
+  assert.deepEqual(largestExpenses(ledger, "2027-03", 2).map(item => item.record.description), ["Kira", "Telefon"]);
+  assert.deepEqual(expenseKinds(ledger, "2027-03"), { regular: 200, installments: 100, other: 50 });
+  const trend = id => categoryTrend(ledger, [{ id: "m", name: "Market" }], id, "2027-03-10").slice(-2).map(item => item.total);
+  assert.deepEqual(trend("all"), [100, 350]);
+  assert.deepEqual(trend("m"), [0, 50]);
+});
+
+test("weekday averages", () => {
+  // Two Mondays and a Wednesday within ten days.
+  const { weeks, averages } = weekdaySpending([expense("2027-03-01", 10), expense("2027-03-08", 30), expense("2027-03-10", 4)], "2027-03-10");
+  assert.equal(weeks, 2);
+  assert.deepEqual(averages, [20, 0, 2, 0, 0, 0, 0]);
+});
+
+test("loan payment", () => {
+  assert.equal(loanPayment(1200, 0, 12), 100);
+  // 100,000 at 1% a month over 12 months.
+  assert.equal(loanPayment(100000, 1, 12).toFixed(2), "8884.88");
+  assert.equal(loanPayment(100000, 1, 12, 0.3).toFixed(2), loanPayment(100000, 1.3, 12).toFixed(2));
+});

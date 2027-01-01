@@ -58,6 +58,14 @@ Cards (`cards.js`) are in `settings/cards`. A transaction with a `cardId` is bud
 
 `reports.js` compares a month with the one before it. In the first week of a month the notifier sends the last month's report once per device (`lastReport`).
 
+The reports also show the largest expenses, regular costs against installments, a 12-month trend per category, and average spending per weekday. A report can be shared as text or printed.
+
+## Overview notes and lists
+
+`notifier/insights.js` holds the pure calculations behind the notes on the overview (negative month, category limits, unusual amounts, duplicates, ending installments), the spending pace, the tightest day of the month, and the reports. `overview.js` draws them; which sections are shown is kept on the device. `records.js` has the record list with its filters, totals, and bulk actions. `recurring.js` stops regular costs and turns plans into expenses.
+
+`refresh.js` reloads the data when the app is opened again after five minutes. `tools.js` has the loan, gold and currency, and bill-splitting calculators; nothing entered there is saved.
+
 ## Privacy
 
 `privacy.js` hides amounts and locks the app with the device's screen lock (WebAuthn platform authenticator). Format amounts with `currency` or `installmentCurrency`, never with a separate `Intl.NumberFormat`, so they can be hidden. The lock only covers the screen of this device.

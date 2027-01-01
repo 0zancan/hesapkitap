@@ -8,12 +8,12 @@
   --green: #2d7654;
   --green-dark: #205e41;
   --green-soft: #e8f1eb;
-  --red: #bd6258;
+  --red: #b54a42;
   --red-soft: #f8ece9;
   --gold: #d89c43;
   --gold-soft: #f8f0df;
   --field: #fff;
-  --faint: #69756d;
+  --faint: #626d66;
   --line-soft: #eef0ec;
   --green-line: #cfe0d4;
   --green-soft-hover: #dcebe1;
@@ -571,6 +571,22 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .55; }
 .debt-list-heading { margin-top: 16px; }
 .best-card { margin: 0 0 12px; border-color: var(--green-line); background: var(--green-soft); color: var(--ink); }
 .card-statements { margin: 8px 0 0; }
+.report-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.report-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.report-kinds div { display: grid; gap: 2px; padding: 11px 13px; border: 1px solid var(--line-soft); border-radius: 11px; }
+.report-kinds span, .report-kinds small { color: var(--muted); font-size: 12px; }
+.report-kinds strong { font-size: 15px; letter-spacing: -.02em; }
+#weekdayBars > div { grid-template-columns: 78px minmax(0, 1fr) auto; }
+.tool-form { margin-top: 14px; }
+.tool-result { margin: 14px 0 0; font-family: Manrope, sans-serif; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+#loanPaymentValue { font-size: 20px; }
+.convert-row { display: grid; grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); align-items: end; gap: 8px; }
+.convert-row .table-action { min-height: 42px; font-size: 18px; }
+.help-section h2 { margin: 0 0 8px; font-family: Manrope, sans-serif; font-size: 17px; letter-spacing: -.03em; }
+.help-section details { border-top: 1px solid var(--line-soft); }
+.help-section summary { padding: 13px 2px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.help-section p { margin: 0 2px 14px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.help-section a { color: var(--green-dark); font-weight: 700; white-space: nowrap; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 12px; }
 .cost-realized-checkbox { margin-top: 7px; }
@@ -679,6 +695,10 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .55; }
   .transactions-table [data-select-record] { margin-right: 0; }
   #plannedList .data-row, #endedRecurringList .data-row { flex-wrap: wrap; }
   #plannedList .data-row-main, #endedRecurringList .data-row-main { flex: 1 0 100%; }
+  #debtList .holding-details { flex-wrap: wrap; }
+  #debtList .debt-actions { margin-left: auto; }
+  .report-kinds div { padding: 10px; }
+  .report-kinds strong { font-size: 13px; }
   .saving-row { flex-wrap: wrap; }
   .saving-row .data-row-main { flex: 1 0 100%; }
   .saving-filters { grid-template-columns: 1fr 1fr; }
@@ -703,4 +723,13 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .55; }
   .sharing-lists { grid-template-columns: 1fr; gap: 14px; }
   .member-access-controls { width: 100%; justify-content: space-between; }
   .member-role-select { flex: 1; }
+}
+
+@media print {
+  :root, :root[data-theme="dark"] { color-scheme: light; --ink: #1d2923; --muted: #55605a; --faint: #55605a; --line: #cfd6d1; --line-soft: #e3e8e4; --paper: #fff; --card: #fff; --field: #fff; --green: #2d7654; --red: #b9473c; --gold: #d99d45; --series-none: #c3cac5; }
+  .topbar, .tab-bar, .menu-backdrop, .quick-add-button, .toast, button, .report-picker { display: none !important; }
+  .app-shell { padding: 0; }
+  .dashboard { width: 100%; padding: 0; }
+  .panel { break-inside: avoid; }
+  .category-bar, .category-bar span, .year-bar span, .report-legend i { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

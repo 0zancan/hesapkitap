@@ -153,8 +153,51 @@ function monthsToGoal(savings, missing, today) {
   return added > 0 ? { months: Math.max(1, Math.ceil(missing / added)), monthly: added } : null;
 }
 
+// The largest single payments of a month. Planned costs count only once they are marked paid.
+function largestExpenses(ledger, month, count = 5) {
+  return monthPayments(ledger, month).filter(item => !item.isIncome && (item.kind !== "plannedCosts" || item.paid))
+    .sort((a, b) => b.amount - a.amount).slice(0, count);
+}
+
+// How much of a month's spending was already decided: regular costs and installments.
+function expenseKinds(ledger, month) {
+  const kinds = { regular: 0, installments: 0, other: 0 };
+  largestExpenses(ledger, month, Infinity).forEach(({ kind, record, amount }) => {
+    kinds[kind === "recurringCosts" ? "regular" : Number(record.installments) > 1 ? "installments" : "other"] += amount;
+  });
+  return kinds;
+}
+
+// Average everyday spending per weekday, Monday first, over the last 12 weeks or since the first record.
+function weekdaySpending(transactions, today) {
+  const start = new Date(Date.parse(today) - 83 * 86400000).toISOString().slice(0, 10);
+  const recent = transactions.filter(item => isEverydayExpense(item) && item.date >= start && item.date <= today);
+  const first = recent.reduce((date, item) => item.date < date ? item.date : date, today);
+  const weeks = Math.ceil((daysUntil(today, first) + 1) / 7);
+  const totals = Array(7).fill(0);
+  recent.forEach(item => { totals[(new Date(item.date).getUTCDay() + 6) % 7] += Number(item.amount) || 0; });
+  return { weeks, averages: totals.map(total => total / weeks) };
+}
+
+// Spending in one category over the last 12 months, this month included. "all" adds up everything.
+function categoryTrend(ledger, categories, categoryId, today) {
+  return Array.from({ length: 12 }, (_, index) => {
+    const month = monthOffset(today.slice(0, 7), index - 11);
+    const paid = { ...ledger, plannedCosts: ledger.plannedCosts.filter(cost => isCostRealizedForMonth(cost, month)) };
+    const rows = summarizeCategories(paid, categories, month).filter(row => categoryId === "all" || row.id === categoryId);
+    return { month, total: rows.reduce((total, row) => total + row.spent, 0) };
+  });
+}
+
+// Equal monthly payment of a loan. "rate" is the monthly interest in percent, "tax" a share of it.
+function loanPayment(amount, rate, months, tax = 0) {
+  const monthly = rate / 100 * (1 + tax);
+  return monthly > 0 ? amount * monthly / (1 - (1 + monthly) ** -months) : amount / months;
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
+    largestExpenses, expenseKinds, weekdaySpending, categoryTrend, loanPayment,
     earliestAffordableMonth, lowestCashDay, upcomingInstallments, bestCardToday, monthsToGoal,
     isEverydayExpense, spendingPace, findLimitRisks, findDuplicates, findUnusualExpenses, findEndingDebts
   };

@@ -35,10 +35,15 @@ function readStoredMarketPrices() {
   }
 }
 
+// Pages that show gold or currency prices even to someone without savings.
+function needsMarketPrices() {
+  return ["#tools", "#debts"].includes(location.hash);
+}
+
 async function refreshMarketPrices({ force = false } = {}) {
   const now = Date.now();
   if (marketStatus === "loading") return;
-  if (!priceAlarms.length && !savings.some(record => savingAsset(record.assetId).symbol)) return;
+  if (!needsMarketPrices() && !priceAlarms.length && !savings.some(record => savingAsset(record.assetId).symbol)) return;
   if (!force && (now - marketFetchedAt < MARKET_REFRESH_MS || now - marketAttemptedAt < MARKET_RETRY_MS)) return;
   marketAttemptedAt = now;
   marketStatus = "loading";
@@ -59,6 +64,7 @@ async function refreshMarketPrices({ force = false } = {}) {
   }
   renderSavings();
   renderDebts();
+  renderConverter();
 }
 
 function formatMarketTime(updatedAt) {

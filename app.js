@@ -268,6 +268,7 @@ async function loadUserData({ applyStartMonth = false } = {}) {
     applyStartMonthPreference(isValidMonth(savedMonth) ? savedMonth : localMonth());
     renderStartMonthPreference(savedMonth);
   }
+  markLoaded();
   render();
 }
 
@@ -898,7 +899,7 @@ function renderSimpleList(elementId, entries, kind) {
     const installments = Math.max(1, Number(item.installments) || 1);
     const detail = (categoryName(item) ? `${categoryName(item)} · ` : "") + (kind === "recurringCosts"
       ? recurringDetail(item)
-      : `${installments} taksit · ${item.startMonth || ""}`);
+      : `${installments > 1 ? `${installments} taksit` : "Tek ödeme"} · ${item.startMonth ? longMonthLabel(item.startMonth) : ""}`);
     return `<div class="data-row">
       <div class="data-row-main">
         <div class="data-row-title">${escapeHtml(item.description || "Harcama")}</div>
@@ -908,7 +909,7 @@ function renderSimpleList(elementId, entries, kind) {
           <span>${escapeHtml(monthLabel(month, true))} ${isIncome ? "yattı" : "ödendi"}</span>
         </label>` : ""}
       </div>
-      <span class="data-row-amount ${isIncome ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(kind === "recurringCosts" ? amount : amount / installments))}<small>${kind === "recurringCosts" ? "/ay" : "/taksit"}</small>${kind === "recurringCosts" && !isIncome ? `<small class="yearly">yılda ${escapeHtml(currency.format(amount * 12))}</small>` : ""}</span>
+      <span class="data-row-amount ${isIncome ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(kind === "recurringCosts" ? amount : amount / installments))}<small>${kind === "recurringCosts" ? "/ay" : installments > 1 ? "/taksit" : ""}</small>${kind === "recurringCosts" && !isIncome ? `<small class="yearly">yılda ${escapeHtml(currency.format(amount * 12))}</small>` : ""}</span>
       ${canEditWorkspace() ? `<div class="row-actions">
         <button class="table-action" type="button" data-edit-collection="${kind}" data-id="${escapeHtml(item.id)}">Düzenle</button>
         ${simpleListActions(kind, item)}
@@ -2233,7 +2234,7 @@ function bindMenuEvents() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings", "reports", "cards", "calendar"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings", "reports", "cards", "calendar", "tools", "help"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -2243,6 +2244,8 @@ function updatePageView() {
     if (link.dataset.viewLink === activeView) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
+  // Charts can only be drawn once their page is visible, and some pages need today's prices.
+  if (currentUser && needsMarketPrices()) refreshMarketPrices();
 }
 
 function configureFirebase() {
@@ -2325,6 +2328,8 @@ bindPlanningEvents();
 bindQuickAddEvents();
 bindRecordEvents();
 bindRecurringEvents();
+bindToolEvents();
+bindRefreshEvents();
 bindOverviewEvents();
 setupInstall();
 configureFirebase();
