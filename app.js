@@ -12,12 +12,12 @@ const toast = document.getElementById("toast");
 const monthInput = document.getElementById("startMonth");
 const compactLayout = window.matchMedia("(max-width: 600px)");
 const localPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-const currency = new Intl.NumberFormat("tr-TR", {
+const currency = Privacy.amountFormat({
   style: "currency",
   currency: "TRY",
   maximumFractionDigits: 0
 });
-const installmentCurrency = new Intl.NumberFormat("tr-TR", {
+const installmentCurrency = Privacy.amountFormat({
   style: "currency",
   currency: "TRY",
   maximumFractionDigits: 2
@@ -544,7 +544,7 @@ function matchesSearch(item, words) {
   const amounts = [amount, amount / Math.max(1, Number(item.installments) || 1)];
   const text = normalizeText([
     item.description, transactionTags(item), item.date,
-    ...amounts.flatMap(value => [installmentCurrency.format(value), installmentCurrency.format(value).replaceAll(".", "")])
+    ...amounts.flatMap(value => [installmentCurrency.plain(value), installmentCurrency.plain(value).replaceAll(".", "")])
   ].join(" "));
   return words.every(word => text.includes(word));
 }

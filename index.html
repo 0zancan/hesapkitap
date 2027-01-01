@@ -12,8 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=28"></script>
-    <link rel="stylesheet" href="styles.css?v=28" />
+    <script src="theme.js?v=29"></script>
+    <script src="privacy.js?v=29"></script>
+    <link rel="stylesheet" href="styles.css?v=29" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -56,6 +57,7 @@
           </label>
           <span id="accountLabel" class="account-label"></span>
           <button id="installButton" class="quiet-button install-button" type="button" hidden>Uygulamayı yükle</button>
+          <button id="amountsButton" class="quiet-button theme-button eye-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/><path class="strike" d="M4 4l16 16"/></svg></button>
           <button id="themeButton" class="quiet-button theme-button" type="button"></button>
           <button id="signOutButton" class="quiet-button" type="button">Çıkış yap</button>
         </div>
@@ -609,8 +611,14 @@
           <div>
             <p class="eyebrow">YEDEK VE GÜVENLİK</p>
             <h1>Ayarlar</h1>
-            <p class="subheading">Kayıtlarını yedekle, gerektiğinde geri yükle.</p>
+            <p class="subheading">Uygulamayı kilitle, kayıtlarını yedekle, gerektiğinde geri yükle.</p>
           </div>
+        </section>
+        <section class="panel form-page-panel savings-section settings-section">
+          <div class="section-heading"><div><p class="eyebrow">UYGULAMA KİLİDİ</p><h2>Parmak iziyle aç</h2></div></div>
+          <p class="sharing-intro">Telefonunu birine verdiğinde uygulamana bakamasın. Yalnızca tutarları gizlemek için üstteki göz düğmesi yeterli.</p>
+          <button id="lockButton" class="secondary-button" type="button">Uygulamayı kilitle</button>
+          <p id="lockStatus" class="monthly-cash-note"></p>
         </section>
         <section class="panel form-page-panel savings-section settings-section">
           <div class="section-heading"><div><p class="eyebrow">YEDEKLEME</p><h2>Yedek al</h2></div></div>
@@ -713,6 +721,14 @@
       <button id="quickAddButton" class="quick-add-button" type="button" aria-label="Hızlı gider ekle" hidden>+</button>
     </div>
 
+    <section id="lockScreen" class="lock-screen" aria-labelledby="lockTitle">
+      <span class="brand-mark">H</span>
+      <h2 id="lockTitle">HesapKitap kilitli</h2>
+      <p id="lockMessage" role="status"></p>
+      <button id="unlockButton" class="primary-button" type="button">Kilidi aç</button>
+      <button id="lockSignOut" class="cancel-edit-button" type="button">Açılmıyor mu? Çıkış yap</button>
+    </section>
+
     <dialog id="quickAdd" class="quick-add" aria-labelledby="quickTitle">
       <form id="quickForm" class="entry-form" novalidate>
         <div class="section-heading"><h2 id="quickTitle">Hızlı gider</h2><button id="quickClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
@@ -736,16 +752,16 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=28"></script>
-    <script src="notifier/portfolio.js?v=28"></script>
-    <script src="charts.js?v=28"></script>
-    <script src="debts.js?v=28"></script>
-    <script src="backup.js?v=28"></script>
-    <script src="alarms.js?v=28"></script>
-    <script src="reports.js?v=28"></script>
-    <script src="cards.js?v=28"></script>
-    <script src="quick-add.js?v=28"></script>
-    <script src="savings.js?v=28"></script>
-    <script src="app.js?v=28"></script>
+    <script src="notifier/finance.js?v=29"></script>
+    <script src="notifier/portfolio.js?v=29"></script>
+    <script src="charts.js?v=29"></script>
+    <script src="debts.js?v=29"></script>
+    <script src="backup.js?v=29"></script>
+    <script src="alarms.js?v=29"></script>
+    <script src="reports.js?v=29"></script>
+    <script src="cards.js?v=29"></script>
+    <script src="quick-add.js?v=29"></script>
+    <script src="savings.js?v=29"></script>
+    <script src="app.js?v=29"></script>
   </body>
 </html>

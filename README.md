@@ -52,6 +52,10 @@ Cards (`cards.js`) are in `settings/cards`. A transaction with a `cardId` is bud
 
 `reports.js` compares a month with the one before it. In the first week of a month the notifier sends the last month's report once per device (`lastReport`).
 
+## Privacy
+
+`privacy.js` hides amounts and locks the app with the device's screen lock (WebAuthn platform authenticator). Format amounts with `currency` or `installmentCurrency`, never with a separate `Intl.NumberFormat`, so they can be hidden. The lock only covers the screen of this device.
+
 ## Backup
 
 The settings page (`backup.js`) downloads every collection of the active workspace as JSON and can add back missing records or return the workspace to the backup. Add new collections to `BACKUP_COLLECTIONS`. The CSV lists are for spreadsheets only.

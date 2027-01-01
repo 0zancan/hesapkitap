@@ -130,6 +130,7 @@ function savingAsset(id) {
 }
 
 function formatQuantity(quantity, unit) {
+  if (Privacy.isHidden()) return `••• ${unit}`.trim();
   return `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 8 }).format(quantity)} ${unit}`.trim();
 }
 

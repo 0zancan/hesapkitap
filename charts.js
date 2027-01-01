@@ -24,6 +24,7 @@ function htmlElement(name, { className = "", text = "" } = {}, children = []) {
 }
 
 function compactAmount(value) {
+  if (Privacy.isHidden()) return "₺•••";
   const amount = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 }).format(Math.abs(value));
   return `${value < 0 ? "-" : ""}₺${amount}`;
 }
