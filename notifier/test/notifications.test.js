@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { buildNotifications, notifyAllDevices, sendTestToAllDevices, todayInIstanbul } = require("../notifications");
+const { buildLimitAlerts, buildNotifications, notifyAllDevices, sendTestToAllDevices, todayInIstanbul } = require("../notifications");
 
 const all = { payments: true, income: true, weekly: true, daysBefore: 3 };
 const ledger = overrides => ({
@@ -45,6 +45,24 @@ test("weekly summary runs on Mondays with late payments and the first negative m
   assert.deepEqual(buildNotifications(data, all, "2027-03-16"), []);
 });
 
+test("limits are announced once at 80% and once at 100%", () => {
+  const categories = [{ id: "m", name: "Market", limit: 1000 }, { id: "x", name: "Limitsiz", limit: null }];
+  const spend = (amount, extra) => ledger({ transactions: [
+    { type: "expense", amount, budgetMonth: "2027-03", categoryId: "m" },
+    { type: "income", amount: 9999, budgetMonth: "2027-03", categoryId: "m" },
+    { type: "expense", amount: 9999, budgetMonth: "2027-03", categoryId: "x", ...extra }
+  ] });
+  const check = (amount, sent, today = "2027-03-10") => buildLimitAlerts(spend(amount), categories, sent, today);
+  assert.deepEqual(check(799).notifications, []);
+  const first = check(800);
+  assert.equal(first.notifications[0].body, "Market: ₺800 / ₺1.000 (%80)");
+  assert.deepEqual(check(950, first.limitAlerts).notifications, []);
+  const second = check(1200, first.limitAlerts);
+  assert.equal(second.notifications[0].body, "Market: ₺1.200 / ₺1.000 (%120)");
+  assert.deepEqual(check(1500, second.limitAlerts).notifications, []);
+  assert.equal(check(1500, { month: "2027-02", levels: { m: 100 } }).notifications.length, 1);
+});
+
 test("the day is taken from Istanbul", () => {
   assert.equal(todayInIstanbul(new Date("2027-03-10T22:30:00Z")), "2027-03-11");
 });
@@ -69,7 +87,8 @@ test("sending checks membership, removes dead tokens, and survives failures", as
     }),
     doc: path => {
       const index = path.lastIndexOf("/");
-      return { get: async () => ({ exists: Boolean(store[path.slice(0, index)]?.[path.slice(index + 1)]) }) };
+      const data = store[path.slice(0, index)]?.[path.slice(index + 1)];
+      return { get: async () => ({ exists: Boolean(data), data: () => data }) };
     }
   };
   const sent = [];

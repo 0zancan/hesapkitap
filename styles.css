@@ -197,6 +197,18 @@ h1, h2, h3, p { margin-top: 0; }
 .overdue-list { max-height: 260px; overflow-y: auto; }
 .overdue-list .data-row-main { flex: 1; }
 #recurringList .data-row-meta { line-height: 1.5; }
+.category-panel { margin-bottom: 16px; }
+.category-link { display: inline-flex; align-items: center; text-decoration: none; }
+.category-row { display: grid; gap: 7px; padding: 10px; border: 1px solid #f0f1ee; border-radius: 9px; }
+.category-row-head { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; font-weight: 700; }
+.category-bar { height: 6px; overflow: hidden; border-radius: 6px; background: #eef0ec; }
+.category-bar span { display: block; height: 100%; border-radius: 6px; background: var(--green); }
+.category-bar.near span { background: var(--gold); }
+.category-bar.over span { background: var(--red); }
+.category-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; padding: 10px; border: 1px solid #f0f1ee; border-radius: 9px; }
+.category-edit-row .row-actions { padding-bottom: 7px; }
+.uncategorized-panel { margin-top: 16px; }
+.uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 11px; }
 .cost-realized-checkbox { margin-top: 7px; }
 .empty-list { padding: 16px 10px; color: #9aa39d; font-size: 11px; text-align: center; }
 .side-stack { display: grid; gap: 16px; }
@@ -212,7 +224,7 @@ h1, h2, h3, p { margin-top: 0; }
   .workspace-grid { grid-template-columns: 1fr; }
   .side-stack { grid-template-columns: 1fr 1fr; align-items: start; }
 }
-@media (max-width: 1480px) {
+@media (max-width: 1700px) {
   .topbar { height: auto; flex-wrap: wrap; gap: 9px 16px; padding-top: 12px; padding-bottom: 12px; }
   .app-nav { width: 100%; justify-content: flex-start; margin: 0; order: 3; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .app-nav::-webkit-scrollbar { display: none; }
@@ -268,6 +280,8 @@ h1, h2, h3, p { margin-top: 0; }
   .form-reset-button, .secondary-button, .primary-button { min-height: 44px; }
   #recurringList .data-row { flex-wrap: wrap; }
   #recurringList .data-row-main { flex: 1 0 100%; }
+  .category-edit-row { grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); }
+  .category-edit-row .row-actions { grid-column: 1 / -1; justify-content: flex-end; padding-bottom: 0; }
   .forecast-table { min-width: 0; }
   .forecast-table th, .forecast-table td { padding: 10px 2px; font-size: 10px; letter-spacing: -.02em; }
   .forecast-table th { font-size: 9px; }

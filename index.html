@@ -12,7 +12,7 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <link rel="stylesheet" href="styles.css?v=17" />
+    <link rel="stylesheet" href="styles.css?v=18" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -39,6 +39,7 @@
           <a href="#recurring" data-view-link="recurring">Düzenli gelir/gider</a>
           <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
           <a href="#percentage" data-view-link="percentage">YüzdeHesap</a>
+          <a href="#categories" data-view-link="categories">Kategoriler</a>
           <a href="#sharing" data-view-link="sharing">Hesap paylaşımı</a>
           <a href="#notifications" data-view-link="notifications">Bildirimler</a>
         </nav>
@@ -136,6 +137,14 @@
           </div>
         </section>
 
+        <section id="categoryPanel" class="panel category-panel" hidden>
+          <div class="section-heading">
+            <div><p class="eyebrow">KATEGORİLER</p><h2><span id="categoryMonth"></span> giderleri</h2></div>
+            <a class="table-action category-link" href="#categories">Düzenle</a>
+          </div>
+          <div id="categorySummary" class="data-list compact-list"></div>
+        </section>
+
         <section class="panel transactions-panel">
           <div class="section-heading">
             <div><p class="eyebrow">HAREKETLER</p><h2>Tüm işlemler</h2></div>
@@ -146,6 +155,10 @@
               <select id="transactionMonthFilter" aria-label="İşlemleri bütçe ayına göre filtrele">
                 <option value="all">Tüm aylar</option>
               </select>
+            </label>
+            <label class="transaction-month-filter">
+              <span>Kategori</span>
+              <select id="transactionCategoryFilter" aria-label="İşlemleri kategoriye göre filtrele"></select>
             </label>
             <label class="hide-realized-filter">
               <input id="hideRealizedTransactions" type="checkbox" />
@@ -179,6 +192,7 @@
               <small class="input-help">Örneğin 31 Aralık'ta yatan maaş Ocak borçlarını karşılıyorsa burada Ocak'ı seç.</small>
             </label>
             <label class="input-field"><span>Açıklama</span><input id="transactionDescription" maxlength="100" placeholder="Örn. Maaş, market, fatura" required /></label>
+            <label id="transactionCategoryField" class="input-field"><span>Kategori (isteğe bağlı)</span><select id="transactionCategory" data-category-select></select></label>
             <div class="form-row transaction-amount-row">
               <label class="input-field"><span id="transactionAmountLabel">Tutar (₺)</span><input id="transactionAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
               <label id="transactionInstallmentsField" class="input-field"><span>Taksit sayısı</span><input id="transactionInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
@@ -216,6 +230,7 @@
           <form id="recurringForm" class="entry-form compact-form">
             <label class="input-field"><span>Tür</span><select id="recurringType"><option value="expense">Gider</option><option value="income">Gelir</option></select></label>
             <label class="input-field"><span>Açıklama</span><input id="recurringDescription" maxlength="100" placeholder="Örn. Maaş, kira, internet" required /></label>
+            <label id="recurringCategoryField" class="input-field"><span>Kategori (isteğe bağlı)</span><select id="recurringCategory" data-category-select></select></label>
             <div class="form-row">
               <label class="input-field"><span>Aylık tutar (₺)</span><input id="recurringAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
               <label class="input-field"><span>Ayın kaçında? (isteğe bağlı)</span><input id="recurringPayDay" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Örn. 5" /></label>
@@ -249,6 +264,7 @@
           <div class="section-heading"><div><p class="eyebrow">YENİ PLAN</p><h2>Planlanan harcama ekle</h2></div></div>
           <form id="plannedForm" class="entry-form compact-form">
             <label class="input-field"><span>Açıklama</span><input id="plannedDescription" maxlength="100" placeholder="Örn. Tatil, elektronik" required /></label>
+            <label id="plannedCategoryField" class="input-field"><span>Kategori (isteğe bağlı)</span><select id="plannedCategory" data-category-select></select></label>
             <div class="form-row">
               <label class="input-field"><span id="plannedAmountLabel">Toplam tutar (₺)</span><input id="plannedAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
               <label class="input-field"><span>Taksit</span><input id="plannedInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
@@ -267,6 +283,32 @@
             <button id="cancelPlannedEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
           </form>
           <div id="plannedList" class="data-list compact-list"></div>
+        </section>
+      </main>
+
+      <main id="categoriesView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">GİDER GRUPLARI</p>
+            <h1>Kategoriler</h1>
+            <p class="subheading">Giderlerini grupla, istersen aylık limit koy.</p>
+          </div>
+        </section>
+        <section class="panel form-panel form-page-panel">
+          <div class="section-heading"><div><p class="eyebrow">YENİ KATEGORİ</p><h2>Kategori ekle</h2></div></div>
+          <form id="categoryForm" class="entry-form compact-form">
+            <div class="form-row">
+              <label class="input-field"><span>Ad</span><input id="categoryName" maxlength="40" placeholder="Örn. Market" required /></label>
+              <label class="input-field"><span>Aylık limit (isteğe bağlı)</span><input id="categoryLimit" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Limitsiz" /></label>
+            </div>
+            <button class="secondary-button" type="submit">Kategori ekle</button>
+          </form>
+          <div id="categoryList" class="data-list"></div>
+        </section>
+        <section id="uncategorizedPanel" class="panel form-page-panel uncategorized-panel" hidden>
+          <div class="section-heading"><div><p class="eyebrow">KATEGORİSİZ</p><h2>Kategorisi olmayan giderler</h2></div></div>
+          <p class="monthly-cash-note">Aynı açıklamalı kayıtlar birlikte gösterilir; kategori seçince hepsine birden uygulanır.</p>
+          <div id="uncategorizedList" class="data-list compact-list"></div>
         </section>
       </main>
 
@@ -344,6 +386,7 @@
             </label>
             <label class="hide-realized-filter"><input id="notifyIncome" type="checkbox" checked /><span>Gelir günü</span></label>
             <label class="hide-realized-filter"><input id="notifyWeekly" type="checkbox" checked /><span>Pazartesi özeti: geciken ödemeler ve eksiye düşecek ay</span></label>
+            <label class="hide-realized-filter"><input id="notifyLimits" type="checkbox" checked /><span>Kategori limiti %80'e ulaşınca ve dolunca</span></label>
             <button id="saveNotificationsButton" class="primary-button" type="submit">Bu cihazda bildirimleri aç</button>
             <button id="testNotificationButton" class="secondary-button" type="button" hidden>Örnek bildirim göster</button>
             <button id="disableNotificationsButton" class="form-reset-button" type="button" hidden>Bu cihazda kapat</button>
@@ -399,7 +442,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=17"></script>
-    <script src="app.js?v=17"></script>
+    <script src="notifier/finance.js?v=18"></script>
+    <script src="app.js?v=18"></script>
   </body>
 </html>

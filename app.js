@@ -34,6 +34,9 @@ let recurringCosts = [];
 let plannedCosts = [];
 let percentageCalculations = [];
 let monthlyCashByMonth = {};
+let categories = DEFAULT_CATEGORIES;
+// Saving replaces the whole list, so it is refused when the current one could not be loaded.
+let categoriesLoaded = false;
 const monthlyCashStatuses = new Map();
 const monthlyCashSaveTimers = new Map();
 const monthlyCashWriteQueues = new Map();
@@ -181,17 +184,26 @@ async function loadUserData({ applyStartMonth = false } = {}) {
         "Aylık nakit için Firestore kurallarının güncellenmesi gerekiyor.",
         "Aylık nakit bilgisi yüklenemedi. Bağlantını kontrol edip tekrar dene."
       ),
-      applyStartMonth ? fetchStartMonthPreference(ownerUid) : null
+      applyStartMonth ? fetchStartMonthPreference(ownerUid) : null,
+      optional(
+        userCollection(ownerUid, "settings").doc("categories").get()
+          .then(snapshot => snapshot.exists ? snapshot.data().items : DEFAULT_CATEGORIES),
+        "categories",
+        "Kategoriler için Firestore kurallarının güncellenmesi gerekiyor.",
+        "Kategoriler yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
+      )
     ]);
   } catch (error) {
     if (isStale()) return;
     throw error;
   }
   if (isStale()) return;
-  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth] = loaded;
+  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories] = loaded;
   transactions = loadedTransactions;
   recurringCosts = loadedRecurring;
   plannedCosts = loadedPlanned;
+  categoriesLoaded = Boolean(loadedCategories);
+  if (loadedCategories) categories = loadedCategories;
   if (!localPreview) {
     percentageCalculations = loadedPercentages || [];
     monthlyCashByMonth = Object.fromEntries((loadedCash || [])
@@ -285,7 +297,7 @@ function updateWorkspaceAccess() {
     control.disabled = localPreview || Boolean(sharingError);
   });
 
-  document.querySelectorAll("#transactionsView .entry-form, #recurringView .entry-form, #plannedView .entry-form, #percentageView .entry-form").forEach(form => {
+  document.querySelectorAll("#transactionsView .entry-form, #recurringView .entry-form, #plannedView .entry-form, #percentageView .entry-form, #categoriesView .entry-form").forEach(form => {
     Array.from(form.elements).forEach(control => {
       control.disabled = !canEdit;
     });
@@ -497,11 +509,14 @@ function renderTransactions() {
   const list = document.getElementById("transactionList");
   renderTransactionMonthOptions();
   const selectedMonth = document.getElementById("transactionMonthFilter").value;
+  const category = document.getElementById("transactionCategoryFilter").value;
   const hideRealized = document.getElementById("hideRealizedTransactions").checked;
   const visibleTransactions = transactions
     .filter(item => selectedMonth === "all" || (item.type === "expense"
       ? transactionInstallmentMonths(item).includes(selectedMonth)
       : transactionBudgetMonth(item) === selectedMonth))
+    .filter(item => category === "all"
+      || (item.type !== "income" && (findCategory(item)?.id || "") === category))
     .filter(item => !hideRealized || (selectedMonth === "all"
       ? !isTransactionFullyRealized(item)
       : !isTransactionRealizedForMonth(item, selectedMonth)))
@@ -532,7 +547,7 @@ function renderTransactions() {
       <tr>
         <td data-label="Tür"><span class="transaction-type ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "Gelir" : "Gider"}</span></td>
         <td data-label="Tarih / bütçe">${escapeHtml(item.date || "")}<span class="transaction-detail">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
-        <td data-label="Açıklama">${escapeHtml(item.description || "Hareket")}</td>
+        <td data-label="Açıklama"><div>${escapeHtml(item.description || "Hareket")}${categoryName(item) ? `<span class="transaction-detail">${escapeHtml(categoryName(item))}</span>` : ""}</div></td>
         <td data-label="Tutar" class="numeric-cell amount-cell ${item.type === "income" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))}${installmentDetail}</td>
         <td data-label="Taksit" class="numeric-cell">${item.type === "expense" ? installments : "—"}</td>
         <td data-label="Gerçekleşti">${realizedControl}</td>
@@ -585,6 +600,24 @@ function renderUpcoming() {
     : '<p class="empty-list">Önümüzdeki 30 günde bekleyen ödeme veya gelir yok.</p>';
 }
 
+// entries: [{ kind, record, data }]
+async function updateRecords(entries) {
+  const ownerUid = activeWorkspaceUid;
+  // Firestore accepts at most 500 writes in one batch.
+  for (let index = 0; index < entries.length; index += 400) {
+    const chunk = entries.slice(index, index + 400);
+    if (!localPreview) {
+      const batch = db.batch();
+      chunk.forEach(({ kind, record, data }) => batch.update(userCollection(ownerUid, kind).doc(record.id), {
+        ...data,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }));
+      await batch.commit();
+    }
+    chunk.forEach(({ record, data }) => Object.assign(record, data));
+  }
+}
+
 async function payAllOverdue() {
   if (!canEditWorkspace()) return;
   const overdue = overdueExpenses();
@@ -611,20 +644,7 @@ async function payAllOverdue() {
   const button = document.getElementById("payAllOverdueButton");
   button.disabled = true;
   try {
-    const ownerUid = activeWorkspaceUid;
-    // Firestore accepts at most 500 writes in one batch.
-    for (let index = 0; index < entries.length; index += 400) {
-      const chunk = entries.slice(index, index + 400);
-      if (!localPreview) {
-        const batch = db.batch();
-        chunk.forEach(({ kind, record, data }) => batch.update(userCollection(ownerUid, kind).doc(record.id), {
-          ...data,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }));
-        await batch.commit();
-      }
-      chunk.forEach(({ record, data }) => Object.assign(record, data));
-    }
+    await updateRecords(entries);
     showToast("Geciken ödemeler ödendi olarak işaretlendi.");
   } catch (error) {
     console.error("HesapKitap overdue update error:", error);
@@ -633,6 +653,216 @@ async function payAllOverdue() {
     button.disabled = false;
     render();
   }
+}
+
+function findCategory(record) {
+  return categories.find(item => item.id === record.categoryId);
+}
+
+function categoryName(record) {
+  return record.type === "income" ? "" : findCategory(record)?.name || "";
+}
+
+function normalizeText(text) {
+  return String(text || "").trim().toLocaleLowerCase("tr");
+}
+
+function categoryOptions(emptyLabel) {
+  return `<option value="">${emptyLabel}</option>${categories.map(item =>
+    `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`
+  ).join("")}`;
+}
+
+function expenseRecords() {
+  return [
+    ...transactions.map(record => ({ kind: "transactions", record })),
+    ...recurringCosts.map(record => ({ kind: "recurringCosts", record })),
+    ...plannedCosts.map(record => ({ kind: "plannedCosts", record }))
+  ].filter(({ record }) => record.type !== "income");
+}
+
+function uncategorizedGroups() {
+  const groups = new Map();
+  expenseRecords().filter(({ record }) => !findCategory(record)).forEach(entry => {
+    const key = normalizeText(entry.record.description);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  });
+  return groups;
+}
+
+// Options are rebuilt on every render, so keep what is selected if it still exists.
+function setSelectOptions(select, html, fallback) {
+  const selected = select.value;
+  select.innerHTML = html;
+  select.value = selected;
+  if (select.selectedIndex < 0) select.value = fallback;
+}
+
+function renderCategorySelects() {
+  document.querySelectorAll("[data-category-select]").forEach(select => {
+    setSelectOptions(select, categoryOptions("Kategorisiz"), "");
+  });
+  const filter = document.getElementById("transactionCategoryFilter");
+  if (!filter.options.length) filter.innerHTML = '<option value="all" selected></option>';
+  setSelectOptions(filter, `<option value="all">Tümü</option>${categoryOptions("Kategorisiz")}`, "all");
+}
+
+function renderCategories() {
+  renderCategorySelects();
+  const month = monthInput.value || localMonth();
+  const format = value => installmentCurrency.format(value);
+  const rows = summarizeCategories(currentLedger(), categories, month)
+    .filter(row => row.spent > 0 || row.remaining > 0 || row.limit > 0);
+  document.getElementById("categoryPanel").hidden = rows.length === 0;
+  document.getElementById("categoryMonth").textContent = monthLabel(month, true);
+  document.getElementById("categorySummary").innerHTML = rows.map(row => {
+    const percent = row.limit > 0 ? Math.floor((row.spent / row.limit) * 100 + 1e-9) : 0;
+    const details = [
+      ...(row.limit > 0 ? [`Limit ${format(row.limit)} · %${percent}`] : []),
+      ...(row.remaining > 0 ? [`Toplam kalan ödeme ${format(row.remaining)}`] : [])
+    ];
+    return `<div class="category-row">
+      <div class="category-row-head"><span>${escapeHtml(row.name)}</span><span>${escapeHtml(format(row.spent))}</span></div>
+      ${row.limit > 0 ? `<div class="category-bar ${percent >= 100 ? "over" : percent >= 80 ? "near" : ""}"><span style="width: ${Math.min(percent, 100)}%"></span></div>` : ""}
+      ${details.length ? `<div class="data-row-meta">${escapeHtml(details.join(" · "))}</div>` : ""}
+    </div>`;
+  }).join("");
+
+  const canEdit = canEditWorkspace();
+  const disabled = canEdit ? "" : "disabled";
+  document.getElementById("categoryList").innerHTML = categories.map(item => `
+    <div class="category-edit-row" data-category-row="${escapeHtml(item.id)}">
+      <label class="input-field"><span>Ad</span><input data-category-field="name" maxlength="40" value="${escapeHtml(item.name)}" ${disabled} /></label>
+      <label class="input-field"><span>Aylık limit</span><input data-category-field="limit" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Limitsiz" value="${item.limit > 0 ? Number(item.limit) : ""}" ${disabled} /></label>
+      ${canEdit ? `<div class="row-actions">
+        <button class="table-action" type="button" data-category-action="save">Kaydet</button>
+        <button class="table-action delete" type="button" data-category-action="delete">Sil</button>
+      </div>` : ""}
+    </div>`).join("") || '<p class="empty-list">Henüz kategori yok.</p>';
+
+  const groups = [...uncategorizedGroups()];
+  document.getElementById("uncategorizedPanel").hidden = groups.length === 0 || categories.length === 0;
+  document.getElementById("uncategorizedList").innerHTML = groups.map(([key, entries]) => `
+    <div class="data-row">
+      <div class="data-row-main">
+        <div class="data-row-title">${escapeHtml(entries[0].record.description || "Gider")}</div>
+        <div class="data-row-meta">${entries.length} kayıt</div>
+      </div>
+      <select data-uncategorized="${escapeHtml(key)}" aria-label="${escapeHtml(entries[0].record.description || "Gider")} kategorisi" ${disabled}>${categoryOptions("Kategori seç")}</select>
+    </div>`).join("");
+}
+
+async function saveCategories(items, message) {
+  if (!canEditWorkspace()) return false;
+  if (!categoriesLoaded) {
+    showToast("Kategoriler yüklenemediği için değiştirilemiyor. Sayfayı yenile.");
+    return false;
+  }
+  const ownerUid = activeWorkspaceUid;
+  try {
+    if (!localPreview) {
+      await userCollection(ownerUid, "settings").doc("categories").set({
+        items,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    if (ownerUid === activeWorkspaceUid) {
+      categories = items;
+      render();
+    }
+    showToast(message);
+    return true;
+  } catch (error) {
+    console.error("HesapKitap category save error:", error);
+    showToast("Kategoriler kaydedilemedi. Bağlantını kontrol edip tekrar dene.");
+    return false;
+  }
+}
+
+function readCategory(nameInput, limitInput, id) {
+  const name = nameInput.value.trim();
+  if (!name) {
+    showToast("Kategori adı boş olamaz.");
+    return null;
+  }
+  if (!limitInput.reportValidity()) return null;
+  if (categories.some(item => item.id !== id && normalizeText(item.name) === normalizeText(name))) {
+    showToast("Bu adda bir kategori zaten var.");
+    return null;
+  }
+  return { id, name, limit: Number(limitInput.value) || null };
+}
+
+async function addCategory(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const category = readCategory(
+    document.getElementById("categoryName"),
+    document.getElementById("categoryLimit"),
+    `k-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+  );
+  if (category && await saveCategories([...categories, category], "Kategori eklendi.")) form.reset();
+}
+
+async function handleCategoryAction(button) {
+  const row = button.closest("[data-category-row]");
+  const id = row.dataset.categoryRow;
+  if (button.dataset.categoryAction === "delete") {
+    const count = expenseRecords().filter(({ record }) => record.categoryId === id).length;
+    if (!confirm(count
+      ? `Bu kategoride ${count} kayıt var. Kategori silinirse kayıtlar durur ama kategorisiz kalır. Silinsin mi?`
+      : "Bu kategori silinsin mi?")) return;
+    await saveCategories(categories.filter(item => item.id !== id), "Kategori silindi.");
+    return;
+  }
+  const category = readCategory(
+    row.querySelector('[data-category-field="name"]'),
+    row.querySelector('[data-category-field="limit"]'),
+    id
+  );
+  if (category) await saveCategories(categories.map(item => item.id === id ? category : item), "Kategori kaydedildi.");
+}
+
+async function categorizeGroup(select) {
+  const categoryId = select.value;
+  const entries = uncategorizedGroups().get(select.dataset.uncategorized);
+  if (!categoryId || !entries || !canEditWorkspace()) return;
+  select.disabled = true;
+  try {
+    await updateRecords(entries.map(entry => ({ ...entry, data: { categoryId } })));
+    showToast(`${entries.length} kayda kategori verildi.`);
+  } catch (error) {
+    console.error("HesapKitap categorize error:", error);
+    showToast("Kategori verilemedi. Lütfen tekrar dene.");
+  } finally {
+    render();
+  }
+}
+
+// Fills in the category last used for the same description, unless one is already chosen.
+function suggestCategory(formName) {
+  const select = document.getElementById(`${formName}Category`);
+  const description = normalizeText(document.getElementById(`${formName}Description`).value);
+  if (!description || select.value || editingRecord) return;
+  const match = expenseRecords().find(({ record }) =>
+    normalizeText(record.description) === description && findCategory(record));
+  if (match) select.value = match.record.categoryId;
+}
+
+function bindCategoryEvents() {
+  document.getElementById("categoryForm").addEventListener("submit", addCategory);
+  document.getElementById("transactionCategoryFilter").addEventListener("change", renderTransactions);
+  ["transaction", "recurring", "planned"].forEach(formName => {
+    document.getElementById(`${formName}Description`).addEventListener("change", () => suggestCategory(formName));
+  });
+  document.getElementById("uncategorizedList").addEventListener("change", event => {
+    if (event.target.matches("[data-uncategorized]")) categorizeGroup(event.target);
+  });
+  document.getElementById("categoryList").addEventListener("click", event => {
+    const button = event.target.closest("[data-category-action]");
+    if (button) handleCategoryAction(button);
+  });
 }
 
 function recurringDetail(cost) {
@@ -653,9 +883,9 @@ function renderSimpleList(elementId, entries, kind) {
       : Number(item.amount) || 0;
     const isIncome = kind === "recurringCosts" && item.type === "income";
     const installments = Math.max(1, Number(item.installments) || 1);
-    const detail = kind === "recurringCosts"
+    const detail = (categoryName(item) ? `${categoryName(item)} · ` : "") + (kind === "recurringCosts"
       ? recurringDetail(item)
-      : `${installments} taksit · ${item.startMonth || ""}`;
+      : `${installments} taksit · ${item.startMonth || ""}`);
     return `<div class="data-row">
       <div class="data-row-main">
         <div class="data-row-title">${escapeHtml(item.description || "Harcama")}</div>
@@ -818,6 +1048,7 @@ function render() {
   renderOverview();
   renderOverdue();
   renderUpcoming();
+  renderCategories();
   renderTransactions();
   renderSimpleList("recurringList", recurringCosts, "recurringCosts");
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
@@ -1031,6 +1262,7 @@ function updateInstallmentEntry() {
 
   installmentsInput.disabled = !isExpense || !canEditWorkspace();
   document.getElementById("transactionInstallmentsField").hidden = !isExpense;
+  document.getElementById("transactionCategoryField").hidden = !isExpense;
   document.querySelector(".transaction-amount-row").classList.toggle("single-column", !isExpense);
   modeField.hidden = !isExpense;
   modeField.disabled = !isExpense || !canEditWorkspace();
@@ -1061,12 +1293,19 @@ function updateRecurringEntry() {
   const endInput = document.getElementById("recurringEnd");
   const endMonth = endInput.value;
   const amountFromInput = document.getElementById("recurringAmountFrom");
+  document.getElementById("recurringCategoryField").hidden = isIncome;
   document.getElementById("recurringAmountFromField").hidden = !editing;
   amountFromInput.required = editing;
   endInput.setCustomValidity(endMonth && endMonth < startMonth ? "Bitiş ayı başlangıç ayından önce olamaz." : "");
   document.getElementById("recurringSubmit").textContent = editing
     ? "Değişiklikleri kaydet"
     : isIncome ? "Düzenli gelir ekle" : "Sabit gider ekle";
+}
+
+function readCategoryId(formName) {
+  return document.getElementById(`${formName}CategoryField`).hidden
+    ? ""
+    : document.getElementById(`${formName}Category`).value;
 }
 
 function readPayDay(inputId) {
@@ -1079,6 +1318,7 @@ function readRecurringForm() {
   const record = {
     type: document.getElementById("recurringType").value,
     description: document.getElementById("recurringDescription").value.trim(),
+    categoryId: readCategoryId("recurring"),
     startMonth,
     endMonth: document.getElementById("recurringEnd").value,
     payDay: readPayDay("recurringPayDay")
@@ -1164,6 +1404,7 @@ function beginEdit(collectionName, recordId) {
     document.getElementById("transactionDate").value = record.date || localDate();
     document.getElementById("transactionBudgetMonth").value = record.budgetMonth || record.date?.slice(0, 7) || localMonth();
     document.getElementById("transactionDescription").value = record.description || "";
+    document.getElementById("transactionCategory").value = findCategory(record)?.id || "";
     document.getElementById("transactionInstallments").value = String(installments);
     document.getElementById("transactionPayDay").value = record.payDay || "";
     document.getElementById("transactionAmount").value = String(
@@ -1173,6 +1414,7 @@ function beginEdit(collectionName, recordId) {
     updateInstallmentEntry();
   } else if (collectionName === "recurringCosts") {
     document.getElementById("recurringDescription").value = record.description || "";
+    document.getElementById("recurringCategory").value = findCategory(record)?.id || "";
     const startMonth = record.startMonth || localMonth();
     const viewedMonth = monthInput.value || localMonth();
     const lastMonth = record.endMonth && record.endMonth < viewedMonth ? record.endMonth : viewedMonth;
@@ -1190,6 +1432,7 @@ function beginEdit(collectionName, recordId) {
     const installments = Math.max(1, Number(record.installments) || 1);
     const mode = record.installmentInputMode === "perInstallment" ? "perInstallment" : "total";
     document.getElementById("plannedDescription").value = record.description || "";
+    document.getElementById("plannedCategory").value = findCategory(record)?.id || "";
     document.getElementById("plannedInstallments").value = String(installments);
     document.getElementById("plannedAmount").value = String(
       mode === "perInstallment" ? (Number(record.amount) || 0) / installments : Number(record.amount) || 0
@@ -1236,6 +1479,7 @@ function duplicateTransaction(recordId) {
   document.getElementById("transactionDate").value = localDate();
   document.getElementById("transactionBudgetMonth").value = monthInput.value || localMonth();
   document.getElementById("transactionDescription").value = record.description || "";
+    document.getElementById("transactionCategory").value = findCategory(record)?.id || "";
   document.getElementById("transactionInstallments").value = String(installments);
   document.getElementById("transactionPayDay").value = record.payDay || "";
   document.getElementById("transactionAmount").value = String(
@@ -1507,6 +1751,8 @@ async function activateWorkspace(ownerUid) {
   percentageCalculations = [];
   monthlyCashByMonth = {};
   monthlyCashStatuses.clear();
+  categories = DEFAULT_CATEGORIES;
+  categoriesLoaded = false;
   renderWorkspaceSelector();
   updateWorkspaceAccess();
   render();
@@ -1700,6 +1946,7 @@ function bindEvents() {
       date: document.getElementById("transactionDate").value,
       budgetMonth: document.getElementById("transactionBudgetMonth").value,
       description: document.getElementById("transactionDescription").value.trim(),
+      categoryId: readCategoryId("transaction"),
       realized: false,
       amount: getTotalAmount(
         Number(document.getElementById("transactionAmount").value),
@@ -1733,6 +1980,7 @@ function bindEvents() {
     "plannedCosts",
     () => ({
       description: document.getElementById("plannedDescription").value.trim(),
+      categoryId: readCategoryId("planned"),
       amount: getTotalAmount(
         Number(document.getElementById("plannedAmount").value),
         Number(document.getElementById("plannedInstallments").value),
@@ -1853,6 +2101,7 @@ function readNotificationPreferences() {
     payments: checked("notifyPayments"),
     income: checked("notifyIncome"),
     weekly: checked("notifyWeekly"),
+    limits: checked("notifyLimits"),
     daysBefore: Number(document.getElementById("notifyDaysBefore").value)
   };
 }
@@ -1910,6 +2159,7 @@ async function renderNotifications() {
     document.getElementById("notifyPayments").checked = notificationDevice.payments;
     document.getElementById("notifyIncome").checked = notificationDevice.income;
     document.getElementById("notifyWeekly").checked = notificationDevice.weekly;
+    document.getElementById("notifyLimits").checked = notificationDevice.limits !== false;
     document.getElementById("notifyDaysBefore").value = String(notificationDevice.daysBefore);
   }
 }
@@ -1930,10 +2180,11 @@ async function saveNotifications(event) {
       token: await fetchMessagingToken(),
       workspaceUid: activeWorkspaceUid
     };
+    // Merging keeps the notifier's own record of what this device already received.
     await notificationDeviceRef().set({
       ...device,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
+    }, { merge: true });
     notificationDevice = device;
     notificationError = "";
     showToast("Bildirim ayarları kaydedildi.");
@@ -2014,7 +2265,7 @@ function setupInstall() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -2053,6 +2304,8 @@ function configureFirebase() {
       percentageCalculations = [];
       monthlyCashByMonth = {};
       monthlyCashStatuses.clear();
+      categories = DEFAULT_CATEGORIES;
+      categoriesLoaded = false;
       outgoingInvitations = [];
       incomingInvitations = [];
       sharedMembers = [];
@@ -2078,5 +2331,6 @@ function configureFirebase() {
 
 bindEvents();
 bindNotificationEvents();
+bindCategoryEvents();
 setupInstall();
 configureFirebase();

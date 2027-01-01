@@ -286,8 +286,55 @@ function dueLabel({ dueDate, month }, today) {
   return `${date} · ${distance}`;
 }
 
+// Used until the workspace saves its own list in settings/categories.
+const DEFAULT_CATEGORIES = [
+  { id: "ihtiyac-kredisi", name: "İhtiyaç Kredisi", limit: null },
+  { id: "taksitli-nakit-avans", name: "Taksitli Nakit Avans", limit: null },
+  { id: "ev-kredisi", name: "Ev Kredisi", limit: null },
+  { id: "arac-kredisi", name: "Araç Kredisi", limit: null },
+  { id: "kredi-karti", name: "Kredi Kartı", limit: null },
+  { id: "elden-borc", name: "Elden Borç", limit: null }
+];
+
+// Everything still to be paid: unpaid transactions, and recurring costs that have an end month.
+function remainingDebt(kind, record) {
+  const months = kind === "transactions" ? transactionInstallmentMonths(record) : [];
+  if (kind === "recurringCosts" && isValidMonth(record.startMonth) && isValidMonth(record.endMonth)) {
+    let month = record.startMonth > RECURRING_PAYMENT_TRACKING_START
+      ? record.startMonth
+      : RECURRING_PAYMENT_TRACKING_START;
+    for (; month <= record.endMonth; month = monthOffset(month, 1)) months.push(month);
+  }
+  return months.reduce((total, month) => {
+    if (kind === "transactions") {
+      return isTransactionRealizedForMonth(record, month) ? total : total + transactionExpenseForMonth(record, month);
+    }
+    return isCostRealizedForMonth(record, month) ? total : total + recurringCostForMonth(record, month);
+  }, 0);
+}
+
+// One row per category plus a last row, with an empty id, for uncategorized expenses.
+function summarizeCategories({ transactions, recurringCosts, plannedCosts }, categories, month) {
+  const rows = [...categories, { id: "", name: "Kategorisiz", limit: null }]
+    .map(category => ({ ...category, spent: 0, remaining: 0 }));
+  const uncategorized = rows[rows.length - 1];
+  const add = (kind, record, amount) => {
+    if (record.type === "income") return;
+    const row = rows.find(item => item.id === record.categoryId) || uncategorized;
+    row.spent += amount;
+    row.remaining += remainingDebt(kind, record);
+  };
+  transactions.forEach(item => add("transactions", item, transactionExpenseForMonth(item, month)));
+  recurringCosts.forEach(item => add("recurringCosts", item, recurringCostForMonth(item, month)));
+  plannedCosts.forEach(item => add("plannedCosts", item, plannedCostForMonth(item, month)));
+  return rows;
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
+    DEFAULT_CATEGORIES,
+    remainingDebt,
+    summarizeCategories,
     localMonth,
     localDate,
     monthOffset,

@@ -1,8 +1,10 @@
 const {
+  DEFAULT_CATEGORIES,
   calculateLedgerForecast,
   daysUntil,
   findOverdueExpenses,
-  findUpcomingItems
+  findUpcomingItems,
+  summarizeCategories
 } = require("./finance");
 
 const currency = new Intl.NumberFormat("tr-TR", {
@@ -75,12 +77,37 @@ function buildNotifications(ledger, preferences, today) {
   return notifications;
 }
 
+// Each category is announced once a month at 80% and once at 100% of its limit. "sentAlerts" is
+// what the device already received: { month, levels: { categoryId: 80 | 100 } }.
+function buildLimitAlerts(ledger, categories, sentAlerts, today) {
+  const month = today.slice(0, 7);
+  const levels = sentAlerts?.month === month ? { ...sentAlerts.levels } : {};
+  const lines = [];
+  summarizeCategories(ledger, categories, month).forEach(({ id, name, limit, spent }) => {
+    if (!(limit > 0)) return;
+    const percent = Math.floor((spent / limit) * 100 + 1e-9);
+    const level = percent >= 100 ? 100 : percent >= 80 ? 80 : 0;
+    if (level <= (levels[id] || 0)) return;
+    levels[id] = level;
+    lines.push(`${name}: ${currency.format(spent)} / ${currency.format(limit)} (%${percent})`);
+  });
+  return {
+    notifications: lines.length ? [{ title: "Kategori limiti", body: lines.join("\n"), tag: "limits" }] : [],
+    limitAlerts: { month, levels }
+  };
+}
+
 function buildMessage(token, { title, body, tag }) {
   return {
     token,
     data: { title, body, tag, view: "dashboard" },
     webpush: { headers: { TTL: "43200", Urgency: "high" } }
   };
+}
+
+async function loadCategories(db, workspaceUid) {
+  const snapshot = await db.doc(`users/${workspaceUid}/settings/categories`).get();
+  return snapshot.data()?.items || DEFAULT_CATEGORIES;
 }
 
 async function loadLedger(db, workspaceUid) {
@@ -123,12 +150,20 @@ async function sendToDevice(messaging, device, notifications) {
 }
 
 async function notifyDevice(db, messaging, device, today) {
-  const { workspaceUid, lastSentOn, ...preferences } = device.data();
+  const { workspaceUid, lastSentOn, limitAlerts, ...preferences } = device.data();
   const userUid = device.ref.parent.parent.id;
   if (lastSentOn === today || !await canReadWorkspace(db, userUid, workspaceUid)) return 0;
-  const notifications = buildNotifications(await loadLedger(db, workspaceUid), preferences, today);
+  const ledger = await loadLedger(db, workspaceUid);
+  const notifications = buildNotifications(ledger, preferences, today);
+  const update = { lastSentOn: today };
+  // Devices registered before limits existed have no "limits" preference; treat them as on.
+  if (preferences.limits !== false) {
+    const limits = buildLimitAlerts(ledger, await loadCategories(db, workspaceUid), limitAlerts, today);
+    notifications.push(...limits.notifications);
+    update.limitAlerts = limits.limitAlerts;
+  }
   const sent = await sendToDevice(messaging, device, notifications);
-  if (sent) await device.ref.update({ lastSentOn: today });
+  if (sent) await device.ref.update(update);
   return sent;
 }
 
@@ -159,4 +194,4 @@ function sendTestToAllDevices(db, messaging) {
   }]));
 }
 
-module.exports = { buildNotifications, notifyAllDevices, sendTestToAllDevices, todayInIstanbul };
+module.exports = { buildLimitAlerts, buildNotifications, notifyAllDevices, sendTestToAllDevices, todayInIstanbul };

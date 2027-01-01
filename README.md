@@ -28,6 +28,10 @@ To enable cloud-saved percentage calculations, monthly cash balances, and worksp
 
 On `localhost` or `127.0.0.1`, newly added, edited, or deleted records, percentage calculations, and monthly cash balances stay in the current browser tab and do not change Firestore data. Sharing actions are disabled in local preview.
 
+## Categories
+
+Expenses can have a `categoryId`. The workspace's list, with optional monthly limits, is stored in `settings/categories`; until it is saved, `DEFAULT_CATEGORIES` in `notifier/finance.js` is used. Records of a deleted category count as uncategorized. The remaining debt shown per category covers unpaid transactions and recurring costs with an end month.
+
 ## Installable app
 
 `manifest.webmanifest`, `sw.js`, and `icons/` make the site installable. The service worker only provides `offline.html` when a page cannot be loaded; everything else always comes from the network. Recurring records and installment expenses can have a `payDay` (1–31, clamped to the month's last day), which the upcoming payments list uses.
