@@ -48,6 +48,8 @@ Price alarms (`alarms.js`) are stored in `settings/priceAlarms` and checked in e
 
 Cards (`cards.js`) are in `settings/cards`. A transaction with a `cardId` is budgeted in the month its statement is due; statements are shown and reminded as one payment. The + button (`quick-add.js`) saves an expense made today. When it is paid in cash, the amount is taken from the entered cash and kept in `cashTaken`, so it can be given back if the record is deleted or unmarked.
 
+`payments.js` marks payments as paid. With `settings/cash.auto` on, this also moves the entered cash; the amounts are kept in `cashTaken` and `cashTakenMonths`.
+
 ## Monthly report
 
 `reports.js` compares a month with the one before it. In the first week of a month the notifier sends the last month's report once per device (`lastReport`).

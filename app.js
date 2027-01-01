@@ -59,13 +59,24 @@ document.getElementById("transactionBudgetMonth").value = localMonth();
 document.getElementById("recurringStart").value = localMonth();
 document.getElementById("plannedStart").value = localMonth();
 
-function showToast(message) {
+// action: { label, run }
+function showToast(message, action) {
   // An open dialog covers everything outside it.
   (document.querySelector("dialog[open]") || document.body).append(toast);
   toast.textContent = message;
+  if (action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = action.label;
+    button.addEventListener("click", () => {
+      toast.classList.remove("show");
+      action.run();
+    }, { once: true });
+    toast.append(button);
+  }
   toast.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), action ? 7000 : 2600);
 }
 
 function escapeHtml(value) {
@@ -211,6 +222,12 @@ async function loadUserData({ applyStartMonth = false } = {}) {
         "cards",
         "Kartlar için Firestore kurallarının güncellenmesi gerekiyor.",
         "Kartlar yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
+      ),
+      optional(
+        userCollection(ownerUid, "settings").doc("cash").get().then(snapshot => snapshot.data() || {}),
+        "cash settings",
+        "Nakit ayarı için Firestore kurallarının güncellenmesi gerekiyor.",
+        "Nakit ayarı yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
       )
     ]);
   } catch (error) {
@@ -218,7 +235,7 @@ async function loadUserData({ applyStartMonth = false } = {}) {
     throw error;
   }
   if (isStale()) return;
-  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories, loadedSavings, loadedNetWorth, loadedCards] = loaded;
+  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories, loadedSavings, loadedNetWorth, loadedCards, loadedCashSettings] = loaded;
   transactions = loadedTransactions;
   recurringCosts = loadedRecurring;
   plannedCosts = loadedPlanned;
@@ -229,6 +246,8 @@ async function loadUserData({ applyStartMonth = false } = {}) {
     savingPriceDays = loadedSavings[1].priceDays;
     priceAlarms = loadedSavings[1].alarms;
   }
+  cashSettingsLoaded = Boolean(loadedCashSettings);
+  cashSettings = loadedCashSettings || {};
   cardsLoaded = Boolean(loadedCards);
   cards = loadedCards || [];
   netWorthLoaded = Boolean(loadedNetWorth);
@@ -652,7 +671,7 @@ function renderUpcoming() {
     : '<p class="empty-list">Önümüzdeki 30 günde bekleyen ödeme veya gelir yok.</p>';
 }
 
-// entries: [{ kind, record, data }]
+// entries: [{ kind, record, data, cloudData }], where "cloudData" replaces data in Firestore.
 async function updateRecords(entries) {
   const ownerUid = activeWorkspaceUid;
   // Firestore accepts at most 500 writes in one batch.
@@ -660,55 +679,13 @@ async function updateRecords(entries) {
     const chunk = entries.slice(index, index + 400);
     if (!localPreview) {
       const batch = db.batch();
-      chunk.forEach(({ kind, record, data }) => batch.update(userCollection(ownerUid, kind).doc(record.id), {
-        ...data,
+      chunk.forEach(({ kind, record, data, cloudData = data }) => batch.update(userCollection(ownerUid, kind).doc(record.id), {
+        ...cloudData,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }));
       await batch.commit();
     }
     chunk.forEach(({ record, data }) => Object.assign(record, data));
-  }
-}
-
-// Updates that mark payments as paid. items: [{ kind, record, month }]
-function paidEntries(items) {
-  const updates = new Map();
-  items.forEach(({ kind, record, month }) => {
-    const key = `${kind}:${record.id}`;
-    if (kind === "transactions" && !(Number(record.installments) > 1)) {
-      updates.set(key, { kind, record, data: { realized: true } });
-      return;
-    }
-    const previousMonths = updates.get(key)?.data.realizedMonths
-      || (kind === "transactions" ? realizedMonthsForTransaction(record) : record.realizedMonths || []);
-    updates.set(key, {
-      kind,
-      record,
-      data: {
-        ...(kind === "transactions" ? { realized: false } : {}),
-        realizedMonths: [...previousMonths, month]
-      }
-    });
-  });
-  return [...updates.values()];
-}
-
-async function payAllOverdue() {
-  if (!canEditWorkspace()) return;
-  const overdue = overdueExpenses();
-  if (!overdue.length || !confirm(`${overdue.length} geciken ödemenin hepsi ödendi olarak işaretlensin mi?`)) return;
-  const entries = paidEntries(overdue);
-  const button = document.getElementById("payAllOverdueButton");
-  button.disabled = true;
-  try {
-    await updateRecords(entries);
-    showToast("Geciken ödemeler ödendi olarak işaretlendi.");
-  } catch (error) {
-    console.error("HesapKitap overdue update error:", error);
-    showToast("Geciken ödemeler işaretlenemedi. Lütfen tekrar dene.");
-  } finally {
-    button.disabled = false;
-    render();
   }
 }
 
@@ -1102,6 +1079,7 @@ function renderOverview(syncInput = true) {
   renderMonthlyCash(forecast[0], syncInput);
   renderChart(forecast);
   renderForecast(forecast);
+  renderDailyBudget();
 }
 
 function render() {
@@ -1148,12 +1126,13 @@ async function handleSubmit(event, collectionName, createRecord) {
       delete recordData.realizedMonths;
     }
   }
-  // An edited expense that was taken from the entered cash keeps the cash in step with it.
+  // An edited record that changed the entered cash keeps the cash in step with it.
   const previousCash = editing && collectionName === "transactions"
     ? Number(transactions.find(item => item.id === editing.id)?.cashTaken) || 0 : 0;
   if (previousCash) {
-    const isStillPaid = recordData.type === "expense" && recordData.realized && !(recordData.installments > 1);
-    recordData.cashTaken = isStillPaid ? recordData.amount : 0;
+    const isStillPaid = recordData.realized && !(recordData.type === "expense" && recordData.installments > 1);
+    recordData.cashTaken = !isStillPaid ? 0 : recordData.type === "income" ? -recordData.amount : recordData.amount;
+    if (!canChangeCash(previousCash - recordData.cashTaken)) recordData.cashTaken = previousCash;
   }
   if (localPreview) {
     const entries = recordsForCollection(collectionName);
@@ -1183,7 +1162,7 @@ async function handleSubmit(event, collectionName, createRecord) {
         ...recordData,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-      if (previousCash !== (recordData.cashTaken || 0) && changeCash(previousCash - recordData.cashTaken)) {
+      if (previousCash && changeCash(previousCash - recordData.cashTaken)) {
         await flushMonthlyCashSave(localMonth());
       }
     } else {
@@ -1852,6 +1831,7 @@ async function activateWorkspace(ownerUid) {
   resetNetWorth();
   closeOpenedBackup();
   resetCards();
+  resetCashSettings();
   renderWorkspaceSelector();
   updateWorkspaceAccess();
   render();
@@ -1861,144 +1841,6 @@ async function activateWorkspace(ownerUid) {
   } catch (error) {
     console.error("HesapKitap workspace data load error:", error);
     showToast("Bu hesabın kayıtları yüklenemedi. Erişim yetkini kontrol et.");
-  }
-}
-
-async function deleteRecord(button) {
-  if (!confirm(button.dataset.collection === "recurringCosts"
-    ? "Silersen bu kayıt geçmiş aylardan da kalkar. Yalnızca durdurmak istiyorsan vazgeçip Düzenle'den bitiş ayı gir. Yine de silinsin mi?"
-    : "Bu kaydı silmek istediğine emin misin?")) return;
-  if (localPreview) {
-    const entries = recordsForCollection(button.dataset.collection);
-    if (entries) {
-      const index = entries.findIndex(entry => entry.id === button.dataset.id);
-      if (index >= 0) entries.splice(index, 1);
-      render();
-      showToast("Yerel önizlemede kaldırıldı; bulut kaydın değişmedi.");
-    }
-    return;
-  }
-  try {
-    const record = recordsForCollection(button.dataset.collection).find(item => item.id === button.dataset.id);
-    await collection(button.dataset.collection).doc(button.dataset.id).delete();
-    const isReturned = returnCash(record);
-    if (isReturned) await flushMonthlyCashSave(localMonth());
-    await loadUserData();
-    showToast(isReturned ? "Kayıt silindi, tutar Toplam Nakit'e geri eklendi." : "Kayıt silindi.");
-  } catch (error) {
-    console.error("HesapKitap delete error:", error);
-    showToast("Kayıt silinemedi. Lütfen tekrar dene.");
-  }
-}
-
-async function updateTransactionRealized(input) {
-  if (!canEditWorkspace()) return;
-  const transaction = transactions.find(item => item.id === input.dataset.realizedTransaction);
-  if (!transaction) {
-    showToast("İşlem bulunamadı.");
-    return;
-  }
-  const previousValue = transaction.realized === true;
-  const realized = input.checked;
-  if (localPreview) {
-    transaction.realized = realized;
-    render();
-    return;
-  }
-  input.disabled = true;
-  try {
-    await collection("transactions").doc(transaction.id).update({
-      realized,
-      ...(transaction.cashTaken ? { cashTaken: 0 } : {}),
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    transaction.realized = realized;
-    if (returnCash(transaction)) showToast("Tutar Toplam Nakit'e geri eklendi.");
-    transaction.cashTaken = 0;
-    render();
-  } catch (error) {
-    console.error("HesapKitap transaction realization update error:", error);
-    input.checked = previousValue;
-    showToast("Gerçekleşme durumu kaydedilemedi. Lütfen tekrar dene.");
-  } finally {
-    input.disabled = false;
-  }
-}
-
-async function updateTransactionInstallmentRealized(input) {
-  if (!canEditWorkspace()) return;
-  const transaction = transactions.find(item => item.id === input.dataset.realizedInstallment);
-  const month = input.dataset.installmentMonth;
-  if (!transaction || !isValidMonth(month) || !transactionInstallmentMonths(transaction).includes(month)) {
-    showToast("Taksit bilgisi bulunamadı.");
-    renderTransactions();
-    return;
-  }
-  const previousMonths = realizedMonthsForTransaction(transaction);
-  const realizedMonths = input.checked
-    ? [...new Set([...previousMonths, month])]
-    : previousMonths.filter(realizedMonth => realizedMonth !== month);
-  const previousValue = previousMonths.includes(month);
-  if (localPreview) {
-    transaction.realizedMonths = realizedMonths;
-    transaction.realized = false;
-    render();
-    return;
-  }
-  input.disabled = true;
-  try {
-    await collection("transactions").doc(transaction.id).update({
-      realized: false,
-      realizedMonths,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    transaction.realized = false;
-    transaction.realizedMonths = realizedMonths;
-    render();
-  } catch (error) {
-    console.error("HesapKitap installment realization update error:", error);
-    input.checked = previousValue;
-    showToast("Taksit gerçekleşme durumu kaydedilemedi. Lütfen tekrar dene.");
-  } finally {
-    input.disabled = false;
-  }
-}
-
-async function updateCostRealized(input) {
-  if (!canEditWorkspace()) return;
-  const collectionName = input.dataset.costCollection;
-  const month = input.dataset.costMonth;
-  const cost = recordsForCollection(collectionName).find(item => item.id === input.dataset.realizedCost);
-  if (!cost || !isValidMonth(month)) {
-    showToast("Gider bulunamadı.");
-    return;
-  }
-  const realized = input.checked;
-  const previousMonths = Array.isArray(cost.realizedMonths) ? cost.realizedMonths : [];
-  const realizedMonths = realized
-    ? [...new Set([...previousMonths, month])]
-    : previousMonths.filter(item => item !== month);
-  if (localPreview) {
-    cost.realizedMonths = realizedMonths;
-    render();
-    return;
-  }
-  input.disabled = true;
-  try {
-    await collection(collectionName).doc(cost.id).update({
-      realizedMonths: realized
-        ? firebase.firestore.FieldValue.arrayUnion(month)
-        : firebase.firestore.FieldValue.arrayRemove(month),
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    cost.realizedMonths = realizedMonths;
-    render();
-  } catch (error) {
-    console.error("HesapKitap cost realization update error:", error);
-    input.checked = !realized;
-    showToast("Ödeme durumu kaydedilemedi. Lütfen tekrar dene.");
-  } finally {
-    input.disabled = false;
   }
 }
 
@@ -2131,9 +1973,17 @@ function bindEvents() {
   document.getElementById("transactionSearch").addEventListener("input", renderTransactions);
   document.addEventListener("change", event => {
     if (event.target.matches(".member-role-select")) updateMemberRole(event.target);
-    if (event.target.matches("[data-realized-transaction]")) updateTransactionRealized(event.target);
-    if (event.target.matches("[data-realized-cost]")) updateCostRealized(event.target);
-    if (event.target.matches("[data-realized-installment]")) updateTransactionInstallmentRealized(event.target);
+    const input = event.target;
+    const { realizedTransaction, realizedInstallment, installmentMonth, realizedCost, costCollection, costMonth } = input.dataset;
+    const transactionId = realizedTransaction || realizedInstallment;
+    if (transactionId) {
+      const record = transactions.find(item => item.id === transactionId);
+      togglePaid(input, { kind: "transactions", record, month: installmentMonth || (record && transactionBudgetMonth(record)) });
+    }
+    if (realizedCost) {
+      const record = recordsForCollection(costCollection).find(item => item.id === realizedCost);
+      togglePaid(input, { kind: costCollection, record, month: costMonth });
+    }
   });
   updateInstallmentEntry();
   monthInput.addEventListener("change", () => {
@@ -2421,6 +2271,7 @@ function configureFirebase() {
       resetNetWorth();
       closeOpenedBackup();
       resetCards();
+      resetCashSettings();
       outgoingInvitations = [];
       incomingInvitations = [];
       sharedMembers = [];
@@ -2453,6 +2304,7 @@ bindBackupEvents();
 bindAlarmEvents();
 bindReportEvents();
 bindCardEvents();
+bindPaymentEvents();
 bindQuickAddEvents();
 setupInstall();
 configureFirebase();

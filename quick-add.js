@@ -9,22 +9,6 @@ function parseAmount(text) {
   return Number.isFinite(total) ? Math.round(total * 100) / 100 : 0;
 }
 
-// Changes this month's entered cash. Returns false when there is none or not enough.
-function changeCash(difference) {
-  const month = localMonth();
-  if (monthlyCashByMonth[month] == null) return false;
-  const amount = Math.round((monthlyCashByMonth[month] + difference) * 100) / 100;
-  if (amount < 0) return false;
-  monthlyCashByMonth[month] = amount;
-  scheduleMonthlyCashSave(month, amount);
-  return true;
-}
-
-// Gives back what the record took from the entered cash. "cashTaken" is that amount.
-function returnCash(record) {
-  return Number(record?.cashTaken) ? changeCash(Number(record.cashTaken)) : false;
-}
-
 function updateQuickAdd() {
   const card = selectedCard("quickPayment");
   const amount = parseAmount(document.getElementById("quickAmount").value);

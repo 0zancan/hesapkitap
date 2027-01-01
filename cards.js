@@ -129,12 +129,10 @@ async function handleCardAction({ cardAction, id }) {
 
 async function payCardItems(items) {
   try {
-    await updateRecords(paidEntries(items));
-    showToast("Ekstre ödendi olarak işaretlendi.");
+    await setPaid(items, true, "Ekstre ödendi olarak işaretlendi.");
   } catch (error) {
     console.error("HesapKitap card payment error:", error);
     showToast("Ekstre işaretlenemedi. Lütfen tekrar dene.");
-  } finally {
     render();
   }
 }

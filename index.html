@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=29"></script>
-    <script src="privacy.js?v=29"></script>
-    <link rel="stylesheet" href="styles.css?v=29" />
+    <script src="theme.js?v=30"></script>
+    <script src="privacy.js?v=30"></script>
+    <link rel="stylesheet" href="styles.css?v=30" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -106,7 +106,17 @@
               <span class="metric-hint">Gelir hesabı − toplam gider</span>
             </article>
           </div>
+          <label class="switch-row"><input id="autoCash" type="checkbox" /><span>Bir ödemeyi "ödendi", geliri "yattı" işaretleyince Toplam Nakit'i de değiştir</span></label>
           <p class="monthly-cash-note">Nakit girdiysen net kalan = toplam nakit + henüz gerçekleşmemiş gelir − henüz ödenmemiş gider. Bu yüzden hesabına yatan gelirleri "Gerçekleşti", ödediğin giderleri "Gerçekleşti" veya "ödendi" olarak işaretle. Nakit girmediğin aylar önceki aydan devreden bakiyeyle başlar.</p>
+        </section>
+
+        <section class="panel daily-panel">
+          <div>
+            <p class="eyebrow">BUGÜN HARCAYABİLECEĞİN</p>
+            <strong id="dailyBudget" class="daily-amount signed-value"></strong>
+            <p id="dailyBudgetDetail" class="monthly-cash-note"></p>
+          </div>
+          <label class="input-field daily-reserve"><span>Ay sonunda elimde kalsın (₺)</span><input id="cashReserve" type="number" min="0" step="0.01" inputmode="decimal" placeholder="İsteğe bağlı" /></label>
         </section>
 
         <section id="overduePanel" class="panel overdue-panel" hidden>
@@ -752,16 +762,17 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=29"></script>
-    <script src="notifier/portfolio.js?v=29"></script>
-    <script src="charts.js?v=29"></script>
-    <script src="debts.js?v=29"></script>
-    <script src="backup.js?v=29"></script>
-    <script src="alarms.js?v=29"></script>
-    <script src="reports.js?v=29"></script>
-    <script src="cards.js?v=29"></script>
-    <script src="quick-add.js?v=29"></script>
-    <script src="savings.js?v=29"></script>
-    <script src="app.js?v=29"></script>
+    <script src="notifier/finance.js?v=30"></script>
+    <script src="notifier/portfolio.js?v=30"></script>
+    <script src="charts.js?v=30"></script>
+    <script src="debts.js?v=30"></script>
+    <script src="backup.js?v=30"></script>
+    <script src="alarms.js?v=30"></script>
+    <script src="reports.js?v=30"></script>
+    <script src="cards.js?v=30"></script>
+    <script src="quick-add.js?v=30"></script>
+    <script src="payments.js?v=30"></script>
+    <script src="savings.js?v=30"></script>
+    <script src="app.js?v=30"></script>
   </body>
 </html>
