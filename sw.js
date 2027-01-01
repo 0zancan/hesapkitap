@@ -1,5 +1,5 @@
 // Pages always come from the network so updates show up at once; offline.html is the fallback.
-const CACHE = "hesapkitap-offline-v2";
+const CACHE = "hesapkitap-offline-v3";
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.add("offline.html")));

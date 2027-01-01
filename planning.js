@@ -64,6 +64,7 @@ function renderCalendarRow(item) {
     return renderPaymentRow(item, item.dueDate ? dueLabel(item, today) : "Günü belli değil");
   }
   return `<div class="data-row">
+    ${recordMark({ ...item.record, type: item.isIncome ? "income" : "expense" })}
     <div class="data-row-main">
       <div class="data-row-title">${escapeHtml(item.record.description || "Kayıt")}</div>
       <div class="data-row-meta">${item.paid ? item.isIncome ? "Yattı" : "Ödendi" : "Planlanan harcama"}</div>

@@ -7,6 +7,7 @@ const OTHER_COLOR = "var(--series-other)";
 
 let savingRange = "all";
 let drawSavingCharts = () => {};
+let drawForecastChart = () => {};
 
 function svgElement(name, attributes = {}, text = "") {
   const element = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -359,6 +360,59 @@ function drawMonthlyPurchases() {
   if (!highest) hideChartTooltip(container);
 }
 
+// Income and expense side by side for each month, with the balance left at its end as a line.
+function drawForecast(months) {
+  const container = document.getElementById("cashFlowChart");
+  const width = container.clientWidth;
+  if (!width) return;
+  const height = 250;
+  const margin = { top: 12, right: 6, bottom: 24, left: 52 };
+  const amounts = months.flatMap(item => [item.income, item.expenses, item.net, 0]);
+  const ticks = niceTicks(Math.min(...amounts), Math.max(...amounts));
+  const [low, high] = [ticks[0], ticks.at(-1)];
+  const y = value => height - margin.bottom - (value - low) / (high - low) * (height - margin.top - margin.bottom);
+  const slot = (width - margin.left - margin.right) / months.length;
+  const barWidth = Math.min(14, (slot - 6) / 2);
+  const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "group", "aria-label": "Aylık gelir, gider ve ay sonu kalan tahmini" });
+  ticks.forEach(tick => svg.append(
+    svgElement("line", { class: tick === 0 ? "grid-line zero" : "grid-line", x1: margin.left, x2: width - margin.right, y1: y(tick), y2: y(tick) }),
+    svgElement("text", { x: margin.left - 8, y: y(tick) + 4, "text-anchor": "end" }, compactAmount(tick))
+  ));
+  container.replaceChildren(svg);
+  const center = index => margin.left + slot * (index + 0.5);
+  const bar = (left, value, style) => {
+    const size = y(0) - y(value);
+    const radius = Math.min(3, size);
+    return svgElement("path", {
+      class: `flow-bar ${style}`,
+      d: `M${left} ${y(0)}v${-(size - radius)}q0 ${-radius} ${radius} ${-radius}h${barWidth - 2 * radius}q${radius} 0 ${radius} ${radius}v${size - radius}Z`
+    });
+  };
+  const groups = months.map((item, index) => {
+    const group = svgElement("g", { class: "month-slot" });
+    group.append(svgElement("rect", { x: center(index) - slot / 2, y: 0, width: slot, height: height - margin.bottom, fill: "transparent" }));
+    if (item.income > 0) group.append(bar(center(index) - barWidth - 1, item.income, "income"));
+    if (item.expenses > 0) group.append(bar(center(index) + 1, item.expenses, "expense"));
+    const label = monthLabel(item.month);
+    svg.append(svgElement("text", { x: center(index), y: height - 7, "text-anchor": "middle" }, slot < 30 ? label.slice(0, 1) : label), group);
+    return group;
+  });
+  const line = svgElement("path", {
+    class: "flow-net", d: months.map((item, index) => `${index ? "L" : "M"}${center(index)} ${y(item.net)}`).join("")
+  });
+  svg.append(line, ...months.map((item, index) =>
+    svgElement("circle", { class: `flow-dot${item.net < 0 ? " negative" : ""}`, cx: center(index), cy: y(item.net), r: 3.5 })));
+  groups.forEach((group, index) => {
+    const item = months[index];
+    bindMarkTooltip(container, group, longMonthLabel(item.month), [
+      [installmentCurrency.format(item.income), "gelir", "value"],
+      [installmentCurrency.format(item.expenses), "çıkış", "flow-expense"],
+      [installmentCurrency.format(item.net), "ay sonu kalan", "flow-net"]
+    ], center(index));
+  });
+  hideChartTooltip(container);
+}
+
 function drawChanges(portfolio) {
   const today = localDate();
   const firstPriceDay = Object.keys(savingPriceDays).sort()[0] || today;
@@ -397,5 +451,6 @@ function bindSavingCharts() {
       item.setAttribute("aria-pressed", String(item === button)));
     drawSavingCharts();
   });
+  redrawOnResize("cashFlowChart", () => drawForecastChart());
   redrawOnResize("savingLine", () => drawSavingCharts());
 }

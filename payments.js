@@ -257,6 +257,13 @@ function renderDailyBudget() {
   amount.textContent = hasCash ? format(Math.max(0, Math.floor(free / days))) : "—";
   amount.classList.toggle("negative", hasCash && free < 0);
   const pendingIncome = current.income - current.realizedIncome;
+  const name = currentUser?.displayName?.split(" ")[0] || "";
+  const hour = new Date().getHours();
+  const greeting = hour < 5 ? "İyi geceler" : hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
+  document.getElementById("heroGreeting").textContent = name ? `${greeting}, ${name}` : greeting;
+  document.getElementById("heroNet").textContent = currency.format(current.net);
+  document.getElementById("heroPending").textContent = currency.format(current.expenses - current.realizedExpenses);
+  document.getElementById("heroIncome").textContent = currency.format(pendingIncome);
   document.getElementById("dailyBudgetDetail").textContent = !hasCash
     ? "Hesaplamak için bu ayın Toplam Nakit tutarını gir."
     : free < 0

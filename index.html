@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=34"></script>
-    <script src="privacy.js?v=34"></script>
-    <link rel="stylesheet" href="styles.css?v=34" />
+    <script src="theme.js?v=36"></script>
+    <script src="privacy.js?v=36"></script>
+    <link rel="stylesheet" href="styles.css?v=36" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true">
@@ -41,6 +41,11 @@
         <p class="eyebrow">KİŞİSEL FİNANS</p>
         <h1>HesapKitap</h1>
         <p class="auth-description">Gelirini, düzenli giderlerini ve gelecek planlarını tek bir nakit akışında gör.</p>
+        <ul class="auth-features">
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>Ödemelerini günü gününe takip et</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-debt"/></svg>Borcunun ne zaman biteceğini gör</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-coins"/></svg>Altın ve döviz birikimini değerle</li>
+        </ul>
         <button id="signInButton" class="primary-button google-button" type="button">
           <span class="google-g" aria-hidden="true">G</span>
           Google ile giriş yap
@@ -54,7 +59,7 @@
       <header class="topbar">
         <a class="wordmark" href="#dashboard" aria-label="HesapKitap ana sayfa"><span class="brand-mark small">H</span>HesapKitap</a>
         <div class="account-actions">
-          <label id="workspacePicker" class="workspace-picker">
+          <label id="workspacePicker" class="workspace-picker" hidden>
             <span>Hesap</span>
             <select id="workspaceSelect" aria-label="Aktif hesap"></select>
           </label>
@@ -100,7 +105,21 @@
       <p id="localPreviewNotice" class="sharing-message local-preview-notice" hidden></p>
 
       <main id="dashboardView" class="dashboard view-page">
-        <section class="dashboard-toolbar">
+        <section class="hero" aria-label="Bugünün özeti">
+          <p id="heroGreeting" class="hero-greeting"></p>
+          <p class="hero-label">Bugün harcayabileceğin</p>
+          <strong id="dailyBudget" class="hero-amount"></strong>
+          <p id="dailyBudgetDetail" class="hero-detail"></p>
+          <dl class="hero-facts">
+            <div><dt>Ay sonunda kalan</dt><dd id="heroNet"></dd></div>
+            <div><dt>Bekleyen ödeme</dt><dd id="heroPending"></dd></div>
+            <div><dt>Beklenen gelir</dt><dd id="heroIncome"></dd></div>
+          </dl>
+        </section>
+
+        <details class="month-details">
+          <summary>Gösterilen ay: <strong id="shownMonth"></strong></summary>
+          <div class="dashboard-toolbar">
           <label class="month-picker">
             <span>Başlangıç ayı</span>
             <input id="startMonth" type="month" />
@@ -110,7 +129,8 @@
             <button id="saveStartMonthButton" class="save-default-month-button" type="button">Varsayılan ayı kaydet</button>
             <span id="startMonthSaveStatus" class="metric-hint" role="status" aria-live="polite">Seçtiğin ayı varsayılan yapmak için kaydet.</span>
           </div>
-        </section>
+          </div>
+        </details>
 
         <section class="panel monthly-cash-panel" aria-label="Seçili ay nakit durumu">
           <div class="section-heading">
@@ -140,17 +160,9 @@
               <span class="metric-hint">Gelir hesabı − toplam gider</span>
             </article>
           </div>
+          <label class="input-field cash-reserve"><span>Ay sonunda elimde kalsın (₺)</span><input id="cashReserve" type="number" min="0" step="0.01" inputmode="decimal" placeholder="İsteğe bağlı" /><small class="input-help">"Bugün harcayabileceğin" hesabından önce bu tutar ayrılır.</small></label>
           <label class="switch-row"><input id="autoCash" type="checkbox" /><span>Bir ödemeyi "ödendi", geliri "yattı" işaretleyince Toplam Nakit'i de değiştir</span></label>
           <p class="monthly-cash-note">Nakit girdiysen net kalan = toplam nakit + henüz gerçekleşmemiş gelir − henüz ödenmemiş gider. Bu yüzden hesabına yatan gelirleri "Gerçekleşti", ödediğin giderleri "Gerçekleşti" veya "ödendi" olarak işaretle. Nakit girmediğin aylar önceki aydan devreden bakiyeyle başlar.</p>
-        </section>
-
-        <section class="panel daily-panel">
-          <div>
-            <p class="eyebrow">BUGÜN HARCAYABİLECEĞİN</p>
-            <strong id="dailyBudget" class="daily-amount signed-value"></strong>
-            <p id="dailyBudgetDetail" class="monthly-cash-note"></p>
-          </div>
-          <label class="input-field daily-reserve"><span>Ay sonunda elimde kalsın (₺)</span><input id="cashReserve" type="number" min="0" step="0.01" inputmode="decimal" placeholder="İsteğe bağlı" /></label>
         </section>
 
         <section id="overduePanel" class="panel overdue-panel" hidden>
@@ -175,11 +187,9 @@
               <p class="eyebrow">ÖNÜMÜZDEKİ 12 AY</p>
               <h2>Nakit akışı tahmini</h2>
             </div>
-            <div class="chart-legend"><span><i class="legend-dot income-dot"></i>Gelir</span><span><i class="legend-dot expense-dot"></i>Çıkış</span></div>
+            <div class="chart-legend"><span><i class="legend-dot income-dot"></i>Gelir</span><span><i class="legend-dot expense-dot"></i>Çıkış</span><span><i class="legend-line"></i>Ay sonu kalan</span></div>
           </div>
-          <div class="chart-wrap">
-            <svg id="cashFlowChart" viewBox="0 0 900 250" role="img" aria-label="Aylık gelir ve gider grafiği"></svg>
-          </div>
+          <div id="cashFlowChart" class="chart forecast-chart"></div>
           <div class="table-scroll forecast-table-wrap">
             <table class="data-table forecast-table">
               <thead>
@@ -872,19 +882,19 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=34"></script>
-    <script src="notifier/portfolio.js?v=34"></script>
-    <script src="charts.js?v=34"></script>
-    <script src="debts.js?v=34"></script>
-    <script src="backup.js?v=34"></script>
-    <script src="alarms.js?v=34"></script>
-    <script src="reports.js?v=34"></script>
-    <script src="cards.js?v=34"></script>
-    <script src="quick-text.js?v=34"></script>
-    <script src="quick-add.js?v=34"></script>
-    <script src="payments.js?v=34"></script>
-    <script src="planning.js?v=34"></script>
-    <script src="savings.js?v=34"></script>
-    <script src="app.js?v=34"></script>
+    <script src="notifier/finance.js?v=36"></script>
+    <script src="notifier/portfolio.js?v=36"></script>
+    <script src="charts.js?v=36"></script>
+    <script src="debts.js?v=36"></script>
+    <script src="backup.js?v=36"></script>
+    <script src="alarms.js?v=36"></script>
+    <script src="reports.js?v=36"></script>
+    <script src="cards.js?v=36"></script>
+    <script src="quick-text.js?v=36"></script>
+    <script src="quick-add.js?v=36"></script>
+    <script src="payments.js?v=36"></script>
+    <script src="planning.js?v=36"></script>
+    <script src="savings.js?v=36"></script>
+    <script src="app.js?v=36"></script>
   </body>
 </html>

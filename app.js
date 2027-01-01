@@ -170,6 +170,8 @@ async function fetchStartMonthPreference(ownerUid) {
 async function loadUserData({ applyStartMonth = false } = {}) {
   const ownerUid = activeWorkspaceUid;
   const loadId = ++dataLoadId;
+  // Only a newly opened account shows placeholders; later loads keep what is on the screen.
+  if (applyStartMonth) document.documentElement.classList.add("is-loading");
   // A slow response must not replace the records of a workspace opened in the meantime.
   const isStale = () => loadId !== dataLoadId || ownerUid !== activeWorkspaceUid;
   const records = snapshot => snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -232,9 +234,11 @@ async function loadUserData({ applyStartMonth = false } = {}) {
     ]);
   } catch (error) {
     if (isStale()) return;
+    document.documentElement.classList.remove("is-loading");
     throw error;
   }
   if (isStale()) return;
+  document.documentElement.classList.remove("is-loading");
   const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories, loadedSavings, loadedNetWorth, loadedCards, loadedCashSettings] = loaded;
   transactions = loadedTransactions;
   recurringCosts = loadedRecurring;
@@ -384,6 +388,7 @@ function renderMonthlyCash(current, syncInput = true) {
   const format = value => installmentCurrency.format(value);
   const net = current.net;
   if (syncInput) input.value = current.hasCash ? String(monthlyCashByMonth[month]) : "";
+  document.getElementById("shownMonth").textContent = longMonthLabel(month);
   document.getElementById("monthlyCashMonth").textContent = monthLabel(month, true);
   document.getElementById("monthlyCashIncome").textContent = format(current.opening + current.income);
   document.getElementById("monthlyCashIncomeDetail").textContent = current.hasCash
@@ -495,40 +500,6 @@ function handleMonthlyCashInput(event) {
   scheduleMonthlyCashSave(month, amount);
 }
 
-function renderChart(forecast) {
-  const svg = document.getElementById("cashFlowChart");
-  const compact = compactLayout.matches;
-  const width = compact ? 340 : 900;
-  const height = compact ? 190 : 250;
-  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-  const left = 60;
-  const right = 12;
-  const top = 14;
-  const bottom = 32;
-  const plotWidth = width - left - right;
-  const plotHeight = height - top - bottom;
-  const maxValue = Math.max(1, ...forecast.flatMap(item => [item.income, item.expenses]));
-  const gridValues = [0, maxValue / 2, maxValue];
-  const x = index => left + (plotWidth * index) / (forecast.length - 1);
-  const y = value => top + plotHeight - (value / maxValue) * plotHeight;
-  const points = key => forecast.map((item, index) => `${x(index)},${y(item[key])}`).join(" ");
-  const grid = gridValues.map(value => `
-    <line class="chart-gridline" x1="${left}" y1="${y(value)}" x2="${width - right}" y2="${y(value)}"></line>
-    <text class="chart-label" x="${left - 8}" y="${y(value) + 3}" text-anchor="end">${escapeHtml(currency.format(value))}</text>
-  `).join("");
-  const labels = forecast.map((item, index) => compact && index % 2 ? "" : `
-    <text class="chart-label" x="${x(index)}" y="${height - 5}" text-anchor="middle">${escapeHtml(monthLabel(item.month))}</text>
-  `).join("");
-  const circles = key => forecast.map((item, index) => `
-    <circle class="chart-point-${key === "income" ? "income" : "expense"}" cx="${x(index)}" cy="${y(item[key])}" r="3.5">
-      <title>${escapeHtml(monthLabel(item.month, true))}: ${escapeHtml(currency.format(item[key]))}</title>
-    </circle>
-  `).join("");
-  svg.innerHTML = `${grid}<polyline class="chart-income" points="${points("income")}"></polyline>
-    <polyline class="chart-expense" points="${points("expenses")}"></polyline>
-    ${circles("income")}${circles("expenses")}${labels}`;
-}
-
 function renderForecast(forecast) {
   const formatter = compactLayout.matches ? currency : installmentCurrency;
   const format = value => escapeHtml(formatter.format(value));
@@ -574,6 +545,15 @@ function transactionTags(item) {
   return [categoryName(item), cards.find(card => card.id === item.cardId)?.name].filter(Boolean).join(" · ");
 }
 
+// A round mark with the first letter, in the color of the category.
+function recordMark(record) {
+  const isIncome = record.type === "income";
+  const index = categories.findIndex(item => item.id === record.categoryId);
+  const style = isIncome ? " income" : index < 0 ? "" : ` tone-${index % 5 + 1}`;
+  const letter = String(record.description || "?").trim().charAt(0).toLocaleUpperCase("tr");
+  return `<span class="record-mark${style}" aria-hidden="true">${escapeHtml(letter)}</span>`;
+}
+
 function renderTransactions() {
   const list = document.getElementById("transactionList");
   renderTransactionMonthOptions();
@@ -617,8 +597,8 @@ function renderTransactions() {
     return `
       <tr>
         <td data-label="Tür"><span class="transaction-type ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "Gelir" : "Gider"}</span></td>
-        <td data-label="Tarih / bütçe">${escapeHtml(item.date || "")}<span class="transaction-detail">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
-        <td data-label="Açıklama"><div>${escapeHtml(item.description || "Hareket")}${transactionTags(item) ? `<span class="transaction-detail">${escapeHtml(transactionTags(item))}</span>` : ""}</div></td>
+        <td data-label="Tarih / bütçe">${item.date ? escapeHtml(formatDay(item.date)) : ""}<span class="transaction-detail">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
+        <td data-label="Açıklama">${recordMark(item)}<div class="record-name">${escapeHtml(item.description || "Hareket")}${transactionTags(item) ? `<span class="transaction-detail">${escapeHtml(transactionTags(item))}</span>` : ""}</div></td>
         <td data-label="Tutar" class="numeric-cell amount-cell ${item.type === "income" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))}${installmentDetail}</td>
         <td data-label="Taksit" class="numeric-cell">${item.type === "expense" ? installments : "—"}</td>
         <td data-label="Gerçekleşti">${realizedControl}</td>
@@ -657,6 +637,7 @@ function renderPaymentRow({ kind, record, month, amount, isIncome = false }, det
       ? `data-realized-installment="${id}" data-installment-month="${month}"`
       : `data-realized-transaction="${id}"`;
   return `<div class="data-row">
+    ${recordMark({ ...record, type: isIncome ? "income" : "expense" })}
     <div class="data-row-main">
       <div class="data-row-title">${escapeHtml(record.description || (isIncome ? "Gelir" : "Gider"))}</div>
       <div class="data-row-meta">${escapeHtml(detail)}</div>
@@ -1079,7 +1060,8 @@ async function saveStartMonthPreference(month) {
 function renderOverview(syncInput = true) {
   const forecast = calculateForecast();
   renderMonthlyCash(forecast[0], syncInput);
-  renderChart(forecast);
+  drawForecastChart = () => drawForecast(forecast);
+  drawForecastChart();
   renderForecast(forecast);
   renderDailyBudget();
 }
