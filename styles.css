@@ -217,6 +217,10 @@ h1, h2, h3, p { margin-top: 0; }
 .holding-details { display: flex; justify-content: space-between; gap: 12px; }
 .holding-details .data-row-meta { line-height: 1.5; }
 .holding-price { display: grid; grid-template-columns: minmax(0, 200px) auto; justify-content: start; align-items: end; gap: 8px; }
+.holding-price { grid-template-columns: minmax(0, 200px) auto auto; }
+.market-status { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.market-status[hidden] { display: none; }
+.market-status a { color: inherit; }
 .saving-filters { margin-top: 14px; }
 .saving-row .data-row-main { flex: 1; }
 .saving-row .data-row-meta { line-height: 1.5; }

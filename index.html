@@ -12,7 +12,7 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <link rel="stylesheet" href="styles.css?v=19" />
+    <link rel="stylesheet" href="styles.css?v=20" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -319,6 +319,10 @@
         </section>
         <section class="panel savings-section">
           <div class="section-heading"><div><p class="eyebrow">ELİNDEKİLER</p><h2>Varlıkların</h2></div></div>
+          <div id="marketStatus" class="market-status" hidden>
+            <p class="monthly-cash-note"><span id="marketStatusText" aria-live="polite"></span> · Kaynak: <a href="https://finans.truncgil.com/" target="_blank" rel="noopener noreferrer">Trunçgil Finans</a></p>
+            <button id="refreshPrices" class="table-action" type="button">Yenile</button>
+          </div>
           <div id="holdingList" class="data-list compact-list"></div>
         </section>
         <section class="panel form-panel form-page-panel savings-section">
@@ -521,8 +525,8 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=19"></script>
-    <script src="savings.js?v=19"></script>
-    <script src="app.js?v=19"></script>
+    <script src="notifier/finance.js?v=20"></script>
+    <script src="savings.js?v=20"></script>
+    <script src="app.js?v=20"></script>
   </body>
 </html>

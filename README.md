@@ -34,7 +34,7 @@ Expenses can have a `categoryId`. The workspace's list, with optional monthly li
 
 ## Savings
 
-`savings.js` tracks purchases and sales of gold, silver, currencies, and custom assets in the `savings` collection. Cost uses the weighted average method, and a sale larger than the amount held on that date is refused. Current prices, custom assets, and the goal are stored in `settings/savings`; prices are entered by hand, and a later purchase or sale price takes precedence over an older entered one. Savings are separate from the cash forecast.
+`savings.js` tracks purchases and sales of gold, silver, currencies, and custom assets in the `savings` collection. Cost uses the weighted average method, and a sale larger than the amount held on that date is refused. Current prices, custom assets, and the goal are stored in `settings/savings`; a later purchase or sale price takes precedence over older prices. Gold, silver, and currency prices come from the free [Trunçgil Finans](https://finans.truncgil.com/) feed (buying price, refreshed at most every 10 minutes while the app is open). The last prices are kept in the browser for when the feed is unreachable. An owner can set their own price for any asset; custom assets are always priced by hand. Savings are separate from the cash forecast.
 
 ## Installable app
 

@@ -2,17 +2,28 @@
 // Loaded before app.js; shared helpers and state from app.js are only used at run time.
 
 const SAVING_ASSETS = [
-  { id: "gram-altin", name: "Gram altın", unit: "gr", group: "Altın ve gümüş" },
-  { id: "altin-22", name: "22 ayar altın (bilezik)", unit: "gr", group: "Altın ve gümüş" },
-  { id: "ceyrek-altin", name: "Çeyrek altın", unit: "adet", group: "Altın ve gümüş" },
-  { id: "yarim-altin", name: "Yarım altın", unit: "adet", group: "Altın ve gümüş" },
-  { id: "tam-altin", name: "Tam altın", unit: "adet", group: "Altın ve gümüş" },
-  { id: "ata-altin", name: "Cumhuriyet / Ata altını", unit: "adet", group: "Altın ve gümüş" },
-  { id: "gumus", name: "Gümüş", unit: "gr", group: "Altın ve gümüş" },
-  { id: "usd", name: "Dolar", unit: "USD", group: "Döviz" },
-  { id: "eur", name: "Euro", unit: "EUR", group: "Döviz" },
-  { id: "gbp", name: "Sterlin", unit: "GBP", group: "Döviz" }
+  { id: "gram-altin", name: "Gram altın", unit: "gr", group: "Altın ve gümüş", symbol: "GRA" },
+  { id: "altin-22", name: "22 ayar altın (bilezik)", unit: "gr", group: "Altın ve gümüş", symbol: "YIA" },
+  { id: "ceyrek-altin", name: "Çeyrek altın", unit: "adet", group: "Altın ve gümüş", symbol: "CEYREKALTIN" },
+  { id: "yarim-altin", name: "Yarım altın", unit: "adet", group: "Altın ve gümüş", symbol: "YARIMALTIN" },
+  { id: "tam-altin", name: "Tam altın", unit: "adet", group: "Altın ve gümüş", symbol: "TAMALTIN" },
+  { id: "ata-altin", name: "Cumhuriyet / Ata altını", unit: "adet", group: "Altın ve gümüş", symbol: "ATAALTIN" },
+  { id: "gumus", name: "Gümüş", unit: "gr", group: "Altın ve gümüş", symbol: "GUMUS" },
+  { id: "usd", name: "Dolar", unit: "USD", group: "Döviz", symbol: "USD" },
+  { id: "eur", name: "Euro", unit: "EUR", group: "Döviz", symbol: "EUR" },
+  { id: "gbp", name: "Sterlin", unit: "GBP", group: "Döviz", symbol: "GBP" }
 ];
+
+// Public price feed; only prices are requested and no user data is sent.
+const MARKET_PRICES_URL = "https://finans.truncgil.com/api/v1/rates";
+const MARKET_PRICES_KEY = "hesapkitap:market-prices";
+const MARKET_REFRESH_MS = 10 * 60 * 1000;
+const MARKET_RETRY_MS = 60 * 1000;
+
+let marketPrices = readStoredMarketPrices();
+let marketFetchedAt = 0;
+let marketAttemptedAt = 0;
+let marketStatus = "";
 
 let savings = [];
 let savingSettings = {};
@@ -24,6 +35,80 @@ function resetSavings() {
   savingSettings = {};
   savingsLoaded = false;
   if (editingSavingId) resetSavingForm();
+}
+
+function readStoredMarketPrices() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(MARKET_PRICES_KEY));
+    return stored?.updatedAt && stored.prices ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+// Keeps the buying price: what the owner would receive when selling today.
+function parseMarketPrices(response) {
+  const updatedAt = response?.meta?.updated_at;
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(updatedAt || "")) throw new Error("Unexpected price response");
+  const prices = {};
+  SAVING_ASSETS.forEach(asset => {
+    const price = Number(response.data?.[asset.symbol]?.buying);
+    if (Number.isFinite(price) && price > 0) prices[asset.id] = price;
+  });
+  if (!Object.keys(prices).length) throw new Error("No usable prices in the response");
+  return { updatedAt, prices };
+}
+
+async function fetchMarketPrices() {
+  const response = await fetch(MARKET_PRICES_URL, {
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) throw new Error(`Price request failed: ${response.status}`);
+  return parseMarketPrices(await response.json());
+}
+
+async function refreshMarketPrices({ force = false } = {}) {
+  const now = Date.now();
+  if (marketStatus === "loading") return;
+  if (!savings.some(record => savingAsset(record.assetId).symbol)) return;
+  if (!force && (now - marketFetchedAt < MARKET_REFRESH_MS || now - marketAttemptedAt < MARKET_RETRY_MS)) return;
+  marketAttemptedAt = now;
+  marketStatus = "loading";
+  renderMarketStatus();
+  try {
+    // The feed occasionally drops a connection, so try once more before giving up.
+    marketPrices = await fetchMarketPrices().catch(fetchMarketPrices);
+    marketFetchedAt = Date.now();
+    marketStatus = "";
+    try {
+      localStorage.setItem(MARKET_PRICES_KEY, JSON.stringify(marketPrices));
+    } catch {
+      // Prices still work for this visit when storage is unavailable.
+    }
+  } catch (error) {
+    console.error("HesapKitap market price error:", error);
+    marketStatus = "failed";
+  }
+  renderSavings();
+}
+
+function formatMarketTime(updatedAt) {
+  return `${formatDay(updatedAt.slice(0, 10))} ${updatedAt.slice(11, 16)}`;
+}
+
+function renderMarketStatus() {
+  const automatic = savings.some(record => savingAsset(record.assetId).symbol);
+  const last = marketPrices ? ` Son bilinen fiyatlar: ${formatMarketTime(marketPrices.updatedAt)}.` : "";
+  const text = marketStatus === "loading"
+    ? "Fiyatlar alınıyor…"
+    : marketStatus === "failed"
+      ? `Güncel fiyatlara ulaşılamadı.${last}`
+      : marketPrices ? `Altın ve döviz alış fiyatları: ${formatMarketTime(marketPrices.updatedAt)}` : "";
+  document.getElementById("marketStatus").hidden = !automatic;
+  document.getElementById("marketStatusText").textContent = text;
+  document.getElementById("refreshPrices").disabled = marketStatus === "loading";
 }
 
 // Weighted average cost. Purchase fees raise the cost; sale fees lower the proceeds.
@@ -66,18 +151,21 @@ function calculateHoldings(records) {
   return { holdings: [...holdings.values()], saleProfits, oversold };
 }
 
-// The entered price is used unless a later purchase or sale shows a newer one.
-function valueHoldings(holdings, prices) {
+// Order: the user's own price, the market price, an older entered price, the last trade.
+// A price older than the last trade is not used.
+function valueHoldings(holdings, prices, market) {
+  const marketDate = market?.updatedAt.slice(0, 10);
   const rows = holdings.map(holding => {
-    const entered = prices?.[holding.assetId];
-    const isEntered = Boolean(entered) && entered.date >= holding.lastDate;
-    const price = isEntered ? Number(entered.price) : holding.lastPrice;
+    const entered = prices?.[holding.assetId]?.date >= holding.lastDate ? prices[holding.assetId] : null;
+    const marketPrice = marketDate >= holding.lastDate ? market.prices[holding.assetId] : null;
+    const source = entered && (entered.manual || !marketPrice) ? "entered" : marketPrice ? "market" : "trade";
+    const price = source === "entered" ? Number(entered.price) : source === "market" ? marketPrice : holding.lastPrice;
     const value = holding.quantity * price;
     return {
       ...holding,
       price,
-      priceDate: isEntered ? entered.date : holding.lastDate,
-      isEntered,
+      priceDate: source === "entered" ? entered.date : source === "market" ? marketDate : holding.lastDate,
+      source,
       value,
       profit: value - holding.cost
     };
@@ -122,7 +210,7 @@ function formatDay(date) {
 function renderSavings() {
   const format = value => installmentCurrency.format(value);
   const { holdings, saleProfits } = calculateHoldings(savings);
-  const portfolio = valueHoldings(holdings, savingSettings.prices);
+  const portfolio = valueHoldings(holdings, savingSettings.prices, marketPrices);
   const canEdit = canEditWorkspace();
   const disabled = canEdit ? "" : "disabled";
   const setProfit = (id, profit, cost) => {
@@ -152,7 +240,11 @@ function renderSavings() {
   if (document.activeElement !== goalInput) goalInput.value = goal || "";
 
   const owned = portfolio.rows.filter(row => row.quantity > 0).sort((a, b) => b.value - a.value);
-  document.getElementById("holdingList").innerHTML = owned.map(row => {
+  const holdingList = document.getElementById("holdingList");
+  const typing = holdingList.contains(document.activeElement) && document.activeElement.matches("[data-price-input]")
+    ? { assetId: document.activeElement.closest("[data-holding]").dataset.holding, value: document.activeElement.value }
+    : null;
+  holdingList.innerHTML = owned.map(row => {
     const asset = savingAsset(row.assetId);
     const share = portfolio.value > 0 ? Math.round(row.value / portfolio.value * 100) : 0;
     return `<div class="category-row" data-holding="${escapeHtml(row.assetId)}">
@@ -164,14 +256,23 @@ function renderSavings() {
       </div>
       <div class="holding-price">
         <label class="input-field"><span>Güncel birim fiyat (₺)</span><input data-price-input type="number" min="0" step="any" inputmode="decimal" value="${Number(row.price.toFixed(4))}" ${disabled} /></label>
-        ${canEdit ? '<button class="table-action" type="button" data-save-price>Fiyatı güncelle</button>' : ""}
+        ${canEdit ? `<button class="table-action" type="button" data-save-price>${asset.symbol && row.source !== "entered" ? "Kendi fiyatımı kullan" : "Fiyatı güncelle"}</button>` : ""}
+        ${canEdit && asset.symbol && row.source === "entered" ? '<button class="table-action" type="button" data-auto-price>Otomatiğe dön</button>' : ""}
       </div>
-      <span class="data-row-meta">${row.isEntered ? "Girdiğin fiyat" : "Son işlemindeki fiyat"} · ${escapeHtml(formatDay(row.priceDate))}</span>
+      <span class="data-row-meta">${{ entered: "Girdiğin fiyat", market: "Otomatik alış fiyatı", trade: "Son işlemindeki fiyat" }[row.source]} · ${escapeHtml(formatDay(row.priceDate))}</span>
     </div>`;
   }).join("") || '<p class="empty-list">Henüz birikim eklenmedi. Aşağıdan ilk alımını kaydet.</p>';
+  // Keep what the user is typing when prices arrive.
+  const typedInput = typing && holdingList.querySelector(`[data-holding="${CSS.escape(typing.assetId)}"] [data-price-input]`);
+  if (typedInput) {
+    typedInput.value = typing.value;
+    typedInput.focus({ preventScroll: true });
+  }
 
   renderSavingOptions();
   renderSavingHistory(saleProfits);
+  renderMarketStatus();
+  refreshMarketPrices();
 }
 
 function renderSavingOptions() {
@@ -397,12 +498,24 @@ async function saveSavingPrice(button) {
   }
   if (!savingsWritable()) return;
   try {
-    await saveSavingSettings({ prices: { [row.dataset.holding]: { price, date: localDate() } } });
+    await saveSavingSettings({ prices: { [row.dataset.holding]: { price, date: localDate(), manual: true } } });
     render();
     showToast("Güncel fiyat kaydedildi.");
   } catch (error) {
     console.error("HesapKitap saving price error:", error);
     showToast("Fiyat kaydedilemedi. Lütfen tekrar dene.");
+  }
+}
+
+async function useAutomaticPrice(assetId) {
+  if (!savingsWritable()) return;
+  try {
+    await saveSavingSettings({ prices: { [assetId]: null } });
+    render();
+    showToast("Otomatik fiyata dönüldü.");
+  } catch (error) {
+    console.error("HesapKitap automatic price error:", error);
+    showToast("Fiyat değiştirilemedi. Lütfen tekrar dene.");
   }
 }
 
@@ -433,8 +546,13 @@ function bindSavingEvents() {
     const button = event.target.closest("button");
     if (!button) return;
     if ("savePrice" in button.dataset) saveSavingPrice(button);
+    if ("autoPrice" in button.dataset) useAutomaticPrice(button.closest("[data-holding]").dataset.holding);
+    if (button.id === "refreshPrices") refreshMarketPrices({ force: true });
     if (button.dataset.editSaving) editSaving(button.dataset.editSaving);
     if (button.dataset.deleteSaving) deleteSaving(button.dataset.deleteSaving);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshMarketPrices();
   });
   byId("savingDate").value = localDate();
 }
