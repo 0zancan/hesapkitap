@@ -194,4 +194,4 @@ function sendTestToAllDevices(db, messaging) {
   }]));
 }
 
-module.exports = { buildLimitAlerts, buildNotifications, notifyAllDevices, sendTestToAllDevices, todayInIstanbul };
+module.exports = { buildLimitAlerts, buildNotifications, loadLedger, notifyAllDevices, sendTestToAllDevices, todayInIstanbul };

@@ -1,0 +1,146 @@
+// Debts page: what is left to pay, when it ends, and net worth.
+// Calculations are in notifier/finance.js.
+
+let netWorthDays = {};
+let netWorthLoaded = false;
+let drawDebtCharts = () => {};
+
+function resetNetWorth() {
+  netWorthDays = {};
+  netWorthLoaded = false;
+}
+
+// Keeps one value per day for the chart. The daily GitHub Actions run does the same.
+async function recordNetWorth(netWorth) {
+  const today = localDate();
+  const usesMarket = savings.some(record => savingAsset(record.assetId).symbol);
+  const pricesReady = !usesMarket || marketPrices?.updatedAt.slice(0, 10) === today;
+  const isEmpty = netWorth.cash == null && !netWorth.savings && !netWorth.debt;
+  if (!netWorthLoaded || !savingsLoaded || !canEditWorkspace() || !pricesReady || isEmpty || netWorthDays[today]) return;
+  const day = { cash: netWorth.cash, savings: netWorth.savings, debt: netWorth.debt };
+  netWorthDays = { ...netWorthDays, [today]: day };
+  if (localPreview) return;
+  try {
+    await collection("settings").doc(netWorthHistoryId(today.slice(0, 4))).set({ days: { [today]: day } }, { merge: true });
+  } catch (error) {
+    console.error("HesapKitap net worth save error:", error);
+  }
+}
+
+function renderNetWorth(netWorth) {
+  const format = value => installmentCurrency.format(value);
+  const isEmpty = netWorth.cash == null && !netWorth.savings && !netWorth.debt;
+  const cash = netWorth.cash == null ? "Girilmedi" : format(netWorth.cash);
+  document.getElementById("netWorthPanel").hidden = isEmpty;
+  ["netWorthPanelValue", "netWorthValue"].forEach(id => {
+    const element = document.getElementById(id);
+    element.textContent = format(netWorth.net);
+    element.classList.toggle("negative", netWorth.net < 0);
+  });
+  document.getElementById("netWorthPanelDetail").textContent =
+    `Nakit ${cash} + birikim ${format(netWorth.savings)} − borç ${format(netWorth.debt)}`;
+  document.getElementById("netWorthCash").textContent = cash;
+  document.getElementById("netWorthSavings").textContent = format(netWorth.savings);
+  document.getElementById("netWorthDebt").textContent = format(netWorth.debt);
+}
+
+function drawNetWorthLine(netWorth) {
+  const today = localDate();
+  const points = [
+    // Days without entered cash are not comparable with days that have it.
+    ...Object.entries(netWorthDays)
+      .filter(([date, day]) => date < today && (day.cash != null || netWorth.cash == null)).sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, day]) => ({ date, net: (day.cash || 0) + day.savings - day.debt })),
+    { date: today, net: netWorth.net }
+  ];
+  document.getElementById("netWorthNote").hidden = points.length > 1;
+  drawLineChart(document.getElementById("netWorthLine"), points, {
+    series: [{ key: "net", label: "net varlık", style: "value" }],
+    label: `Net varlığın zaman içindeki değişimi. Bugün ${installmentCurrency.format(netWorth.net)}.`,
+    startLabel: shortDay(points[0].date, points[0].date.slice(0, 4) !== today.slice(0, 4)),
+    endLabel: "Bugün",
+    title: point => formatDay(point.date)
+  });
+}
+
+function drawDebtPayoff(debts, total) {
+  const today = localDate();
+  const payoff = debtPayoff(debts, today);
+  // Each later point is the end of its month, placed on the first day of the next one.
+  const points = [
+    { date: today, remaining: total, title: "Bugün" },
+    ...payoff.map(({ month, remaining }) => ({
+      date: `${monthOffset(month, 1)}-01`, remaining, title: `${monthLabel(month, true)} sonu`
+    }))
+  ];
+  drawLineChart(document.getElementById("debtPayoffLine"), points, {
+    series: [{ key: "remaining", label: "kalan borç", style: "value" }],
+    label: `Kalan borcun aylara göre azalışı. ${monthLabel(payoff.at(-1).month, true)} sonunda biter.`,
+    startLabel: "Bugün",
+    endLabel: monthLabel(payoff.at(-1).month, true),
+    title: point => point.title,
+    restIndex: 0
+  });
+}
+
+function renderDebtRow(debt) {
+  const { kind, record, next } = debt;
+  const today = localDate();
+  const percent = debt.total > 0 ? Math.floor((1 - debt.remaining / debt.total) * 100 + 1e-9) : 0;
+  // A single payment may be budgeted for a later month than its own date.
+  const recordDate = dueDateForMonth(kind, record, next.month);
+  const dueDate = recordDate.startsWith(next.month) ? recordDate : "";
+  const isLate = next.month < today.slice(0, 7) || (dueDate && dueDate < today);
+  const details = [
+    ...(categoryName(record) ? [categoryName(record)] : []),
+    debt.count > 1 ? `${debt.count} taksitin ${debt.paidCount} tanesi ödendi` : "Tek ödeme",
+    ...(debt.count > 1 ? [`taksit ${installmentCurrency.format(next.amount)}`] : []),
+    `${isLate ? "geciken" : "sıradaki"} ${dueDate ? formatDay(dueDate) : monthLabel(next.month, true)}`,
+    `bitiş ${monthLabel(debt.endMonth, true)}`
+  ];
+  return `<div class="category-row">
+    <div class="category-row-head"><span>${escapeHtml(record.description || "Borç")}</span><span>${debt.count > 1 ? `<small>%${percent} bitti</small>` : ""}${escapeHtml(installmentCurrency.format(debt.remaining))}</span></div>
+    ${debt.count > 1 ? `<div class="category-bar"><span style="width: ${percent}%"></span></div>` : ""}
+    <div class="holding-details">
+      <span class="data-row-meta">${escapeHtml(details.join(" · "))}</span>
+      ${canEditWorkspace() ? `<button class="table-action" type="button" data-edit-collection="${kind}" data-id="${escapeHtml(record.id)}">Düzenle</button>` : ""}
+    </div>
+  </div>`;
+}
+
+function renderDebts() {
+  const today = localDate();
+  const ledger = currentLedger();
+  const debts = listDebts(ledger);
+  const netWorth = calculateNetWorth(ledger, currentPortfolio().value, today);
+  renderNetWorth(netWorth);
+  recordNetWorth(netWorth);
+
+  const dueThisMonth = debts.flatMap(debt => debt.unpaid)
+    .filter(payment => payment.month <= today.slice(0, 7))
+    .reduce((total, payment) => total + payment.amount, 0);
+  const lastMonth = debts.reduce((last, debt) => debt.endMonth > last ? debt.endMonth : last, "");
+  document.getElementById("debtTotal").textContent = installmentCurrency.format(netWorth.debt);
+  document.getElementById("debtSummary").textContent = debts.length
+    ? `${debts.length} borç · bu ay ödenecek ${installmentCurrency.format(dueThisMonth)} · hepsi ${monthLabel(lastMonth, true)} sonunda biter`
+    : "Ödenmemiş borcun yok.";
+  document.getElementById("debtPayoffLine").hidden = debts.length === 0;
+  document.getElementById("debtList").innerHTML = debts.map(renderDebtRow).join("")
+    || '<p class="empty-list">Taksitli giderler ve bitiş ayı olan düzenli giderler burada görünür.</p>';
+
+  const endless = recurringCosts.filter(cost => cost.type !== "income" && !cost.endMonth
+    && DEBT_CATEGORY_IDS.includes(cost.categoryId));
+  const hint = document.getElementById("debtHint");
+  hint.hidden = endless.length === 0;
+  hint.textContent = `Bitiş ayı girilmediği için hesaba katılmayanlar: ${endless.map(cost => cost.description).join(", ")}. Düzenli gelir/gider sayfasından bitiş ayını gir.`;
+
+  drawDebtCharts = () => {
+    drawNetWorthLine(netWorth);
+    if (debts.length) drawDebtPayoff(debts, netWorth.debt);
+  };
+  if (document.getElementById("netWorthLine").clientWidth) drawDebtCharts();
+}
+
+function bindDebtEvents() {
+  redrawOnResize("netWorthLine", () => drawDebtCharts());
+}

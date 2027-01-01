@@ -342,6 +342,10 @@ h1, h2, h3, p { margin-top: 0; }
 .saving-row .data-row-main { flex: 1; }
 .saving-row .data-row-meta { line-height: 1.5; }
 .saving-row .data-row-amount { text-align: right; }
+.signed-value.negative { color: var(--red); }
+.debt-summary { margin: 6px 0 14px; }
+.debt-hint { margin: 12px 0 0; }
+.holding-details .table-action { flex: 0 0 auto; align-self: start; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 11px; }
 .cost-realized-checkbox { margin-top: 7px; }
@@ -359,7 +363,7 @@ h1, h2, h3, p { margin-top: 0; }
   .workspace-grid { grid-template-columns: 1fr; }
   .side-stack { grid-template-columns: 1fr 1fr; align-items: start; }
 }
-@media (max-width: 2100px) {
+@media (max-width: 2600px) {
   .topbar { height: auto; flex-wrap: wrap; gap: 9px 16px; padding-top: 12px; padding-bottom: 12px; }
   .app-nav { width: 100%; justify-content: flex-start; margin: 0; order: 3; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .app-nav::-webkit-scrollbar { display: none; }

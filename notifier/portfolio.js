@@ -105,7 +105,7 @@ function valueHoldings(holdings, prices, market) {
 // Daily prices are stored per asset rather than as a portfolio total, so the history
 // stays correct when a purchase or sale is added, edited, or deleted later.
 // One document per year keeps each document small.
-const PRICE_HISTORY_START_YEAR = 2027;
+const HISTORY_START_YEAR = 2027;
 
 function priceHistoryId(year) {
   return `savingPrices-${year}`;

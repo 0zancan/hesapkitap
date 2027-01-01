@@ -330,9 +330,103 @@ function summarizeCategories({ transactions, recurringCosts, plannedCosts }, cat
   return rows;
 }
 
+// Debts are installments, recurring costs with an end month, and single payments in a debt category.
+// Recurring costs in the user's own categories are commitments rather than debts.
+const DEBT_CATEGORY_IDS = DEFAULT_CATEGORIES.map(category => category.id);
+
+function isDebt(kind, record) {
+  if (record.type === "income") return false;
+  const inDebtCategory = DEBT_CATEGORY_IDS.includes(record.categoryId);
+  if (kind === "transactions") return Number(record.installments) > 1 || inDebtCategory;
+  return isValidMonth(record.endMonth) && (!record.categoryId || inDebtCategory);
+}
+
+function debtPayments(kind, record) {
+  if (kind === "transactions") {
+    return transactionInstallmentMonths(record).map(month => ({
+      month,
+      amount: transactionExpenseForMonth(record, month),
+      paid: isTransactionRealizedForMonth(record, month)
+    }));
+  }
+  const payments = [];
+  for (let month = record.startMonth; isValidMonth(month) && month <= record.endMonth; month = monthOffset(month, 1)) {
+    payments.push({
+      month,
+      amount: recurringCostForMonth(record, month),
+      paid: month < RECURRING_PAYMENT_TRACKING_START || isCostRealizedForMonth(record, month)
+    });
+  }
+  return payments;
+}
+
+// Debts with something left to pay, the one that ends first on top.
+function listDebts({ transactions, recurringCosts }) {
+  const sum = payments => payments.reduce((total, payment) => total + payment.amount, 0);
+  return [
+    ...transactions.map(record => ({ kind: "transactions", record })),
+    ...recurringCosts.map(record => ({ kind: "recurringCosts", record }))
+  ].filter(({ kind, record }) => isDebt(kind, record)).map(({ kind, record }) => {
+    const payments = debtPayments(kind, record);
+    const unpaid = payments.filter(payment => !payment.paid);
+    return {
+      kind,
+      record,
+      unpaid,
+      total: sum(payments),
+      remaining: sum(unpaid),
+      count: payments.length,
+      paidCount: payments.length - unpaid.length,
+      next: unpaid[0],
+      endMonth: unpaid.at(-1)?.month
+    };
+  }).filter(debt => debt.remaining > 0.005)
+    .sort((a, b) => a.endMonth.localeCompare(b.endMonth) || b.remaining - a.remaining);
+}
+
+// Debt left at the end of each month if every payment is made on time, overdue ones this month.
+function debtPayoff(debts, today) {
+  const currentMonth = today.slice(0, 7);
+  const lastMonth = debts.reduce((last, debt) => debt.endMonth > last ? debt.endMonth : last, currentMonth);
+  const points = [];
+  for (let month = currentMonth; month <= lastMonth; month = monthOffset(month, 1)) {
+    points.push({
+      month,
+      remaining: debts.reduce((total, debt) => total + debt.unpaid
+        .filter(payment => payment.month > month)
+        .reduce((sum, payment) => sum + payment.amount, 0), 0)
+    });
+  }
+  return points;
+}
+
+// Money on hand today, or null when no cash was ever entered.
+function currentCash(ledger, today) {
+  const month = today.slice(0, 7);
+  const entered = Object.entries(ledger.monthlyCashByMonth).some(([key, cash]) => key <= month && cash != null);
+  if (!entered) return null;
+  const current = calculateLedgerForecast(ledger, month, today)[0];
+  return current.opening + current.realizedIncome - current.realizedExpenses;
+}
+
+function calculateNetWorth(ledger, savingsValue, today) {
+  const cash = currentCash(ledger, today);
+  const debt = listDebts(ledger).reduce((total, item) => total + item.remaining, 0);
+  return { cash, savings: savingsValue, debt, net: (cash || 0) + savingsValue - debt };
+}
+
+function netWorthHistoryId(year) {
+  return `netWorth-${year}`;
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     DEFAULT_CATEGORIES,
+    listDebts,
+    debtPayoff,
+    currentCash,
+    calculateNetWorth,
+    netWorthHistoryId,
     remainingDebt,
     summarizeCategories,
     localMonth,

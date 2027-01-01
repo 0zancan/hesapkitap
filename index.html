@@ -12,8 +12,8 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=23"></script>
-    <link rel="stylesheet" href="styles.css?v=23" />
+    <script src="theme.js?v=24"></script>
+    <link rel="stylesheet" href="styles.css?v=24" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -39,6 +39,7 @@
           <a href="#transactions" data-view-link="transactions">Hareket ekle</a>
           <a href="#recurring" data-view-link="recurring">Düzenli gelir/gider</a>
           <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
+          <a href="#debts" data-view-link="debts">Borçlar</a>
           <a href="#savings" data-view-link="savings">Birikimler</a>
           <a href="#percentage" data-view-link="percentage">YüzdeHesap</a>
           <a href="#categories" data-view-link="categories">Kategoriler</a>
@@ -138,6 +139,14 @@
               <tbody id="forecastTableBody"></tbody>
             </table>
           </div>
+        </section>
+
+        <section id="netWorthPanel" class="panel category-panel" hidden>
+          <div class="section-heading">
+            <div><p class="eyebrow">NET VARLIK</p><h2 id="netWorthPanelValue" class="signed-value"></h2></div>
+            <a class="table-action category-link" href="#debts">Ayrıntılar</a>
+          </div>
+          <p id="netWorthPanelDetail" class="monthly-cash-note"></p>
         </section>
 
         <section id="savingsPanel" class="panel category-panel" hidden>
@@ -297,6 +306,35 @@
             <button id="cancelPlannedEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
           </form>
           <div id="plannedList" class="data-list compact-list"></div>
+        </section>
+      </main>
+
+      <main id="debtsView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">KREDİLER, TAKSİTLER VE BORÇLAR</p>
+            <h1>Borçlar ve net varlık</h1>
+            <p class="subheading">Ne kadar borcun kaldığını, ne zaman biteceğini ve elinde net ne olduğunu gör.</p>
+          </div>
+        </section>
+        <section class="panel savings-section">
+          <div class="metric-grid cash-balance-grid savings-grid">
+            <article class="metric-card"><span class="metric-label">Net varlık</span><strong id="netWorthValue" class="signed-value"></strong></article>
+            <article class="metric-card"><span class="metric-label">Nakit</span><strong id="netWorthCash"></strong></article>
+            <article class="metric-card"><span class="metric-label">Birikim</span><strong id="netWorthSavings"></strong></article>
+            <article class="metric-card"><span class="metric-label">Toplam borç</span><strong id="netWorthDebt"></strong></article>
+          </div>
+          <div id="netWorthLine" class="chart"></div>
+          <p id="netWorthNote" class="monthly-cash-note">Net varlık her gün kaydedilir; çizgi yarından itibaren oluşmaya başlar.</p>
+          <p class="monthly-cash-note">Net varlık = nakit + birikim − kalan borç. Nakit, Genel bakış'a girdiğin "Toplam Nakit"ten gelir.</p>
+        </section>
+        <section class="panel savings-section">
+          <div class="section-heading"><div><p class="eyebrow">KALAN BORÇ</p><h2 id="debtTotal"></h2></div></div>
+          <p id="debtSummary" class="monthly-cash-note debt-summary"></p>
+          <div id="debtPayoffLine" class="chart"></div>
+          <div id="debtList" class="data-list compact-list"></div>
+          <p id="debtHint" class="sharing-message debt-hint" hidden></p>
+          <p class="monthly-cash-note">Kalan borç, ödenmemiş taksitlerin toplamıdır. Krediyi erken kapatırsan banka faiz düşeceği için daha az isteyebilir.</p>
         </section>
       </main>
 
@@ -563,10 +601,11 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=23"></script>
-    <script src="notifier/portfolio.js?v=23"></script>
-    <script src="charts.js?v=23"></script>
-    <script src="savings.js?v=23"></script>
-    <script src="app.js?v=23"></script>
+    <script src="notifier/finance.js?v=24"></script>
+    <script src="notifier/portfolio.js?v=24"></script>
+    <script src="charts.js?v=24"></script>
+    <script src="debts.js?v=24"></script>
+    <script src="savings.js?v=24"></script>
+    <script src="app.js?v=24"></script>
   </body>
 </html>

@@ -24,7 +24,8 @@ function htmlElement(name, { className = "", text = "" } = {}, children = []) {
 }
 
 function compactAmount(value) {
-  return `₺${new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 }).format(value)}`;
+  const amount = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 }).format(Math.abs(value));
+  return `${value < 0 ? "-" : ""}₺${amount}`;
 }
 
 function shortDay(date, withYear) {
@@ -183,24 +184,20 @@ function niceTicks(minimum, maximum, count = 4) {
   }
 }
 
-function drawValueLine(portfolio) {
-  const container = document.getElementById("savingLine");
+// Points are { date, ...values }. Series are [{ key, label, style }], the main one first.
+// Points before "estimatedBefore" are drawn dashed. The marker rests on "restIndex".
+function drawLineChart(container, points, options) {
+  const { series, label, startLabel, endLabel, title, extraRow, estimatedBefore = "", restIndex = points.length - 1 } = options;
   const width = container.clientWidth;
   if (!width) return;
-  const today = localDate();
-  const firstTrade = savings.reduce((first, record) => record.date < first ? record.date : first, today);
-  const firstPriceDay = Object.keys(savingPriceDays).sort()[0] || today;
-  const rangeStart = savingRange === "all" ? firstTrade : shiftDate(today, -Number(savingRange));
-  const start = rangeStart > firstTrade ? rangeStart : firstTrade;
-  const points = portfolioHistory(savings, savingPriceDays, start, today, portfolio);
   const height = 220;
   const margin = { top: 10, right: 12, bottom: 24, left: 54 };
-  const amounts = points.flatMap(point => [point.value, point.cost]);
+  const amounts = points.flatMap(point => series.map(({ key }) => point[key]));
   const ticks = niceTicks(Math.min(...amounts), Math.max(...amounts));
   const low = ticks[0];
   const high = ticks.at(-1);
-  const startTime = Date.parse(start);
-  const duration = Date.parse(today) - startTime;
+  const startTime = Date.parse(points[0].date);
+  const duration = Date.parse(points.at(-1).date) - startTime;
   const x = date => duration
     ? margin.left + (Date.parse(date) - startTime) / duration * (width - margin.left - margin.right)
     : (margin.left + width - margin.right) / 2;
@@ -209,38 +206,40 @@ function drawValueLine(portfolio) {
     `${index ? "L" : "M"}${x(point.date).toFixed(1)} ${y(point[key]).toFixed(1)}`).join("");
   const svg = svgElement("svg", {
     class: "chart-interactive", viewBox: `0 0 ${width} ${height}`, height, tabindex: 0, role: "img",
-    "aria-label": `Birikim değeri ve maliyeti. Bugün değer ${installmentCurrency.format(portfolio.value)}, maliyet ${installmentCurrency.format(portfolio.cost)}. Ok tuşlarıyla günler arasında gezebilirsin.`
+    "aria-label": `${label} Ok tuşlarıyla noktalar arasında gezebilirsin.`
   });
   ticks.forEach(tick => svg.append(
     svgElement("line", { class: "grid-line", x1: margin.left, x2: width - margin.right, y1: y(tick), y2: y(tick) }),
     svgElement("text", { x: margin.left - 8, y: y(tick) + 4, "text-anchor": "end" }, compactAmount(tick))
   ));
-  const withYear = start.slice(0, 4) !== today.slice(0, 4);
-  if (duration) svg.append(svgElement("text", { x: margin.left, y: height - 6 }, shortDay(start, withYear)));
+  if (duration) svg.append(svgElement("text", { x: margin.left, y: height - 6 }, startLabel));
   svg.append(svgElement("text", {
-    x: duration ? width - margin.right : x(today), y: height - 6, "text-anchor": duration ? "end" : "middle"
-  }, "Bugün"));
+    x: duration ? width - margin.right : x(points[0].date), y: height - 6, "text-anchor": duration ? "end" : "middle"
+  }, endLabel));
 
-  const estimated = points.filter(point => point.date < firstPriceDay);
-  const tracked = points.slice(estimated.length);
-  svg.append(svgElement("path", { class: "cost-line", d: path(points, "cost") }));
-  if (estimated.length) svg.append(svgElement("path", { class: "value-line estimated", d: path([...estimated, tracked[0]], "value") }));
-  if (tracked.length > 1) svg.append(svgElement("path", { class: "value-line", d: path(tracked, "value") }));
+  const estimatedCount = points.filter(point => point.date < estimatedBefore).length;
+  const [main, ...others] = series;
+  others.forEach(({ key, style }) => svg.append(svgElement("path", { class: `${style}-line`, d: path(points, key) })));
+  if (estimatedCount) {
+    svg.append(svgElement("path", { class: `${main.style}-line estimated`, d: path(points.slice(0, estimatedCount + 1), main.key) }));
+  }
+  if (points.length - estimatedCount > 1) {
+    svg.append(svgElement("path", { class: `${main.style}-line`, d: path(points.slice(estimatedCount), main.key) }));
+  }
 
   const crosshair = svgElement("line", { class: "crosshair", y1: margin.top, y2: height - margin.bottom });
-  const costMarker = svgElement("circle", { class: "marker cost", r: 5 });
-  const valueMarker = svgElement("circle", { class: "marker value", r: 5 });
-  svg.append(crosshair, costMarker, valueMarker);
-  let selected = points.length - 1;
+  const markers = [...others, main].map(({ key, style }) => [svgElement("circle", { class: `marker ${style}`, r: 5 }), key]);
+  svg.append(crosshair, ...markers.map(([marker]) => marker));
+  let selected = restIndex;
   const place = index => {
     selected = index;
     const point = points[index];
     const left = x(point.date);
     crosshair.setAttribute("x1", left);
     crosshair.setAttribute("x2", left);
-    [[costMarker, point.cost], [valueMarker, point.value]].forEach(([marker, amount]) => {
+    markers.forEach(([marker, key]) => {
       marker.setAttribute("cx", left);
-      marker.setAttribute("cy", y(amount));
+      marker.setAttribute("cy", y(point[key]));
     });
     return left;
   };
@@ -248,14 +247,13 @@ function drawValueLine(portfolio) {
     const point = points[index];
     const left = place(index);
     crosshair.style.visibility = "visible";
-    showChartTooltip(container, `${formatDay(point.date)}${point.date < firstPriceDay ? " · tahmini" : ""}`, [
-      [installmentCurrency.format(point.value), "değer", "value"],
-      [installmentCurrency.format(point.cost), "maliyet", "cost"],
-      [formatProfit(point.value - point.cost, point.cost), "fark"]
+    showChartTooltip(container, `${title(point)}${point.date < estimatedBefore ? " · tahmini" : ""}`, [
+      ...series.map(({ key, label: name, style }) => [installmentCurrency.format(point[key]), name, style]),
+      ...(extraRow ? extraRow(point) : [])
     ], left);
   };
   const reset = () => {
-    place(points.length - 1);
+    place(restIndex);
     crosshair.style.visibility = "hidden";
     hideChartTooltip(container);
   };
@@ -277,9 +275,37 @@ function drawValueLine(portfolio) {
   });
   container.replaceChildren(svg);
   reset();
+}
+
+// Redraws when the container gets a new width, which includes its page being opened.
+function redrawOnResize(elementId, draw) {
+  let width = 0;
+  new ResizeObserver(([entry]) => {
+    if (entry.contentRect.width === width) return;
+    width = entry.contentRect.width;
+    if (width) draw();
+  }).observe(document.getElementById(elementId));
+}
+
+function drawValueLine(portfolio) {
+  const today = localDate();
+  const firstTrade = savings.reduce((first, record) => record.date < first ? record.date : first, today);
+  const firstPriceDay = Object.keys(savingPriceDays).sort()[0] || today;
+  const rangeStart = savingRange === "all" ? firstTrade : shiftDate(today, -Number(savingRange));
+  const start = rangeStart > firstTrade ? rangeStart : firstTrade;
+  const points = portfolioHistory(savings, savingPriceDays, start, today, portfolio);
+  drawLineChart(document.getElementById("savingLine"), points, {
+    series: [{ key: "value", label: "değer", style: "value" }, { key: "cost", label: "maliyet", style: "cost" }],
+    label: `Birikim değeri ve maliyeti. Bugün değer ${installmentCurrency.format(portfolio.value)}, maliyet ${installmentCurrency.format(portfolio.cost)}.`,
+    startLabel: shortDay(start, start.slice(0, 4) !== today.slice(0, 4)),
+    endLabel: "Bugün",
+    title: point => formatDay(point.date),
+    extraRow: point => [[formatProfit(point.value - point.cost, point.cost), "fark"]],
+    estimatedBefore: firstPriceDay
+  });
 
   const note = document.getElementById("savingLineNote");
-  note.hidden = !estimated.length;
+  note.hidden = points[0].date >= firstPriceDay;
   note.textContent = `Kesik çizgi tahminidir: ${formatDay(firstPriceDay)} öncesinde günlük fiyat kaydı olmadığı için alış ve satış fiyatların kullanıldı.`;
 
   const every = Math.ceil(points.length / 30);
@@ -370,11 +396,5 @@ function bindSavingCharts() {
       item.setAttribute("aria-pressed", String(item === button)));
     drawSavingCharts();
   });
-  // Also fires when the page is opened, because a hidden chart has no width.
-  let width = 0;
-  new ResizeObserver(([entry]) => {
-    if (entry.contentRect.width === width) return;
-    width = entry.contentRect.width;
-    if (width) drawSavingCharts();
-  }).observe(document.getElementById("savingLine"));
+  redrawOnResize("savingLine", () => drawSavingCharts());
 }

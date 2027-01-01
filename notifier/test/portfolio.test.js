@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { monthlyPurchases, portfolioHistory, portfolioOn, pricesToRecord, profitSince } = require("../portfolio");
-const { recordDailyPrices } = require("../prices");
+const { recordDailyHistory } = require("../history");
 
 const buy = (date, quantity, unitPrice, assetId = "usd") => ({ id: date + assetId, side: "buy", date, quantity, unitPrice, assetId });
 const sell = (date, quantity, unitPrice) => ({ ...buy(date, quantity, unitPrice), id: `s${date}`, side: "sell" });
@@ -53,6 +53,6 @@ test("own prices replace market prices and an old feed is not recorded", () => {
 
 test("an unreachable feed does not fail the daily run", async () => {
   let calls = 0;
-  const recorded = await recordDailyPrices(null, "2027-01-12", async () => { calls += 1; throw new Error("down"); });
+  const recorded = await recordDailyHistory(null, "2027-01-12", async () => { calls += 1; throw new Error("down"); });
   assert.deepEqual([recorded, calls], [0, 2]);
 });

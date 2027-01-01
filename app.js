@@ -197,6 +197,12 @@ async function loadUserData({ applyStartMonth = false } = {}) {
         "savings",
         "Birikimler için Firestore kurallarının güncellenmesi gerekiyor.",
         "Birikimler yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
+      ),
+      optional(
+        loadDailyHistory(ownerUid, netWorthHistoryId),
+        "net worth",
+        "Net varlık geçmişi için Firestore kurallarının güncellenmesi gerekiyor.",
+        "Net varlık geçmişi yüklenemedi."
       )
     ]);
   } catch (error) {
@@ -204,7 +210,7 @@ async function loadUserData({ applyStartMonth = false } = {}) {
     throw error;
   }
   if (isStale()) return;
-  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories, loadedSavings] = loaded;
+  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories, loadedSavings, loadedNetWorth] = loaded;
   transactions = loadedTransactions;
   recurringCosts = loadedRecurring;
   plannedCosts = loadedPlanned;
@@ -214,6 +220,8 @@ async function loadUserData({ applyStartMonth = false } = {}) {
     savingSettings = loadedSavings[1].settings;
     savingPriceDays = loadedSavings[1].priceDays;
   }
+  netWorthLoaded = Boolean(loadedNetWorth);
+  netWorthDays = loadedNetWorth || {};
   categoriesLoaded = Boolean(loadedCategories);
   if (loadedCategories) categories = loadedCategories;
   if (!localPreview) {
@@ -450,6 +458,7 @@ function handleMonthlyCashInput(event) {
   if (amount === null) delete monthlyCashByMonth[month];
   else monthlyCashByMonth[month] = amount;
   renderOverview(false);
+  renderDebts();
   scheduleMonthlyCashSave(month, amount);
 }
 
@@ -1065,6 +1074,7 @@ function render() {
   renderUpcoming();
   renderCategories();
   renderSavings();
+  renderDebts();
   renderTransactions();
   renderSimpleList("recurringList", recurringCosts, "recurringCosts");
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
@@ -1770,6 +1780,7 @@ async function activateWorkspace(ownerUid) {
   categories = DEFAULT_CATEGORIES;
   categoriesLoaded = false;
   resetSavings();
+  resetNetWorth();
   renderWorkspaceSelector();
   updateWorkspaceAccess();
   render();
@@ -2282,7 +2293,7 @@ function setupInstall() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -2324,6 +2335,7 @@ function configureFirebase() {
       categories = DEFAULT_CATEGORIES;
       categoriesLoaded = false;
       resetSavings();
+      resetNetWorth();
       outgoingInvitations = [];
       incomingInvitations = [];
       sharedMembers = [];
@@ -2351,5 +2363,6 @@ bindEvents();
 bindNotificationEvents();
 bindCategoryEvents();
 bindSavingEvents();
+bindDebtEvents();
 setupInstall();
 configureFirebase();

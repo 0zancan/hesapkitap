@@ -57,6 +57,7 @@ async function refreshMarketPrices({ force = false } = {}) {
     marketStatus = "failed";
   }
   renderSavings();
+  renderDebts();
 }
 
 function formatMarketTime(updatedAt) {
@@ -76,19 +77,21 @@ function renderMarketStatus() {
   document.getElementById("refreshPrices").disabled = marketStatus === "loading";
 }
 
-// Loads the settings and every stored year of daily prices.
-async function loadSavingSettings(ownerUid) {
-  const settings = userCollection(ownerUid, "settings");
+// Reads daily records kept in one settings document per year.
+async function loadDailyHistory(ownerUid, documentId) {
   const years = [];
-  for (let year = PRICE_HISTORY_START_YEAR; year <= Number(localDate().slice(0, 4)); year += 1) years.push(year);
-  const [saved, ...history] = await Promise.all([
-    settings.doc("savings").get(),
-    ...years.map(year => settings.doc(priceHistoryId(year)).get())
+  for (let year = HISTORY_START_YEAR; year <= Number(localDate().slice(0, 4)); year += 1) years.push(year);
+  const history = await Promise.all(years.map(year =>
+    userCollection(ownerUid, "settings").doc(documentId(year)).get()));
+  return Object.assign({}, ...history.map(snapshot => snapshot.data()?.days || {}));
+}
+
+async function loadSavingSettings(ownerUid) {
+  const [saved, priceDays] = await Promise.all([
+    userCollection(ownerUid, "settings").doc("savings").get(),
+    loadDailyHistory(ownerUid, priceHistoryId)
   ]);
-  return {
-    settings: saved.data() || {},
-    priceDays: Object.assign({}, ...history.map(snapshot => snapshot.data()?.days || {}))
-  };
+  return { settings: saved.data() || {}, priceDays };
 }
 
 // Stores today's prices for the charts. The daily GitHub Actions run does the same,
@@ -107,6 +110,10 @@ async function recordPrices({ force = false } = {}) {
   } catch (error) {
     console.error("HesapKitap price history error:", error);
   }
+}
+
+function currentPortfolio() {
+  return valueHoldings(calculateHoldings(savings).holdings, savingSettings.prices, marketPrices);
 }
 
 function savingAssets() {
