@@ -44,6 +44,10 @@ Price alarms (`alarms.js`) are stored in `settings/priceAlarms` and checked in e
 
 `debts.js` lists installments, recurring costs with an end month, and single payments in the built-in debt categories. Net worth is cash on hand plus savings minus unpaid debt; one value per day is kept in `settings/netWorth-<year>` by the app and by the daily run (`notifier/history.js`).
 
+## Credit cards and quick add
+
+Cards (`cards.js`) are in `settings/cards`. A transaction with a `cardId` is budgeted in the month its statement is due; statements are shown and reminded as one payment. The + button (`quick-add.js`) saves an expense made today. When it is paid in cash, the amount is taken from the entered cash and kept in `cashTaken`, so it can be given back if the record is deleted or unmarked.
+
 ## Monthly report
 
 `reports.js` compares a month with the one before it. In the first week of a month the notifier sends the last month's report once per device (`lastReport`).

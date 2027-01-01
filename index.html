@@ -12,8 +12,8 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=27"></script>
-    <link rel="stylesheet" href="styles.css?v=27" />
+    <script src="theme.js?v=28"></script>
+    <link rel="stylesheet" href="styles.css?v=28" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -40,6 +40,7 @@
           <a href="#recurring" data-view-link="recurring">Düzenli gelir/gider</a>
           <a href="#planned" data-view-link="planned">Planlanan harcamalar</a>
           <a href="#debts" data-view-link="debts">Borçlar</a>
+          <a href="#cards" data-view-link="cards">Kartlar</a>
           <a href="#savings" data-view-link="savings">Birikimler</a>
           <a href="#reports" data-view-link="reports">Raporlar</a>
           <a href="#percentage" data-view-link="percentage">YüzdeHesap</a>
@@ -222,6 +223,11 @@
             </label>
             <label class="input-field"><span>Açıklama</span><input id="transactionDescription" maxlength="100" placeholder="Örn. Maaş, market, fatura" required /></label>
             <label id="transactionCategoryField" class="input-field"><span>Kategori (isteğe bağlı)</span><select id="transactionCategory" data-category-select></select></label>
+            <label id="transactionCardField" class="input-field" hidden>
+              <span>Kartla mı ödedin?</span>
+              <select id="transactionCard" data-card-default="" data-card-select='<option value="">Hayır / nakit, banka</option>'><option value="">Hayır / nakit, banka</option></select>
+              <small class="input-help">Kart seçersen bütçe ayı, ekstrenin ödeneceği aya göre seçilir.</small>
+            </label>
             <div class="form-row transaction-amount-row">
               <label class="input-field"><span id="transactionAmountLabel">Tutar (₺)</span><input id="transactionAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
               <label id="transactionInstallmentsField" class="input-field"><span>Taksit sayısı</span><input id="transactionInstallments" type="number" min="1" max="120" step="1" value="1" required /></label>
@@ -341,6 +347,33 @@
           <div id="debtList" class="data-list compact-list"></div>
           <p id="debtHint" class="sharing-message debt-hint" hidden></p>
           <p class="monthly-cash-note">Kalan borç, ödenmemiş taksitlerin toplamıdır. Krediyi erken kapatırsan banka faiz düşeceği için daha az isteyebilir.</p>
+        </section>
+      </main>
+
+      <main id="cardsView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">KREDİ KARTLARI</p>
+            <h1>Kartlar</h1>
+            <p class="subheading">Hangi ekstrede ne ödeyeceğini ve limitinin ne kadarının dolduğunu gör.</p>
+          </div>
+        </section>
+        <section class="panel savings-section">
+          <div id="cardList" class="data-list compact-list"></div>
+          <p class="monthly-cash-note">Yalnızca harcama eklerken bu kartı seçtiğin kayıtlar sayılır. Kartta önceden borcun varsa onu da bir gider olarak ekleyip kartı seç.</p>
+        </section>
+        <section class="panel form-panel form-page-panel savings-section">
+          <div class="section-heading"><div><p class="eyebrow">KART BİLGİSİ</p><h2>Kart ekle veya düzenle</h2></div></div>
+          <form id="cardForm" class="entry-form">
+            <label class="input-field"><span>Kart adı</span><input id="cardName" maxlength="40" placeholder="Örn. Bonus" autocomplete="off" required /><small class="input-help">Kart numaranı yazma; yalnızca tanıyacağın bir ad yeterli.</small></label>
+            <label class="input-field"><span>Limit (₺, isteğe bağlı)</span><input id="cardLimit" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Örn. 50000" /></label>
+            <div class="form-row">
+              <label class="input-field"><span>Hesap kesim günü</span><input id="cardStatementDay" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Örn. 20" required /></label>
+              <label class="input-field"><span>Son ödeme günü</span><input id="cardDueDay" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Örn. 30" required /></label>
+            </div>
+            <button id="cardSubmit" class="primary-button" type="submit">Kart ekle</button>
+            <button id="cancelCardEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
+          </form>
         </section>
       </main>
 
@@ -677,22 +710,42 @@
           <div id="percentageCalculationList" class="data-list compact-list"></div>
         </section>
       </main>
+      <button id="quickAddButton" class="quick-add-button" type="button" aria-label="Hızlı gider ekle" hidden>+</button>
     </div>
 
+    <dialog id="quickAdd" class="quick-add" aria-labelledby="quickTitle">
+      <form id="quickForm" class="entry-form" novalidate>
+        <div class="section-heading"><h2 id="quickTitle">Hızlı gider</h2><button id="quickClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
+        <div class="quick-amount-row">
+          <label class="input-field"><span>Tutar (₺)</span><input id="quickAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" /></label>
+          <button id="quickPlus" class="table-action" type="button" aria-label="Bir tutar daha topla">+</button>
+        </div>
+        <label class="input-field"><span>Ne için?</span><input id="quickDescription" maxlength="100" placeholder="Örn. Market" autocomplete="off" /></label>
+        <label class="input-field"><span>Kategori</span><select id="quickCategory" data-category-select></select></label>
+        <div class="form-row">
+          <label class="input-field"><span>Nasıl ödedin?</span><select id="quickPayment" data-card-default="cash" data-card-select='<option value="cash">Nakit / banka kartı</option><option value="later">Henüz ödemedim</option>'><option value="cash">Nakit / banka kartı</option></select></label>
+          <label id="quickInstallmentsField" class="input-field" hidden><span>Taksit</span><input id="quickInstallments" type="number" min="1" max="120" step="1" value="1" inputmode="numeric" /></label>
+        </div>
+        <p id="quickHint" class="form-hint" aria-live="polite" hidden></p>
+        <button id="quickSubmit" class="primary-button" type="submit">Kaydet</button>
+      </form>
+    </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=27"></script>
-    <script src="notifier/portfolio.js?v=27"></script>
-    <script src="charts.js?v=27"></script>
-    <script src="debts.js?v=27"></script>
-    <script src="backup.js?v=27"></script>
-    <script src="alarms.js?v=27"></script>
-    <script src="reports.js?v=27"></script>
-    <script src="savings.js?v=27"></script>
-    <script src="app.js?v=27"></script>
+    <script src="notifier/finance.js?v=28"></script>
+    <script src="notifier/portfolio.js?v=28"></script>
+    <script src="charts.js?v=28"></script>
+    <script src="debts.js?v=28"></script>
+    <script src="backup.js?v=28"></script>
+    <script src="alarms.js?v=28"></script>
+    <script src="reports.js?v=28"></script>
+    <script src="cards.js?v=28"></script>
+    <script src="quick-add.js?v=28"></script>
+    <script src="savings.js?v=28"></script>
+    <script src="app.js?v=28"></script>
   </body>
 </html>

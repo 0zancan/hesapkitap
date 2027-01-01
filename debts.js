@@ -83,6 +83,27 @@ function drawDebtPayoff(debts, total) {
   });
 }
 
+// One row per card instead of one per purchase.
+function groupCardDebts(debts) {
+  const rows = debts.filter(debt => !cards.some(card => card.id === debt.record.cardId));
+  cards.forEach(card => {
+    const unpaid = cardPayments(card, transactions);
+    if (!unpaid.length) return;
+    rows.push({
+      kind: "cards",
+      record: { description: card.name, payDay: card.dueDay },
+      unpaid,
+      remaining: unpaid.reduce((total, item) => total + item.amount, 0),
+      next: {
+        month: unpaid[0].month,
+        amount: unpaid.filter(item => item.month === unpaid[0].month).reduce((total, item) => total + item.amount, 0)
+      },
+      endMonth: unpaid.at(-1).month
+    });
+  });
+  return rows.sort((a, b) => a.endMonth.localeCompare(b.endMonth) || b.remaining - a.remaining);
+}
+
 function renderDebtRow(debt) {
   const { kind, record, next } = debt;
   const today = localDate();
@@ -93,8 +114,9 @@ function renderDebtRow(debt) {
   const isLate = next.month < today.slice(0, 7) || (dueDate && dueDate < today);
   const details = [
     ...(categoryName(record) ? [categoryName(record)] : []),
-    debt.count > 1 ? `${debt.count} taksitin ${debt.paidCount} tanesi ödendi` : "Tek ödeme",
-    ...(debt.count > 1 ? [`taksit ${installmentCurrency.format(next.amount)}`] : []),
+    kind === "cards" ? "Kredi kartı"
+      : debt.count > 1 ? `${debt.count} taksitin ${debt.paidCount} tanesi ödendi` : "Tek ödeme",
+    ...(kind === "cards" ? [`ekstre ${installmentCurrency.format(next.amount)}`] : debt.count > 1 ? [`taksit ${installmentCurrency.format(next.amount)}`] : []),
     `${isLate ? "geciken" : "sıradaki"} ${dueDate ? formatDay(dueDate) : monthLabel(next.month, true)}`,
     `bitiş ${monthLabel(debt.endMonth, true)}`
   ];
@@ -103,7 +125,7 @@ function renderDebtRow(debt) {
     ${debt.count > 1 ? `<div class="category-bar"><span style="width: ${percent}%"></span></div>` : ""}
     <div class="holding-details">
       <span class="data-row-meta">${escapeHtml(details.join(" · "))}</span>
-      ${canEditWorkspace() ? `<button class="table-action" type="button" data-edit-collection="${kind}" data-id="${escapeHtml(record.id)}">Düzenle</button>` : ""}
+      ${kind === "cards" ? '<a class="table-action category-link" href="#cards">Kart</a>' : canEditWorkspace() ? `<button class="table-action" type="button" data-edit-collection="${kind}" data-id="${escapeHtml(record.id)}">Düzenle</button>` : ""}
     </div>
   </div>`;
 }
@@ -111,7 +133,7 @@ function renderDebtRow(debt) {
 function renderDebts() {
   const today = localDate();
   const ledger = currentLedger();
-  const debts = listDebts(ledger);
+  const debts = groupCardDebts(listDebts(ledger));
   const netWorth = calculateNetWorth(ledger, currentPortfolio().value, today);
   renderNetWorth(netWorth);
   recordNetWorth(netWorth);

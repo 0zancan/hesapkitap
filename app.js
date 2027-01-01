@@ -60,6 +60,8 @@ document.getElementById("recurringStart").value = localMonth();
 document.getElementById("plannedStart").value = localMonth();
 
 function showToast(message) {
+  // An open dialog covers everything outside it.
+  (document.querySelector("dialog[open]") || document.body).append(toast);
   toast.textContent = message;
   toast.classList.add("show");
   clearTimeout(toastTimer);
@@ -203,6 +205,12 @@ async function loadUserData({ applyStartMonth = false } = {}) {
         "net worth",
         "Net varlık geçmişi için Firestore kurallarının güncellenmesi gerekiyor.",
         "Net varlık geçmişi yüklenemedi."
+      ),
+      optional(
+        userCollection(ownerUid, "settings").doc("cards").get().then(snapshot => snapshot.data()?.items || []),
+        "cards",
+        "Kartlar için Firestore kurallarının güncellenmesi gerekiyor.",
+        "Kartlar yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
       )
     ]);
   } catch (error) {
@@ -210,7 +218,7 @@ async function loadUserData({ applyStartMonth = false } = {}) {
     throw error;
   }
   if (isStale()) return;
-  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories, loadedSavings, loadedNetWorth] = loaded;
+  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories, loadedSavings, loadedNetWorth, loadedCards] = loaded;
   transactions = loadedTransactions;
   recurringCosts = loadedRecurring;
   plannedCosts = loadedPlanned;
@@ -221,6 +229,8 @@ async function loadUserData({ applyStartMonth = false } = {}) {
     savingPriceDays = loadedSavings[1].priceDays;
     priceAlarms = loadedSavings[1].alarms;
   }
+  cardsLoaded = Boolean(loadedCards);
+  cards = loadedCards || [];
   netWorthLoaded = Boolean(loadedNetWorth);
   netWorthDays = loadedNetWorth || {};
   categoriesLoaded = Boolean(loadedCategories);
@@ -318,11 +328,12 @@ function updateWorkspaceAccess() {
     control.disabled = localPreview || Boolean(sharingError);
   });
 
-  document.querySelectorAll("#transactionsView .entry-form, #recurringView .entry-form, #plannedView .entry-form, #percentageView .entry-form, #categoriesView .entry-form, #savingsView .entry-form").forEach(form => {
+  document.querySelectorAll("#transactionsView .entry-form, #recurringView .entry-form, #plannedView .entry-form, #percentageView .entry-form, #categoriesView .entry-form, #savingsView .entry-form, #cardsView .entry-form").forEach(form => {
     Array.from(form.elements).forEach(control => {
       control.disabled = !canEdit;
     });
   });
+  document.getElementById("quickAddButton").hidden = !canEdit;
   document.getElementById("monthlyCashInput").disabled = !canEdit;
   document.getElementById("saveStartMonthButton").disabled = !canEdit;
   document.getElementById("autoStartMonth").disabled = !canEdit;
@@ -532,10 +543,14 @@ function matchesSearch(item, words) {
   const amount = Number(item.amount) || 0;
   const amounts = [amount, amount / Math.max(1, Number(item.installments) || 1)];
   const text = normalizeText([
-    item.description, categoryName(item), item.date,
+    item.description, transactionTags(item), item.date,
     ...amounts.flatMap(value => [installmentCurrency.format(value), installmentCurrency.format(value).replaceAll(".", "")])
   ].join(" "));
   return words.every(word => text.includes(word));
+}
+
+function transactionTags(item) {
+  return [categoryName(item), cards.find(card => card.id === item.cardId)?.name].filter(Boolean).join(" · ");
 }
 
 function renderTransactions() {
@@ -582,7 +597,7 @@ function renderTransactions() {
       <tr>
         <td data-label="Tür"><span class="transaction-type ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "Gelir" : "Gider"}</span></td>
         <td data-label="Tarih / bütçe">${escapeHtml(item.date || "")}<span class="transaction-detail">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
-        <td data-label="Açıklama"><div>${escapeHtml(item.description || "Hareket")}${categoryName(item) ? `<span class="transaction-detail">${escapeHtml(categoryName(item))}</span>` : ""}</div></td>
+        <td data-label="Açıklama"><div>${escapeHtml(item.description || "Hareket")}${transactionTags(item) ? `<span class="transaction-detail">${escapeHtml(transactionTags(item))}</span>` : ""}</div></td>
         <td data-label="Tutar" class="numeric-cell amount-cell ${item.type === "income" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))}${installmentDetail}</td>
         <td data-label="Taksit" class="numeric-cell">${item.type === "expense" ? installments : "—"}</td>
         <td data-label="Gerçekleşti">${realizedControl}</td>
@@ -601,7 +616,7 @@ function renderTransactions() {
 }
 
 function renderOverdue() {
-  const overdue = overdueExpenses();
+  const overdue = groupCardPayments(overdueExpenses(), cards);
   document.getElementById("overduePanel").hidden = overdue.length === 0;
   document.getElementById("payAllOverdueButton").hidden = !canEditWorkspace();
   document.getElementById("overdueTotal").textContent =
@@ -613,7 +628,9 @@ function renderOverdue() {
 
 function renderPaymentRow({ kind, record, month, amount, isIncome = false }, detail) {
   const id = escapeHtml(record.id);
-  const target = kind === "recurringCosts"
+  const target = kind === "cards"
+    ? `data-realized-card="${id}" data-card-month="${month}"`
+    : kind === "recurringCosts"
     ? `data-realized-cost="${id}" data-cost-collection="recurringCosts" data-cost-month="${month}"`
     : record.type === "expense" && Number(record.installments) > 1
       ? `data-realized-installment="${id}" data-installment-month="${month}"`
@@ -629,7 +646,7 @@ function renderPaymentRow({ kind, record, month, amount, isIncome = false }, det
 }
 
 function renderUpcoming() {
-  const upcoming = upcomingItems();
+  const upcoming = groupCardPayments(upcomingItems(), cards);
   document.getElementById("upcomingList").innerHTML = upcoming.length
     ? upcoming.map(item => renderPaymentRow(item, dueLabel(item, localDate()))).join("")
     : '<p class="empty-list">Önümüzdeki 30 günde bekleyen ödeme veya gelir yok.</p>';
@@ -653,12 +670,10 @@ async function updateRecords(entries) {
   }
 }
 
-async function payAllOverdue() {
-  if (!canEditWorkspace()) return;
-  const overdue = overdueExpenses();
-  if (!overdue.length || !confirm(`${overdue.length} geciken ödemenin hepsi ödendi olarak işaretlensin mi?`)) return;
+// Updates that mark payments as paid. items: [{ kind, record, month }]
+function paidEntries(items) {
   const updates = new Map();
-  overdue.forEach(({ kind, record, month }) => {
+  items.forEach(({ kind, record, month }) => {
     const key = `${kind}:${record.id}`;
     if (kind === "transactions" && !(Number(record.installments) > 1)) {
       updates.set(key, { kind, record, data: { realized: true } });
@@ -675,7 +690,14 @@ async function payAllOverdue() {
       }
     });
   });
-  const entries = [...updates.values()];
+  return [...updates.values()];
+}
+
+async function payAllOverdue() {
+  if (!canEditWorkspace()) return;
+  const overdue = overdueExpenses();
+  if (!overdue.length || !confirm(`${overdue.length} geciken ödemenin hepsi ödendi olarak işaretlensin mi?`)) return;
+  const entries = paidEntries(overdue);
   const button = document.getElementById("payAllOverdueButton");
   button.disabled = true;
   try {
@@ -1083,6 +1105,7 @@ function renderOverview(syncInput = true) {
 }
 
 function render() {
+  renderCards();
   renderOverview();
   renderOverdue();
   renderUpcoming();
@@ -1125,6 +1148,13 @@ async function handleSubmit(event, collectionName, createRecord) {
       delete recordData.realizedMonths;
     }
   }
+  // An edited expense that was taken from the entered cash keeps the cash in step with it.
+  const previousCash = editing && collectionName === "transactions"
+    ? Number(transactions.find(item => item.id === editing.id)?.cashTaken) || 0 : 0;
+  if (previousCash) {
+    const isStillPaid = recordData.type === "expense" && recordData.realized && !(recordData.installments > 1);
+    recordData.cashTaken = isStillPaid ? recordData.amount : 0;
+  }
   if (localPreview) {
     const entries = recordsForCollection(collectionName);
     if (editing) {
@@ -1153,6 +1183,9 @@ async function handleSubmit(event, collectionName, createRecord) {
         ...recordData,
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       });
+      if (previousCash !== (recordData.cashTaken || 0) && changeCash(previousCash - recordData.cashTaken)) {
+        await flushMonthlyCashSave(localMonth());
+      }
     } else {
       await collection(collectionName).add({
         ...recordData,
@@ -1315,8 +1348,9 @@ function updateInstallmentEntry() {
     ? "Değişiklikleri kaydet"
     : !isExpense ? "Geliri kaydet" : installments > 1 ? "Taksitli gideri ekle" : "Gideri kaydet";
 
+  document.getElementById("transactionCardField").hidden = !isExpense || cards.length === 0;
   const payDayField = document.getElementById("transactionPayDayField");
-  payDayField.hidden = !isExpense || !(installments > 1);
+  payDayField.hidden = !isExpense || !(installments > 1) || Boolean(selectedCard("transactionCard"));
   document.getElementById("transactionPayDay").disabled = payDayField.hidden || !canEditWorkspace();
 
   const showPreview = isExpense && amount > 0 && Number.isInteger(installments) && installments > 1;
@@ -1352,6 +1386,15 @@ function readCategoryId(formName) {
 
 function readPayDay(inputId) {
   return Number(document.getElementById(inputId).value) || null;
+}
+
+function readTransactionPayment() {
+  const card = document.getElementById("transactionType").value === "expense" && selectedCard("transactionCard");
+  if (card) return { cardId: card.id, payDay: card.dueDay };
+  return {
+    cardId: "",
+    payDay: document.getElementById("transactionPayDayField").hidden ? null : readPayDay("transactionPayDay")
+  };
 }
 
 function readRecurringForm() {
@@ -1411,6 +1454,11 @@ function changeAmountMode(formName, nextMode) {
   else updatePlannedInstallmentEntry();
 }
 
+function selectTransactionCard(record) {
+  const isKnown = cards.some(card => card.id === record.cardId);
+  document.getElementById("transactionCard").value = isKnown ? `card:${record.cardId}` : "";
+}
+
 function beginEdit(collectionName, recordId) {
   if (!canEditWorkspace()) return;
   const record = recordsForCollection(collectionName).find(item => item.id === recordId);
@@ -1447,6 +1495,9 @@ function beginEdit(collectionName, recordId) {
     document.getElementById("transactionBudgetMonth").value = record.budgetMonth || record.date?.slice(0, 7) || localMonth();
     document.getElementById("transactionDescription").value = record.description || "";
     document.getElementById("transactionCategory").value = findCategory(record)?.id || "";
+    selectTransactionCard(record);
+    // The month was already decided when the record was saved.
+    transactionBudgetMonthCustomized = true;
     document.getElementById("transactionInstallments").value = String(installments);
     document.getElementById("transactionPayDay").value = record.payDay || "";
     document.getElementById("transactionAmount").value = String(
@@ -1521,7 +1572,8 @@ function duplicateTransaction(recordId) {
   document.getElementById("transactionDate").value = localDate();
   document.getElementById("transactionBudgetMonth").value = monthInput.value || localMonth();
   document.getElementById("transactionDescription").value = record.description || "";
-    document.getElementById("transactionCategory").value = findCategory(record)?.id || "";
+  document.getElementById("transactionCategory").value = findCategory(record)?.id || "";
+  selectTransactionCard(record);
   document.getElementById("transactionInstallments").value = String(installments);
   document.getElementById("transactionPayDay").value = record.payDay || "";
   document.getElementById("transactionAmount").value = String(
@@ -1529,7 +1581,8 @@ function duplicateTransaction(recordId) {
   );
   transactionBudgetMonthCustomized = false;
   setAmountMode("transaction", mode);
-  updateInstallmentEntry();
+  if (selectedCard("transactionCard")) applyCardToTransactionForm();
+  else updateInstallmentEntry();
   if (window.location.hash !== "#transactions") {
     window.location.hash = "transactions";
     updatePageView();
@@ -1798,6 +1851,7 @@ async function activateWorkspace(ownerUid) {
   resetSavings();
   resetNetWorth();
   closeOpenedBackup();
+  resetCards();
   renderWorkspaceSelector();
   updateWorkspaceAccess();
   render();
@@ -1825,9 +1879,12 @@ async function deleteRecord(button) {
     return;
   }
   try {
+    const record = recordsForCollection(button.dataset.collection).find(item => item.id === button.dataset.id);
     await collection(button.dataset.collection).doc(button.dataset.id).delete();
+    const isReturned = returnCash(record);
+    if (isReturned) await flushMonthlyCashSave(localMonth());
     await loadUserData();
-    showToast("Kayıt silindi.");
+    showToast(isReturned ? "Kayıt silindi, tutar Toplam Nakit'e geri eklendi." : "Kayıt silindi.");
   } catch (error) {
     console.error("HesapKitap delete error:", error);
     showToast("Kayıt silinemedi. Lütfen tekrar dene.");
@@ -1852,9 +1909,12 @@ async function updateTransactionRealized(input) {
   try {
     await collection("transactions").doc(transaction.id).update({
       realized,
+      ...(transaction.cashTaken ? { cashTaken: 0 } : {}),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     });
     transaction.realized = realized;
+    if (returnCash(transaction)) showToast("Tutar Toplam Nakit'e geri eklendi.");
+    transaction.cashTaken = 0;
     render();
   } catch (error) {
     console.error("HesapKitap transaction realization update error:", error);
@@ -2008,7 +2068,7 @@ function bindEvents() {
       installments: document.getElementById("transactionType").value === "expense"
         ? Number(document.getElementById("transactionInstallments").value)
         : 1,
-      payDay: document.getElementById("transactionPayDayField").hidden ? null : readPayDay("transactionPayDay")
+      ...readTransactionPayment()
     })
   ));
   document.getElementById("recurringForm").addEventListener("submit", event => handleSubmit(
@@ -2077,7 +2137,7 @@ function bindEvents() {
   });
   updateInstallmentEntry();
   monthInput.addEventListener("change", () => {
-    if (!transactionBudgetMonthCustomized) {
+    if (!transactionBudgetMonthCustomized && !selectedCard("transactionCard")) {
       document.getElementById("transactionBudgetMonth").value = monthInput.value || localMonth();
     }
     if (!document.getElementById("autoStartMonth").checked) {
@@ -2316,7 +2376,7 @@ function setupInstall() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings", "reports"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings", "reports", "cards"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -2360,6 +2420,7 @@ function configureFirebase() {
       resetSavings();
       resetNetWorth();
       closeOpenedBackup();
+      resetCards();
       outgoingInvitations = [];
       incomingInvitations = [];
       sharedMembers = [];
@@ -2391,5 +2452,7 @@ bindDebtEvents();
 bindBackupEvents();
 bindAlarmEvents();
 bindReportEvents();
+bindCardEvents();
+bindQuickAddEvents();
 setupInstall();
 configureFirebase();

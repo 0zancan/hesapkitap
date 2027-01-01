@@ -337,7 +337,7 @@ const DEBT_CATEGORY_IDS = DEFAULT_CATEGORIES.map(category => category.id);
 function isDebt(kind, record) {
   if (record.type === "income") return false;
   const inDebtCategory = DEBT_CATEGORY_IDS.includes(record.categoryId);
-  if (kind === "transactions") return Number(record.installments) > 1 || inDebtCategory;
+  if (kind === "transactions") return Number(record.installments) > 1 || Boolean(record.cardId) || inDebtCategory;
   return isValidMonth(record.endMonth) && (!record.categoryId || inDebtCategory);
 }
 
@@ -419,6 +419,61 @@ function netWorthHistoryId(year) {
   return `netWorth-${year}`;
 }
 
+// Cards are { id, name, limit, statementDay, dueDay }. A purchase after the statement day goes to
+// the next statement, and a statement is paid on the first due day after it.
+function cardStatementMonth(card, date) {
+  const month = date.slice(0, 7);
+  return Number(date.slice(8)) > card.statementDay ? monthOffset(month, 1) : month;
+}
+
+function cardDueMonth(card, date) {
+  const statementMonth = cardStatementMonth(card, date);
+  return card.dueDay > card.statementDay ? statementMonth : monthOffset(statementMonth, 1);
+}
+
+// Unpaid card payments as { kind, record, month, amount }.
+function cardPayments(card, transactions) {
+  return transactions.filter(item => item.type === "expense" && item.cardId === card.id)
+    .flatMap(record => debtPayments("transactions", record)
+      .filter(payment => !payment.paid)
+      .map(({ month, amount }) => ({ kind: "transactions", record, month, amount })))
+    .sort((a, b) => a.month.localeCompare(b.month));
+}
+
+function summarizeCard(card, transactions, today) {
+  const openMonth = cardDueMonth(card, today);
+  const payments = cardPayments(card, transactions);
+  const sum = items => items.reduce((total, item) => total + item.amount, 0);
+  const due = payments.filter(item => item.month < openMonth);
+  const dueDate = month => dueDateForMonth("transactions", { payDay: card.dueDay }, month);
+  return {
+    used: sum(payments),
+    due,
+    dueAmount: sum(due),
+    dueDate: due.length ? dueDate(due[0].month) : "",
+    openAmount: sum(payments.filter(item => item.month === openMonth)),
+    openDueDate: dueDate(openMonth),
+    statementDate: dueDateForMonth("transactions", { payDay: card.statementDay }, cardStatementMonth(card, today))
+  };
+}
+
+// Shows everything paid with one card in one month as a single statement.
+function groupCardPayments(items, cards = []) {
+  const groups = new Map();
+  return items.reduce((result, item) => {
+    const card = item.kind === "transactions" && cards.find(({ id }) => id === item.record.cardId);
+    if (!card) return [...result, item];
+    const key = `${card.id}:${item.month}`;
+    if (groups.has(key)) {
+      groups.get(key).amount += item.amount;
+      return result;
+    }
+    const group = { ...item, kind: "cards", record: { id: card.id, type: "expense", description: `${card.name} ekstresi` } };
+    groups.set(key, group);
+    return [...result, group];
+  }, []);
+}
+
 function longMonthLabel(month) {
   return new Intl.DateTimeFormat("tr-TR", { month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(`${month}-01`));
@@ -479,6 +534,9 @@ if (typeof module !== "undefined") {
   module.exports = {
     DEFAULT_CATEGORIES,
     buildMonthlyReport,
+    cardDueMonth,
+    groupCardPayments,
+    summarizeCard,
     describeChange,
     longMonthLabel,
     monthOffset,

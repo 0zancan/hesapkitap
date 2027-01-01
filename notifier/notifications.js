@@ -6,6 +6,7 @@ const {
   describeChange,
   findOverdueExpenses,
   findUpcomingItems,
+  groupCardPayments,
   longMonthLabel,
   monthOffset,
   summarizeCategories
@@ -38,7 +39,7 @@ function itemLine(item, today) {
 
 function buildNotifications(ledger, preferences, today) {
   const notifications = [];
-  const upcoming = findUpcomingItems(ledger, today);
+  const upcoming = groupCardPayments(findUpcomingItems(ledger, today), ledger.cards);
   const dueIn = (item, days) => item.dueDate && days.includes(daysUntil(item.dueDate, today));
 
   if (preferences.payments) {
@@ -66,7 +67,7 @@ function buildNotifications(ledger, preferences, today) {
   const isMonday = new Date(today).getUTCDay() === 1;
   if (preferences.weekly && isMonday) {
     const late = [
-      ...findOverdueExpenses(ledger, today),
+      ...groupCardPayments(findOverdueExpenses(ledger, today), ledger.cards),
       ...upcoming.filter(item => !item.isIncome && item.dueDate && daysUntil(item.dueDate, today) < 0)
     ];
     const negative = calculateLedgerForecast(ledger, today.slice(0, 7), today).find(month => month.net < 0);
@@ -150,10 +151,12 @@ async function loadCategories(db, workspaceUid) {
 async function loadLedger(db, workspaceUid) {
   const read = async name => (await db.collection(`users/${workspaceUid}/${name}`).get()).docs
     .map(doc => ({ ...doc.data(), id: doc.id }));
-  const [transactions, recurringCosts, plannedCosts, monthlyCash] = await Promise.all(
-    ["transactions", "recurringCosts", "plannedCosts", "monthlyCash"].map(read)
-  );
+  const [cards, transactions, recurringCosts, plannedCosts, monthlyCash] = await Promise.all([
+    db.doc(`users/${workspaceUid}/settings/cards`).get(),
+    ...["transactions", "recurringCosts", "plannedCosts", "monthlyCash"].map(read)
+  ]);
   return {
+    cards: cards.data()?.items || [],
     transactions,
     recurringCosts,
     plannedCosts,
