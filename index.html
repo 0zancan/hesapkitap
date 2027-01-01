@@ -12,8 +12,8 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=24"></script>
-    <link rel="stylesheet" href="styles.css?v=24" />
+    <script src="theme.js?v=25"></script>
+    <link rel="stylesheet" href="styles.css?v=25" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -45,6 +45,7 @@
           <a href="#categories" data-view-link="categories">Kategoriler</a>
           <a href="#sharing" data-view-link="sharing">Hesap paylaşımı</a>
           <a href="#notifications" data-view-link="notifications">Bildirimler</a>
+          <a href="#settings" data-view-link="settings">Ayarlar</a>
         </nav>
         <div class="account-actions">
           <label class="workspace-picker">
@@ -523,6 +524,40 @@
         <p id="workspaceAccessNotice" class="sharing-message access-notice" hidden></p>
       </main>
 
+      <main id="settingsView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">YEDEK VE GÜVENLİK</p>
+            <h1>Ayarlar</h1>
+            <p class="subheading">Kayıtlarını yedekle, gerektiğinde geri yükle.</p>
+          </div>
+        </section>
+        <section class="panel form-page-panel savings-section settings-section">
+          <div class="section-heading"><div><p class="eyebrow">YEDEKLEME</p><h2>Yedek al</h2></div></div>
+          <p class="sharing-intro">Seçili hesabın bütün kayıtları tek dosya olarak telefonuna iner. Dosyada tutarların açıkça yazar; güvendiğin bir yerde sakla.</p>
+          <button id="downloadBackup" class="primary-button" type="button">Yedeği indir</button>
+          <p id="backupStatus" class="monthly-cash-note"></p>
+        </section>
+        <section class="panel form-page-panel savings-section settings-section">
+          <div class="section-heading"><div><p class="eyebrow">GERİ YÜKLEME</p><h2>Yedekten geri al</h2></div></div>
+          <label class="input-field"><span>Yedek dosyası (.json)</span><input id="backupFile" type="file" accept=".json,application/json" /></label>
+          <div id="restorePanel" class="restore-panel" hidden>
+            <p id="restoreSummary" class="sharing-message" role="status"></p>
+            <button id="restoreMissing" class="secondary-button" type="button">Yalnızca eksik kayıtları geri ekle</button>
+            <button id="restoreAll" class="form-reset-button" type="button">Hesabı tamamen yedekteki hâline döndür</button>
+            <button id="cancelRestore" class="cancel-edit-button" type="button">Vazgeç</button>
+          </div>
+        </section>
+        <section class="panel form-page-panel savings-section settings-section">
+          <div class="section-heading"><div><p class="eyebrow">EXCEL</p><h2>Liste olarak indir</h2></div></div>
+          <p class="sharing-intro">Excel veya Google E-Tablolar'da açılır. Bu listeler geri yüklenemez; yedek için yukarıdaki düğmeyi kullan.</p>
+          <div class="settings-actions">
+            <button id="downloadRecords" class="secondary-button" type="button">Gelir ve giderler</button>
+            <button id="downloadSavings" class="secondary-button" type="button">Birikimler</button>
+          </div>
+        </section>
+      </main>
+
       <main id="notificationsView" class="dashboard view-page" hidden>
         <section class="page-heading">
           <div>
@@ -601,11 +636,12 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=24"></script>
-    <script src="notifier/portfolio.js?v=24"></script>
-    <script src="charts.js?v=24"></script>
-    <script src="debts.js?v=24"></script>
-    <script src="savings.js?v=24"></script>
-    <script src="app.js?v=24"></script>
+    <script src="notifier/finance.js?v=25"></script>
+    <script src="notifier/portfolio.js?v=25"></script>
+    <script src="charts.js?v=25"></script>
+    <script src="debts.js?v=25"></script>
+    <script src="backup.js?v=25"></script>
+    <script src="savings.js?v=25"></script>
+    <script src="app.js?v=25"></script>
   </body>
 </html>

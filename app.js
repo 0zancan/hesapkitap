@@ -1080,6 +1080,7 @@ function render() {
   renderSimpleList("plannedList", plannedCosts, "plannedCosts");
   renderPercentageCalculations();
   renderPercentageResults();
+  renderBackupStatus();
 }
 
 async function handleSubmit(event, collectionName, createRecord) {
@@ -1781,6 +1782,7 @@ async function activateWorkspace(ownerUid) {
   categoriesLoaded = false;
   resetSavings();
   resetNetWorth();
+  closeOpenedBackup();
   renderWorkspaceSelector();
   updateWorkspaceAccess();
   render();
@@ -2293,7 +2295,7 @@ function setupInstall() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -2336,6 +2338,7 @@ function configureFirebase() {
       categoriesLoaded = false;
       resetSavings();
       resetNetWorth();
+      closeOpenedBackup();
       outgoingInvitations = [];
       incomingInvitations = [];
       sharedMembers = [];
@@ -2364,5 +2367,6 @@ bindNotificationEvents();
 bindCategoryEvents();
 bindSavingEvents();
 bindDebtEvents();
+bindBackupEvents();
 setupInstall();
 configureFirebase();

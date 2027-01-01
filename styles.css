@@ -346,6 +346,11 @@ h1, h2, h3, p { margin-top: 0; }
 .debt-summary { margin: 6px 0 14px; }
 .debt-hint { margin: 12px 0 0; }
 .holding-details .table-action { flex: 0 0 auto; align-self: start; }
+.settings-section > .section-heading { margin-bottom: 14px; }
+.settings-section input[type="file"] { height: auto; padding: 10px; }
+.settings-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.restore-panel { display: grid; gap: 10px; margin-top: 14px; }
+.restore-panel .sharing-message { margin: 0; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 11px; }
 .cost-realized-checkbox { margin-top: 7px; }
