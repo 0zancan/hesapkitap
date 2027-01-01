@@ -212,7 +212,7 @@ h1, h2, h3, p { margin-top: 0; }
   .workspace-grid { grid-template-columns: 1fr; }
   .side-stack { grid-template-columns: 1fr 1fr; align-items: start; }
 }
-@media (max-width: 1400px) {
+@media (max-width: 1480px) {
   .topbar { height: auto; flex-wrap: wrap; gap: 9px 16px; padding-top: 12px; padding-bottom: 12px; }
   .app-nav { width: 100%; justify-content: flex-start; margin: 0; order: 3; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .app-nav::-webkit-scrollbar { display: none; }
