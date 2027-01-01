@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { calculateNetWorth, currentCash, debtPayoff, listDebts } = require("../finance");
+const { calculateNetWorth, currentCash, debtEndWithExtra, debtPayoff, extraForDebtEnd, listDebts } = require("../finance");
 
 const ledger = {
   transactions: [
@@ -40,4 +40,15 @@ test("net worth uses cash on hand and is usable without entered cash", () => {
   assert.deepEqual(calculateNetWorth(ledger, 20000, "2027-03-10"), { cash: 40000, savings: 20000, debt: 53000, net: 7000 });
   const noCash = calculateNetWorth({ ...ledger, monthlyCashByMonth: {} }, 0, "2027-03-10");
   assert.deepEqual([noCash.cash, noCash.net], [null, -53000]);
+});
+
+test("extra payments end the debt earlier", () => {
+  const debts = listDebts(ledger);
+  const today = "2027-03-10";
+  assert.equal(debtEndWithExtra(debts, 0, today), "2027-12");
+  const extra = extraForDebtEnd(debts, "2027-06", today);
+  assert.equal(extra, 1500);
+  assert.equal(debtEndWithExtra(debts, extra, today), "2027-06");
+  assert.equal(debtEndWithExtra(debts, extra - 1, today), "2027-07");
+  assert.equal(debtEndWithExtra(debts, 100000, today), "2027-03");
 });

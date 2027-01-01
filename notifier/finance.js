@@ -400,6 +400,20 @@ function debtPayoff(debts, today) {
   return points;
 }
 
+// Paying "extra" on top of the installments every month, always off the payments furthest away.
+// Returns the last month with debt left to pay.
+function debtEndWithExtra(debts, extra, today) {
+  const payoff = debtPayoff(debts, today);
+  return payoff.find(({ remaining }, index) => remaining - extra * (index + 1) <= 0.005)?.month || payoff.at(-1).month;
+}
+
+// Smallest extra monthly payment that ends the debts in the given month.
+function extraForDebtEnd(debts, endMonth, today) {
+  const payoff = debtPayoff(debts, today);
+  const index = payoff.findIndex(({ month }) => month === endMonth);
+  return index < 0 ? 0 : payoff[index].remaining / (index + 1);
+}
+
 // Money on hand today, or null when no cash was ever entered.
 function currentCash(ledger, today) {
   const month = today.slice(0, 7);
@@ -570,6 +584,7 @@ function describeChange(value, previous, format) {
   const change = value - previous;
   if (Math.abs(change) < 0.5) return "değişmedi";
   if (previous <= 0) return `${format(change)} yeni`;
+  if (value >= previous * 3) return `${Math.round(value / previous)} katına çıktı`;
   return `%${Math.max(1, Math.round(Math.abs(change) / previous * 100))} ${change > 0 ? "arttı" : "azaldı"}`;
 }
 
@@ -587,6 +602,8 @@ if (typeof module !== "undefined") {
     monthOffset,
     listDebts,
     debtPayoff,
+    debtEndWithExtra,
+    extraForDebtEnd,
     currentCash,
     calculateNetWorth,
     netWorthHistoryId,

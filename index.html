@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=32"></script>
-    <script src="privacy.js?v=32"></script>
-    <link rel="stylesheet" href="styles.css?v=32" />
+    <script src="theme.js?v=33"></script>
+    <script src="privacy.js?v=33"></script>
+    <link rel="stylesheet" href="styles.css?v=33" />
   </head>
   <body>
     <main id="authView" class="auth-screen">
@@ -405,6 +405,11 @@
           <div class="section-heading"><div><p class="eyebrow">KALAN BORÇ</p><h2 id="debtTotal"></h2></div></div>
           <p id="debtSummary" class="monthly-cash-note debt-summary"></p>
           <div id="debtPayoffLine" class="chart"></div>
+          <div id="extraPanel" class="extra-panel" hidden>
+            <label class="input-field"><span>Her ay fazladan ne kadar ödeyebilirsin? (₺)</span><input id="extraPayment" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Örn. 2000" /></label>
+            <p id="extraResult" role="status"></p>
+            <p class="monthly-cash-note">Fazla ödemenin hep en son taksitlerden düştüğü varsayılır; faiz indirimi hesaba katılmaz, yani gerçekte daha da erken bitebilir.</p>
+          </div>
           <div id="debtList" class="data-list compact-list"></div>
           <p id="debtHint" class="sharing-message debt-hint" hidden></p>
           <p class="monthly-cash-note">Kalan borç, ödenmemiş taksitlerin toplamıdır. Krediyi erken kapatırsan banka faiz düşeceği için daha az isteyebilir.</p>
@@ -663,6 +668,16 @@
           <div id="reportCategories" class="data-list compact-list"></div>
           <p class="monthly-cash-note">Aylar bütçe ayına göredir. Planlanan harcamalar ancak "ödendi" işaretlenince sayılır.</p>
         </section>
+        <section class="panel savings-section">
+          <div class="section-heading"><div><p class="eyebrow">YIL ÖZETİ</p><h2>Yıllık rapor</h2></div><div class="report-picker"><select id="reportYear" aria-label="Rapor yılı"></select></div></div>
+          <p id="yearSummary" class="report-summary"></p>
+          <div class="report-legend"><span><i></i>Gelir</span><span><i class="expense"></i>Gider</span></div>
+          <div id="yearTable"></div>
+          <div id="yearCategoriesPanel" hidden>
+            <h3 class="calendar-heading">En çok harcanan kategoriler</h3>
+            <ol id="yearCategories" class="year-categories"></ol>
+          </div>
+        </section>
       </main>
 
       <main id="settingsView" class="dashboard view-page" hidden>
@@ -816,19 +831,19 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=32"></script>
-    <script src="notifier/portfolio.js?v=32"></script>
-    <script src="charts.js?v=32"></script>
-    <script src="debts.js?v=32"></script>
-    <script src="backup.js?v=32"></script>
-    <script src="alarms.js?v=32"></script>
-    <script src="reports.js?v=32"></script>
-    <script src="cards.js?v=32"></script>
-    <script src="quick-text.js?v=32"></script>
-    <script src="quick-add.js?v=32"></script>
-    <script src="payments.js?v=32"></script>
-    <script src="planning.js?v=32"></script>
-    <script src="savings.js?v=32"></script>
-    <script src="app.js?v=32"></script>
+    <script src="notifier/finance.js?v=33"></script>
+    <script src="notifier/portfolio.js?v=33"></script>
+    <script src="charts.js?v=33"></script>
+    <script src="debts.js?v=33"></script>
+    <script src="backup.js?v=33"></script>
+    <script src="alarms.js?v=33"></script>
+    <script src="reports.js?v=33"></script>
+    <script src="cards.js?v=33"></script>
+    <script src="quick-text.js?v=33"></script>
+    <script src="quick-add.js?v=33"></script>
+    <script src="payments.js?v=33"></script>
+    <script src="planning.js?v=33"></script>
+    <script src="savings.js?v=33"></script>
+    <script src="app.js?v=33"></script>
   </body>
 </html>

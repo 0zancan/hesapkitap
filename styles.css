@@ -421,6 +421,20 @@ h1, h2, h3, p { margin-top: 0; }
 .quick-tools .table-action { min-height: 36px; }
 #quickSpeak[aria-pressed="true"] { border-color: var(--red); color: var(--red); }
 .quick-frequent button { padding: 8px 12px; border: 1px solid var(--green-line); border-radius: 18px; background: var(--green-soft); color: var(--ink); font-size: 12px; cursor: pointer; }
+.extra-panel { margin: 14px 0; padding: 14px; border: 1px solid var(--green-line); border-radius: 12px; background: var(--green-soft); }
+.extra-panel .input-field { max-width: 340px; }
+#extraResult { margin: 10px 0 6px; font-size: 13px; font-weight: 600; line-height: 1.5; }
+.extra-panel .monthly-cash-note { margin: 0; }
+.report-picker select { height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); }
+.report-legend i.expense, .year-bar.expense span { background: var(--gold); }
+.year-table { margin-top: 10px; }
+.year-bars { min-width: 70px; width: 34%; }
+.year-bar { height: 6px; margin: 3px 0; }
+.year-bar span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--green); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.year-categories { display: grid; gap: 8px; margin: 0; padding-left: 20px; font-size: 13px; }
+.year-categories li span { display: inline-block; min-width: 46%; }
+.year-categories small { margin-left: 8px; color: var(--muted); }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 11px; }
 .cost-realized-checkbox { margin-top: 7px; }
@@ -510,6 +524,7 @@ h1, h2, h3, p { margin-top: 0; }
   .daily-reserve { flex: 1 1 100%; }
   .calendar-day { min-height: 56px; }
   .calendar-day i { font-size: 9px; }
+  .year-bars { min-width: 44px; width: 20%; }
   .saving-row { flex-wrap: wrap; }
   .saving-row .data-row-main { flex: 1 0 100%; }
   .saving-filters { grid-template-columns: 1fr 1fr; }

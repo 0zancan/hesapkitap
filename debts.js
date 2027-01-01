@@ -130,7 +130,30 @@ function renderDebtRow(debt) {
   </div>`;
 }
 
+function renderExtraPayment() {
+  const today = localDate();
+  const debts = groupCardDebts(listDebts(currentLedger()));
+  const extra = Number(document.getElementById("extraPayment").value);
+  const payoff = debts.length ? debtPayoff(debts, today) : [];
+  document.getElementById("extraPanel").hidden = payoff.length < 2;
+  if (payoff.length < 2) return;
+  const lastMonth = payoff.at(-1).month;
+  const result = document.getElementById("extraResult");
+  if (extra > 0) {
+    const endMonth = debtEndWithExtra(debts, extra, today);
+    const saved = monthsBetween(endMonth, lastMonth);
+    result.textContent = saved > 0
+      ? `Borcun ${longMonthLabel(lastMonth)} yerine ${longMonthLabel(endMonth)} sonunda biter; ${saved} ay erken.`
+      : "Bu tutar bitiş ayını değiştirmiyor; biraz artırıp dene.";
+  } else {
+    // A third of the way earlier is a goal that stays within reach.
+    const goal = payoff[Math.max(0, Math.floor(payoff.length * 2 / 3) - 1)];
+    result.textContent = `Örneğin ${longMonthLabel(goal.month)} sonunda bitirmek için taksitlerin dışında ayda ${installmentCurrency.format(Math.ceil(extraForDebtEnd(debts, goal.month, today)))} ödemen gerekir.`;
+  }
+}
+
 function renderDebts() {
+  renderExtraPayment();
   const today = localDate();
   const ledger = currentLedger();
   const debts = groupCardDebts(listDebts(ledger));
@@ -164,5 +187,6 @@ function renderDebts() {
 }
 
 function bindDebtEvents() {
+  document.getElementById("extraPayment").addEventListener("input", renderExtraPayment);
   redrawOnResize("netWorthLine", () => drawDebtCharts());
 }
