@@ -35,8 +35,10 @@ function cardBalanceState(card, transactions, today) {
   const future = payments.filter(item => item.month > openMonth);
 
   const open = openRecord ? Number(openRecord.amount) || 0 : 0;
-  const days = openRecord?.periodStart && updates.length ? daysUntil(updates.at(-1).date, openRecord.periodStart) + 1 : 0;
-  const added = days > 0 ? updates.reduce((total, item) => total + (Number(item.paid) || 0), 0) + updates.at(-1).amount - (Number(openRecord.startAmount) || 0) : 0;
+  // Between updates only: installments are charged at once at the start of a period, so the first
+  // amount says nothing about the speed.
+  const days = updates.length > 1 ? daysUntil(updates.at(-1).date, updates[0].date) : 0;
+  const added = days > 0 ? updates.slice(1).reduce((total, item) => total + (Number(item.paid) || 0), 0) + updates.at(-1).amount - updates[0].amount : 0;
   const daily = days >= 3 && added > 0 ? added / days : 0;
   const daysLeft = Math.max(0, daysUntil(closeDate, today));
   const sinceUpdate = updates.length ? Math.max(0, daysUntil(today, updates.at(-1).date)) : 0;
@@ -65,7 +67,41 @@ function findReplaceable(card, transactions, today) {
       : !item.cardId && item.categoryId === "kredi-karti" && transactionBudgetMonth(item) >= closedMonth));
 }
 
-// Turns what was typed into record changes. input: { total, closed, status, part, paid, future,
+const CARD_WORDS = /kart|ekstre|visa|master|troy|wings|axess|bonus|world|maximum|maximiles|paraf|bankkart|cardfinans|miles|saglam|advantage|neo\b|play\b|akbank|garanti|yapi ?kredi|ziraat|vakif|halkbank|is ?bank|denizbank|finansbank|qnb|teb\b|enpara|ing\b|hsbc|kuveyt|papara/;
+
+// Unpaid single expenses that belong to no card, which may hold a card debt updated by hand.
+// The likely ones carry "isLikely" and come first.
+function findCardRecords(transactions) {
+  const plain = text => String(text || "").toLocaleLowerCase("tr").replaceAll("ı", "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return transactions.filter(item => item.type === "expense" && !item.cardId && !item.cardBalance
+    && !(Number(item.installments) > 1) && !item.realized && Number(item.amount) > 0)
+    .map(record => ({ record, isLikely: record.categoryId === "kredi-karti"
+      || (!DEBT_CATEGORY_IDS.includes(record.categoryId) && CARD_WORDS.test(plain(record.description)) && !/kredisi/.test(plain(record.description))) }))
+    .sort((a, b) => b.isLikely - a.isLikely || b.record.date.localeCompare(a.record.date));
+}
+
+// The day a record is paid, which may be in another month than its budget month.
+function recordDueDate(record) {
+  return dueDateForMonth("transactions", record, transactionBudgetMonth(record));
+}
+
+// Makes a record typed by hand the statement of a card, with the same amount and payment month.
+// Null when the card already has a statement in that month.
+function convertToStatement(card, record, transactions, today) {
+  const { openMonth } = cardBalanceState(card, transactions, today);
+  const month = recordDueDate(record).slice(0, 7);
+  if (findCardStatement(card, transactions, month)) return null;
+  const isOpen = month === openMonth;
+  return {
+    budgetMonth: month, description: `${card.name} ekstresi`, categoryId: "kredi-karti", cardId: card.id, cardBalance: "statement",
+    payDay: card.dueDay, date: isOpen ? today : record.date, realized: false, installments: 1,
+    balanceUpdates: isOpen ? [{ date: today, amount: Number(record.amount) }] : [],
+    ...(isOpen ? { periodStart: shiftDate(statementCloseDate(card, monthOffset(openMonth, -1)), 1), startAmount: 0 } : {})
+  };
+}
+
+// Turns what was typed into record changes. input: { period } for what the bank shows for the open
+// period, or { total } for the whole debt, with { closed, status, part, paid, future,
 // futureMonths, replacedIds }. "closed" is the whole last statement and "status" says whether it is
 // "unpaid", "paid", or "part" (of which "part" was paid); "paid" went to the card before the
 // statement closed; "future" is the part of the total that later statements ask for.
@@ -77,16 +113,19 @@ function planCardBalance(card, transactions, today, input) {
   const state = cardBalanceState(card, kept, today);
   const { openMonth, closedMonth, closedOthers, takesClosed } = state;
   const round = value => Math.round(value * 100) / 100;
-  const status = takesClosed ? input.status : "";
+  const isPeriod = input.period != null;
   const closed = takesClosed ? Number(input.closed) || 0 : 0;
-  if (takesClosed && !status) return { error: "status" };
+  // The period says nothing about the last statement, so that may be left as it is.
+  const status = !takesClosed || (isPeriod && input.status !== "paid" && !(closed > 0)) ? "" : input.status;
+  if (takesClosed && !status && (!isPeriod || closed > 0)) return { error: "status" };
   if (status === "unpaid" && !(closed > 0)) return { error: "closed" };
   if (status === "part" && !(input.part > 0 && input.part < closed && input.part >= closedOthers)) return { error: "part" };
   if (closed > 0 && closed < closedOthers - 0.005) return { error: "closedItems", amount: closedOthers };
   const closedLeft = takesClosed ? status === "unpaid" ? closed : 0 : closedOthers;
-  const future = Number(input.future) || 0;
-  const open = round(input.total - closedLeft - state.openOthers - future);
-  if (open < 0) return { error: "short", amount: round(input.total - open) };
+  const keepsFuture = input.future == null;
+  const future = keepsFuture ? state.future : Number(input.future) || 0;
+  const open = round(isPeriod ? input.period - state.openOthers : input.total - closedLeft - state.openOthers - future);
+  if (open < 0) return { error: "short", amount: round((isPeriod ? input.period : input.total) - open) };
 
   const base = month => ({
     type: "expense", date: today, budgetMonth: month, description: `${card.name} ekstresi`, categoryId: "kredi-karti",
@@ -94,17 +133,25 @@ function planCardBalance(card, transactions, today, input) {
   });
   const changes = replaced.map(record => ({ record, data: null }));
   const payments = [];
-  const carried = status === "part" ? closed - input.part : 0;
-  if (closed > 0) {
-    const amount = round((status === "part" ? input.part : closed) - closedOthers);
+  // A bank shows the unpaid rest of a statement in the total, but not in the spending of the period.
+  // So with a period the rest stays on the statement, and with a total it moves to the next one.
+  const keepsRest = isPeriod && status === "part";
+  const carried = status === "part" && !isPeriod ? closed - input.part : 0;
+  if (keepsRest && closed - input.part < closedOthers) return { error: "part" };
+  if (closed > 0 && status) {
+    const amount = round((keepsRest ? closed - input.part : status === "part" ? input.part : closed) - closedOthers);
     if (state.closedRecord) changes.push({ record: state.closedRecord, data: { amount, isFinal: true } });
     else if (amount > 0) {
       // Dated on the day it was closed, so that it does not look like spending of today.
       const date = statementCloseDate(card, closedMonth);
-      changes.push({ record: null, data: { ...base(closedMonth), date, amount, isFinal: true, balanceUpdates: [] }, isPaid: status !== "unpaid" });
+      changes.push({ record: null, data: { ...base(closedMonth), date, amount, isFinal: true, balanceUpdates: [] }, isPaid: status !== "unpaid" && !keepsRest });
     }
+    if (keepsRest) changes.push({
+      record: null, isPaid: true,
+      data: { ...base(closedMonth), cardBalance: "payment", description: `${card.name} ekstre ödemesi`, amount: round(input.part) }
+    });
   }
-  if (status === "paid" || status === "part") payments.push(...state.closedItems);
+  if (status === "paid" || (status === "part" && !keepsRest)) payments.push(...state.closedItems);
 
   let { openRecord } = state;
   let paid = (Number(input.paid) || 0) - carried;
@@ -129,6 +176,7 @@ function planCardBalance(card, transactions, today, input) {
     });
   }
 
+  if (keepsFuture) return { open, changes, payments };
   const months = Math.min(36, Math.max(1, Math.round(Number(input.futureMonths)) || 1));
   const share = round(Math.max(0, future - state.futureOthers) / months);
   for (let index = 1; index <= Math.max(months, state.futureRecords.length); index += 1) {
@@ -150,10 +198,13 @@ function addBalanceUpdate(updates, date, amount, paid = 0) {
 }
 
 // The rise between two updates, spread over the days in between, as everyday expenses.
+// The first amount of a card that was not followed before is left out, since its days are unknown.
 function spreadCardSpending(transactions) {
   return transactions.filter(item => item.cardBalance === "statement" && item.periodStart).flatMap(record => {
-    let previous = { date: shiftDate(record.periodStart, -1), amount: Number(record.startAmount) || 0 };
-    return [...(record.balanceUpdates || [])].sort((a, b) => a.date.localeCompare(b.date)).flatMap(update => {
+    const updates = [...(record.balanceUpdates || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const isFollowed = transactions.some(item => item.cardBalance === "statement" && item.cardId === record.cardId && item.budgetMonth < record.budgetMonth);
+    let previous = isFollowed ? { date: shiftDate(record.periodStart, -1), amount: Number(record.startAmount) || 0 } : updates.shift();
+    return updates.flatMap(update => {
       const spent = update.amount + (Number(update.paid) || 0) - previous.amount;
       const days = Math.max(1, daysUntil(update.date, previous.date));
       previous = update;
@@ -178,5 +229,5 @@ function cardUpdatesDue(cards, transactions, today, staleDays = 4) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { statementCloseDate, cardBalanceState, findReplaceable, planCardBalance, spreadCardSpending, cardUpdatesDue };
+  module.exports = { statementCloseDate, cardBalanceState, findReplaceable, findCardRecords, recordDueDate, convertToStatement, planCardBalance, spreadCardSpending, cardUpdatesDue };
 }

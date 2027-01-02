@@ -58,7 +58,7 @@ Cards (`cards.js`) are in `settings/cards`. A transaction with a `cardId` is bud
 
 ### Card debt updates
 
-Instead of adding purchases one by one, the owner can type the total debt the bank shows ("Borcu güncelle") and repeat it as often as they like. `notifier/card-balance.js` keeps one expense per card and statement (`cardBalance: "statement"`) and overwrites its amount; `balanceUpdates` holds the history. After the statement day the form asks for the final amount, and a new record starts for the new period. Purchases recorded one by one on the same card are subtracted from the total, so nothing counts twice. Payments made before a statement closes are separate records (`cardBalance: "payment"`). `card-updates.js` has the form and the overview panel.
+Instead of adding purchases one by one, the owner types the spending of the open period as the bank shows it, and types it again when it grows. All cards are on one sheet ("Kartları güncelle"); the window of a single card also takes the whole debt instead. A debt kept in an ordinary record so far can be linked to a card, which turns that record into the statement. `notifier/card-balance.js` keeps one expense per card and statement (`cardBalance: "statement"`) and overwrites its amount; `balanceUpdates` holds the history. After the statement day the form asks for the final amount, and a new record starts for the new period. Purchases recorded one by one on the same card are subtracted from the total, so nothing counts twice. Payments made before a statement closes are separate records (`cardBalance: "payment"`). `card-updates.js` has the form and the overview panel.
 
 ## Monthly report
 

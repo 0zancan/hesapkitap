@@ -21,6 +21,8 @@ function renderCards() {
   const bestText = document.getElementById("bestCard");
   bestText.hidden = !best;
   if (best) bestText.textContent = `Bugün ${best.card.name} ile alışveriş yaparsan ${formatDay(best.dueDate)} günü ödersin; ${best.days} gün vaden olur.`;
+  renderCardSuggestions();
+  document.getElementById("cardSheetButton").hidden = cards.length < 2 || !canEditWorkspace();
   document.getElementById("cardList").innerHTML = cards.map((card, index) => {
     const summary = summarizeCard(card, transactions, today);
     const percent = card.limit > 0 ? summary.used / card.limit * 100 : 0;
@@ -50,7 +52,7 @@ function renderCards() {
       ${statements.size ? `<details class="month-details card-statements"><summary>Sonraki ekstreler (${statements.size})</summary><dl class="card-dates">${[...statements].slice(0, 12).map(([month, amount]) =>
         `<div><dt>${escapeHtml(longMonthLabel(month))}</dt><dd>${escapeHtml(format(amount))}</dd></div>`).join("")}</dl></details>` : ""}
       ${canEditWorkspace() ? `<div class="row-actions card-actions">
-        <button class="primary-button card-update-button" type="button" data-update-card="${id}">Borcu güncelle</button>
+        <button class="primary-button card-update-button" type="button" data-update-card="${id}">Dönem içini güncelle</button>
         ${summary.dueAmount > 0 ? `<button class="table-action" type="button" data-card-action="pay" data-id="${id}">Ekstreyi ödedim</button>` : ""}
         <button class="table-action" type="button" data-card-action="edit" data-id="${id}">Düzenle</button>
         <button class="table-action delete" type="button" data-card-action="delete" data-id="${id}">Sil</button>
@@ -97,9 +99,11 @@ async function submitCard(event) {
     return;
   }
   const previous = cards.find(item => item.id === card.id);
+  const sourceId = previous ? "" : value("cardSource");
   const items = previous ? cards.map(item => item === previous ? card : item) : [...cards, card];
   if (!await saveCards(items, previous ? "Kart kaydedildi." : "Kart eklendi.")) return;
   closeCardEdit();
+  if (sourceId) await convertCardRecord(card.id, sourceId);
   if (!previous || previous.dueDay === card.dueDay) return;
   // Purchases carry the payment day themselves.
   try {
@@ -117,6 +121,7 @@ function closeCardEdit() {
   document.getElementById("cardForm").reset();
   document.getElementById("cardSubmit").textContent = "Kart ekle";
   document.getElementById("cancelCardEdit").hidden = true;
+  document.getElementById("cardSourceField").hidden = false;
 }
 
 async function handleCardAction({ cardAction, id }) {
@@ -130,6 +135,7 @@ async function handleCardAction({ cardAction, id }) {
     document.getElementById("cardDueDay").value = card.dueDay;
     document.getElementById("cardSubmit").textContent = "Değişiklikleri kaydet";
     document.getElementById("cancelCardEdit").hidden = false;
+    document.getElementById("cardSourceField").hidden = true;
     document.getElementById("cardForm").scrollIntoView?.({ behavior: "smooth", block: "center" });
     return;
   }

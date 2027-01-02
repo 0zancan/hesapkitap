@@ -223,13 +223,13 @@ function bindQuickAddEvents() {
   const dialog = document.getElementById("quickAdd");
   // On the savings page the + button records a purchase, on the cards page a debt.
   on("quickAddButton", "click", () => location.hash === "#savings" ? openSavingForm()
-    : location.hash === "#cards" && cards.length ? openCardUpdate() : openQuickAdd());
+    : location.hash === "#cards" && cards.length ? openCardSheet() : openQuickAdd());
   on("quickForm", "submit", saveQuickAdd);
   on("quickForm", "input", updateQuickAdd);
   document.querySelectorAll('input[name="quickType"]').forEach(input => input.addEventListener("change", renderFrequentExpenses));
   on("quickCardDebt", "click", () => {
     dialog.close();
-    openCardUpdate();
+    openCardSheet();
   });
   document.querySelectorAll("[data-quick-day]").forEach(button => button.addEventListener("click", () => {
     document.getElementById("quickDate").value = quickDay(button.dataset.quickDay);

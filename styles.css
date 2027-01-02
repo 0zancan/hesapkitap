@@ -1034,8 +1034,9 @@ details[open] > summary::after { transform: rotate(225deg); }
 .category-row-head > .record-mark { display: grid; }
 /* Card debt updates */
 .quick-type #quickCardDebt { flex: 1; min-height: 34px; font-size: 13px; }
-.card-closed { display: grid; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
-.card-closed legend { padding: 0 6px; font-size: 13px; font-weight: 700; }
+.card-closed[open] { display: grid; gap: 12px; }
+.card-closed { margin: 0; padding: 4px 12px; border: 1px solid var(--line); border-radius: 14px; }
+.card-closed[open] { padding-bottom: 12px; }
 .card-preview { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--green-soft); font-size: 13px; }
 .card-preview.bad { background: var(--red-soft); color: var(--red); }
 .card-replace { display: grid; gap: 6px; padding: 12px; border: 1px dashed var(--line); border-radius: 14px; font-size: 13px; }
@@ -1061,6 +1062,18 @@ details[open] > summary::after { transform: rotate(225deg); }
 .flow-gap { fill: var(--card); }
 .forecast-table td small, .year-table td small { display: block; color: var(--muted); font-size: 10px; font-weight: 500; }
 .year-bar.cash span { background: var(--series-1); }
+.card-sheet { display: grid; gap: 16px; }
+.card-sheet-row { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 4px 12px; }
+.card-sheet-row .card-debt-mark { margin-top: 27px; }
+.card-sheet-row > small, .sheet-final { grid-column: 2; }
+.card-sheet-row > small { color: var(--muted); font-size: 12px; }
+.card-sheet-row > small.due { color: var(--red); }
+.card-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line-soft); }
+.card-suggestion > div { flex: 1 1 150px; display: grid; }
+.card-suggestion small { color: var(--muted); }
+#cardSheetButton { width: 100%; margin-bottom: 14px; }
+.entry-form .chart-range label { position: relative; overflow: hidden; }
+.sheet-final { margin-top: 10px; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 12px; }
 .cost-realized-checkbox { margin-top: 7px; }

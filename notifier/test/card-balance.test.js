@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { cardBalanceState, cardUpdatesDue, findReplaceable, planCardBalance, spreadCardSpending } = require("../card-balance");
+const { cardBalanceState, cardUpdatesDue, convertToStatement, findCardRecords, findReplaceable, planCardBalance, spreadCardSpending } = require("../card-balance");
 
 // Closed on the 12th, paid on the 22nd.
 const card = { id: "k", name: "Bonus", statementDay: 12, dueDay: 22 };
@@ -33,9 +33,9 @@ test("updates overwrite one record until the statement closes", () => {
   const state = cardBalanceState(card, records, "2027-03-22");
   assert.equal(state.total, 5000);
   assert.equal(state.closeDate, "2027-04-12");
-  // 5000 over the 8 days from 13 March, then 23 more days.
-  assert.equal(state.daily, 625);
-  assert.equal(state.projected, 5000 + 625 * 23);
+  // 2000 more in 5 days, then 23 more days.
+  assert.equal(state.daily, 400);
+  assert.equal(state.projected, 5000 + 400 * 23);
 });
 
 test("the last statement is kept apart until it is paid", () => {
@@ -84,7 +84,7 @@ test("a payment before the statement closes is an expense of its own", () => {
   const payment = records.find(item => item.cardBalance === "payment");
   assert.equal(payment.amount, 2500);
   assert.equal(payment.realized, true);
-  assert.equal(Math.round(spreadCardSpending(records).reduce((total, item) => total + item.amount, 0)), 4500);
+  assert.equal(Math.round(spreadCardSpending(records).reduce((total, item) => total + item.amount, 0)), 1500);
   // Ticking the open statement as paid means the same.
   month(records, "2027-04").realized = true;
   records = save(records, "2027-03-25", { total: 400 });
@@ -130,7 +130,42 @@ test("reminders and insights follow the updates", () => {
 
   const data = { ledger, categories: [], cards: [card], savings: [], holdings: [], goal: 0, netWorthDays: {}, today: "2027-03-22", format: value => `${Math.round(value)} TL` };
   const facts = advisor.collectFacts(data);
-  assert.match(advisor.buildPageInsights("cards", data, facts)[0].title, /Bonus ekstresi 19375 TL/);
+  assert.match(advisor.buildPageInsights("cards", data, facts)[0].title, /Bonus ekstresi 14200 TL/);
   assert.match(advisor.answerQuestion("Kart borcum ne kadar?", data, facts).text, /^Toplam kart borcun 5000 TL: Bonus 5000 TL\./);
-  assert.match(advisor.answerQuestion("Nereden kısabilirim?", data, facts).text, /günde ortalama 625 TL/);
+  assert.match(advisor.answerQuestion("Nereden kısabilirim?", data, facts).text, /günde ortalama 400 TL/);
+});
+
+test("the spending of the period is enough on its own", () => {
+  let records = save([], "2027-03-15", { period: 3000 });
+  records = save(records, "2027-03-20", { period: 5000 });
+  assert.deepEqual(records.map(item => [item.budgetMonth, item.amount]), [["2027-04", 5000]]);
+  // After the 12th a new period starts; the old one waits for its final amount and its payment.
+  records = save(records, "2027-04-14", { period: 700 });
+  assert.deepEqual(records.map(item => [item.budgetMonth, item.amount, item.realized]), [["2027-04", 5000, false], ["2027-05", 700, false]]);
+  assert.equal(cardUpdatesDue([card], records, "2027-04-14")[0].kind, "final");
+  records = save(records, "2027-04-15", { period: 900, closed: 5200, status: "unpaid" });
+  assert.deepEqual(records.map(item => item.amount), [5200, 900]);
+  // A part was paid: the rest stays due with its statement.
+  const part = save(records, "2027-04-16", { period: 900, closed: 5200, status: "part", part: 2000 });
+  assert.deepEqual(part.map(item => [item.cardBalance, item.amount, item.realized]), [["statement", 3200, false], ["statement", 900, false], ["payment", 2000, true]]);
+  assert.equal(cardBalanceState(card, part, "2027-04-16").total, 4100);
+  const paid = save(records, "2027-04-16", { period: 950, closed: 5200, status: "paid" });
+  assert.deepEqual(paid.map(item => [item.amount, item.realized]), [[5200, true], [950, false]]);
+  assert.equal(planCardBalance(card, records, "2027-04-16", { period: 900, closed: 5200 }).error, "status");
+});
+
+test("a record updated by hand becomes the statement of its card", () => {
+  const wings = { id: "w", name: "Wings", statementDay: 22, dueDay: 1 };
+  const byHand = { id: "h", type: "expense", date: "2027-02-01", budgetMonth: "2027-02", description: "Akbank wings", amount: 81000, installments: 1, realized: false };
+  const other = { ...byHand, id: "o", description: "Diş", date: "2027-02-05" };
+  const loan = { ...byHand, id: "l", description: "Akbank ihtiyaç kredisi" };
+  assert.deepEqual(findCardRecords([other, loan, byHand]).filter(item => item.isLikely).map(item => item.record.id), ["h"]);
+  const data = convertToStatement(wings, byHand, [byHand], "2027-01-02");
+  const records = [{ ...byHand, ...data }];
+  const state = cardBalanceState(wings, records, "2027-01-02");
+  assert.deepEqual([state.openMonth, state.open, state.closeDate], ["2027-02", 81000, "2027-01-22"]);
+  assert.equal(convertToStatement(wings, other, records, "2027-01-02"), null);
+  const plan = planCardBalance(wings, records, "2027-01-04", { period: 84500 });
+  assert.equal(plan.changes.length, 1);
+  assert.equal(plan.changes[0].data.amount, 84500);
 });
