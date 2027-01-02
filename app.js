@@ -508,19 +508,28 @@ function handleMonthlyCashInput(event) {
   scheduleMonthlyCashSave(month, amount);
 }
 
+// Money that is there before this month's income: the entered cash, or what the first month inherits.
+// Later months continue from the month before, which the chart shows as a line.
+function startingMoney(item, index) {
+  return item.hasCash || index === 0 ? Math.max(0, item.opening) : 0;
+}
+
 function renderForecast(forecast) {
   const formatter = compactLayout.matches ? currency : installmentCurrency;
   const format = value => escapeHtml(formatter.format(value));
   const balanceClass = value => `numeric-cell amount-cell ${value < 0 ? "expense" : "income"}`;
-  document.getElementById("forecastTableBody").innerHTML = forecast.map((item, index) => `
+  document.getElementById("forecastTableBody").innerHTML = forecast.map((item, index) => {
+    const start = startingMoney(item, index);
+    return `
     <tr class="${item.net < 0 ? "deficit" : index === 0 ? "current" : ""}">
       <td>${escapeHtml(monthLabel(item.month, true))}</td>
-      <td class="numeric-cell">${format(item.opening)}</td>
-      <td class="numeric-cell amount-cell income">${format(item.income)}</td>
+      <td class="numeric-cell">${start ? "—" : format(item.opening)}</td>
+      <td class="numeric-cell amount-cell income">${format(start + item.income)}${start ? `<small>${item.hasCash ? "nakit" : "devreden"} dahil</small>` : ""}</td>
       <td class="numeric-cell amount-cell expense">${format(item.expenses)}</td>
       <td class="${balanceClass(item.net)}">${format(item.net)}</td>
     </tr>
-  `).join("");
+  `;
+  }).join("");
 }
 
 function renderTransactionMonthOptions() {

@@ -11,27 +11,34 @@ function renderReports() {
   const month = input.value;
   const report = buildMonthlyReport(currentLedger(), categories, savings, month);
   const previousLabel = longMonthLabel(report.previousMonth);
-  const setMetric = (id, value, previous, isRiseGood = true) => {
+  const isCashUsed = Boolean(report.cash || report.previous.cash);
+  const setMetric = (id, value, previous, isRiseGood = true, isComparable = true) => {
     const pill = document.getElementById(`${id}Pill`);
     const change = previous > 0 ? Math.round((value / previous - 1) * 100) : 0;
-    pill.hidden = !(previous > 0 && value > 0 && change !== 0);
+    pill.hidden = !(isComparable && previous > 0 && value > 0 && change !== 0);
     pill.className = `change-pill ${(change > 0) === isRiseGood ? "good" : "bad"}`;
     pill.textContent = `${change > 0 ? "▲" : "▼"} %${Math.abs(change)}`;
     document.getElementById(id).textContent = format(value);
     document.getElementById(`${id}Change`).textContent = `${monthLabel(report.previousMonth, true)}: ${format(previous)}`;
   };
-  setMetric("reportIncome", report.income, report.previous.income);
+  // Cash on hand and recorded income are different things, so they are not compared.
+  setMetric("reportIncome", report.shownIncome, report.previous.shownIncome, true, !isCashUsed);
+  document.getElementById("reportIncomeLabel").textContent = report.cash ? "Eldeki nakit" : "Gelir";
   setMetric("reportExpenses", report.expenses, report.previous.expenses, false);
-  setMetric("reportLeft", report.left, report.previous.left);
+  setMetric("reportLeft", report.shownLeft, report.previous.shownLeft, true, !isCashUsed);
   setMetric("reportSaved", report.saved, report.previous.saved);
-  document.getElementById("reportLeft").classList.toggle("negative", report.left < 0);
+  document.getElementById("reportLeft").classList.toggle("negative", report.shownLeft < 0);
   document.getElementById("reportTitle").textContent = longMonthLabel(month);
   renderReportKinds(month);
 
   const sentences = [];
   if (report.isEmpty) sentences.push("Bu ay için kayıt yok.");
   else {
-    sentences.push(report.left < 0
+    if (report.cash) {
+      sentences.push(report.shownLeft < 0
+        ? `Bu ay için gelir kaydın yok. Eldeki nakdin giderlerine ${format(-report.shownLeft)} yetmiyor.`
+        : `Bu ay için gelir kaydın yok. Eldeki nakdinden giderler çıkınca ${format(report.shownLeft)} kalıyor.`);
+    } else sentences.push(report.left < 0
       ? `Gelirinden ${format(-report.left)} fazla harcadın.`
       : `Gelirinden ${format(report.left)} arttı${report.income > 0 ? ` (yaklaşık %${Math.round(report.left / report.income * 100)})` : ""}.`);
     if (report.previous.expenses > 0) {
@@ -110,7 +117,7 @@ async function shareReport() {
   const text = id => document.getElementById(id).textContent;
   const message = [
     `${text("reportTitle")} özeti`, text("reportSummary"),
-    `Gelir: ${text("reportIncome")}`, `Gider: ${text("reportExpenses")}`, `Artan: ${text("reportLeft")}`
+    `${text("reportIncomeLabel")}: ${text("reportIncome")}`, `Gider: ${text("reportExpenses")}`, `Artan: ${text("reportLeft")}`
   ].join("\n");
   await shareText(message);
 }
@@ -149,21 +156,24 @@ function renderYear() {
     .map(month => buildMonthlyReport(ledger, categories, savings, month));
   const sum = key => reports.reduce((total, report) => total + report[key], 0);
   const active = reports.filter(report => !report.isEmpty).length;
-  document.getElementById("yearSummary").textContent = active
+  const cashMonths = reports.filter(report => report.cash).length;
+  document.getElementById("yearSummary").textContent = active && cashMonths
+    ? `Gider ${format(sum("expenses"))}, kayıtlı gelir ${format(sum("income"))}. ${cashMonths} ayda gelir kaydı yok; orada eldeki nakit gösteriliyor.`
+    : active
     ? `Gelir ${format(sum("income"))}, gider ${format(sum("expenses"))}. ${sum("left") < 0 ? "Açık" : "Artan"} ${format(Math.abs(sum("left")))}; aylık ortalama gider ${format(sum("expenses") / active)}.`
     : "Bu yıl için kayıt yok.";
-  const finished = reports.filter(report => !report.isEmpty && report.month < currentMonth).sort((a, b) => b.left - a.left);
+  const finished = reports.filter(report => !report.isEmpty && !report.cash && report.month < currentMonth).sort((a, b) => b.left - a.left);
   const [best, worst] = finished.length > 2 ? [finished[0], finished.at(-1)] : [];
-  const largest = Math.max(1, ...reports.flatMap(report => [report.income, report.expenses]));
+  const largest = Math.max(1, ...reports.flatMap(report => [report.shownIncome, report.expenses]));
   const bar = (value, style) => `<div class="year-bar ${style}"><span style="width: ${value / largest * 100}%"></span></div>`;
   document.getElementById("yearTable").innerHTML = active ? `<div class="table-scroll"><table class="data-table year-table">
     <thead><tr><th>Ay</th><th><span class="visually-hidden">Gelir ve gider çubukları</span></th><th class="numeric-cell">Gelir</th><th class="numeric-cell">Gider</th><th class="numeric-cell">Kalan</th></tr></thead>
     <tbody>${reports.map(report => `<tr class="${report === best ? "best" : report === worst ? "worst" : ""}">
       <td>${escapeHtml(monthLabel(report.month))}${report === best ? '<small class="month-tag">en iyi</small>' : report === worst ? '<small class="month-tag worst">en zor</small>' : ""}</td>
-      <td class="year-bars">${bar(report.income, "income")}${bar(report.expenses, "expense")}</td>
-      <td class="numeric-cell">${escapeHtml(format(report.income))}</td>
+      <td class="year-bars">${bar(report.shownIncome, report.cash ? "cash" : "income")}${bar(report.expenses, "expense")}</td>
+      <td class="numeric-cell">${escapeHtml(format(report.shownIncome))}${report.cash ? "<small>nakit</small>" : ""}</td>
       <td class="numeric-cell">${escapeHtml(format(report.expenses))}</td>
-      <td class="numeric-cell signed-value${report.left < 0 ? " negative" : ""}">${escapeHtml(format(report.left))}</td>
+      <td class="numeric-cell signed-value${report.shownLeft < 0 ? " negative" : ""}">${escapeHtml(format(report.shownLeft))}</td>
     </tr>`).join("")}</tbody>
   </table></div>` : "";
   const totals = new Map();

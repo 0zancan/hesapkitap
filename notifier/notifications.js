@@ -122,7 +122,7 @@ function buildReportNotification(ledger, categories, savings, lastReport, today)
   const report = buildMonthlyReport(ledger, categories, savings, month);
   if (report.isEmpty) return null;
   const lines = [
-    `Gelir ${currency.format(report.income)}, gider ${currency.format(report.expenses)}, ${report.left < 0 ? "açık" : "artan"} ${currency.format(Math.abs(report.left))}`
+    `${report.cash ? "Eldeki nakit" : "Gelir"} ${currency.format(report.shownIncome)}, gider ${currency.format(report.expenses)}, ${report.shownLeft < 0 ? "açık" : "artan"} ${currency.format(Math.abs(report.shownLeft))}`
   ];
   if (report.previous.expenses > 0) {
     lines.push(`Toplam gider önceki aya göre ${describeChange(report.expenses, report.previous.expenses, currency.format)}.`);

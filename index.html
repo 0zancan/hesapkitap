@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=42"></script>
-    <script src="privacy.js?v=42"></script>
-    <link rel="stylesheet" href="styles.css?v=42" />
+    <script src="theme.js?v=43"></script>
+    <script src="privacy.js?v=43"></script>
+    <link rel="stylesheet" href="styles.css?v=43" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true">
@@ -235,7 +235,7 @@
               <p class="eyebrow">ÖNÜMÜZDEKİ 12 AY</p>
               <h2>Nakit akışı tahmini</h2>
             </div>
-            <div class="chart-legend"><span><i class="legend-dot income-dot"></i>Gelir</span><span><i class="legend-dot expense-dot"></i>Çıkış</span><span><i class="legend-line"></i>Ay sonu kalan</span></div>
+            <div class="chart-legend"><span id="cashLegend" hidden><i class="legend-dot cash-dot"></i>Eldeki nakit</span><span><i class="legend-dot income-dot"></i>Gelir</span><span><i class="legend-dot expense-dot"></i>Çıkış</span><span><i class="legend-line"></i>Ay sonu kalan</span></div>
           </div>
           <div id="cashFlowChart" class="chart forecast-chart"></div>
           <div class="table-scroll forecast-table-wrap">
@@ -1021,7 +1021,7 @@
           </div>
           <p id="reportSummary" class="report-summary"></p>
           <div class="metric-grid cash-balance-grid savings-grid">
-            <article class="metric-card"><span class="metric-label">Gelir</span><strong id="reportIncome"></strong><span id="reportIncomePill" class="change-pill" hidden></span><small id="reportIncomeChange"></small></article>
+            <article class="metric-card"><span id="reportIncomeLabel" class="metric-label">Gelir</span><strong id="reportIncome"></strong><span id="reportIncomePill" class="change-pill" hidden></span><small id="reportIncomeChange"></small></article>
             <article class="metric-card"><span class="metric-label">Gider</span><strong id="reportExpenses"></strong><span id="reportExpensesPill" class="change-pill" hidden></span><small id="reportExpensesChange"></small></article>
             <article class="metric-card"><span class="metric-label">Artan</span><strong id="reportLeft" class="signed-value"></strong><span id="reportLeftPill" class="change-pill" hidden></span><small id="reportLeftChange"></small></article>
             <article class="metric-card"><span class="metric-label">Birikime eklenen</span><strong id="reportSaved"></strong><span id="reportSavedPill" class="change-pill" hidden></span><small id="reportSavedChange"></small></article>
@@ -1379,30 +1379,30 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=42"></script>
-    <script src="notifier/portfolio.js?v=42"></script>
-    <script src="notifier/card-balance.js?v=42"></script>
-    <script src="notifier/insights.js?v=42"></script>
-    <script src="notifier/advisor.js?v=42"></script>
-    <script src="savings-view.js?v=42"></script>
-    <script src="charts.js?v=42"></script>
-    <script src="debts.js?v=42"></script>
-    <script src="backup.js?v=42"></script>
-    <script src="alarms.js?v=42"></script>
-    <script src="reports.js?v=42"></script>
-    <script src="cards.js?v=42"></script>
-    <script src="card-updates.js?v=42"></script>
-    <script src="quick-text.js?v=42"></script>
-    <script src="quick-add.js?v=42"></script>
-    <script src="payments.js?v=42"></script>
-    <script src="planning.js?v=42"></script>
-    <script src="overview.js?v=42"></script>
-    <script src="records.js?v=42"></script>
-    <script src="recurring.js?v=42"></script>
-    <script src="tools.js?v=42"></script>
-    <script src="refresh.js?v=42"></script>
-    <script src="savings.js?v=42"></script>
-    <script src="smart-insights.js?v=42"></script>
-    <script src="app.js?v=42"></script>
+    <script src="notifier/finance.js?v=43"></script>
+    <script src="notifier/portfolio.js?v=43"></script>
+    <script src="notifier/card-balance.js?v=43"></script>
+    <script src="notifier/insights.js?v=43"></script>
+    <script src="notifier/advisor.js?v=43"></script>
+    <script src="savings-view.js?v=43"></script>
+    <script src="charts.js?v=43"></script>
+    <script src="debts.js?v=43"></script>
+    <script src="backup.js?v=43"></script>
+    <script src="alarms.js?v=43"></script>
+    <script src="reports.js?v=43"></script>
+    <script src="cards.js?v=43"></script>
+    <script src="card-updates.js?v=43"></script>
+    <script src="quick-text.js?v=43"></script>
+    <script src="quick-add.js?v=43"></script>
+    <script src="payments.js?v=43"></script>
+    <script src="planning.js?v=43"></script>
+    <script src="overview.js?v=43"></script>
+    <script src="records.js?v=43"></script>
+    <script src="recurring.js?v=43"></script>
+    <script src="tools.js?v=43"></script>
+    <script src="refresh.js?v=43"></script>
+    <script src="savings.js?v=43"></script>
+    <script src="smart-insights.js?v=43"></script>
+    <script src="app.js?v=43"></script>
   </body>
 </html>

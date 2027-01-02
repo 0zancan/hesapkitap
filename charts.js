@@ -479,9 +479,16 @@ function drawForecast(months) {
   if (!width) return;
   const height = 250;
   const margin = { top: 12, right: 6, bottom: 24, left: 52 };
-  const amounts = months.flatMap(item => [item.income, item.expenses, item.net, 0]);
-  const ticks = niceTicks(Math.min(...amounts), Math.max(...amounts));
-  const [low, high] = [ticks[0], ticks.at(-1)];
+  const starts = months.map(startingMoney);
+  document.getElementById("cashLegend").hidden = !starts.some(start => start > 0);
+  const amounts = months.flatMap((item, index) => [starts[index] + item.income, item.expenses, item.net, 0]);
+  const lowest = Math.min(...amounts);
+  const allTicks = niceTicks(lowest, Math.max(...amounts));
+  const step = allTicks[1] - allTicks[0];
+  // A small deficit does not need a whole empty step below zero.
+  const isShallow = lowest < 0 && lowest - allTicks[0] > step * 0.6;
+  const ticks = isShallow ? allTicks.slice(1) : allTicks;
+  const [low, high] = [isShallow ? lowest - step * 0.15 : ticks[0], ticks.at(-1)];
   const y = value => height - margin.bottom - (value - low) / (high - low) * (height - margin.top - margin.bottom);
   const slot = (width - margin.left - margin.right) / months.length;
   const barWidth = Math.min(14, (slot - 6) / 2);
@@ -503,7 +510,14 @@ function drawForecast(months) {
   const groups = months.map((item, index) => {
     const group = svgElement("g", { class: "month-slot" });
     group.append(svgElement("rect", { x: center(index) - slot / 2, y: 0, width: slot, height: height - margin.bottom, fill: "transparent" }));
-    if (item.income > 0) group.append(bar(center(index) - barWidth - 1, item.income, "income"));
+    const left = center(index) - barWidth - 1;
+    const start = starts[index];
+    // Cash at the bottom with the income of the month on top.
+    if (start > 0 && item.income > 0) {
+      group.append(bar(left, start + item.income, "income"),
+        svgElement("rect", { class: "flow-bar cash", x: left, y: y(start), width: barWidth, height: y(0) - y(start) }),
+        svgElement("rect", { class: "flow-gap", x: left, y: y(start) - 2, width: barWidth, height: 2 }));
+    } else if (start + item.income > 0) group.append(bar(left, start + item.income, start > 0 ? "cash" : "income"));
     if (item.expenses > 0) group.append(bar(center(index) + 1, item.expenses, "expense"));
     const label = monthLabel(item.month);
     svg.append(svgElement("text", { x: center(index), y: height - 7, "text-anchor": "middle" }, slot < 30 ? label.slice(0, 1) : label), group);
@@ -517,6 +531,7 @@ function drawForecast(months) {
   groups.forEach((group, index) => {
     const item = months[index];
     bindMarkTooltip(container, group, longMonthLabel(item.month), [
+      ...(starts[index] > 0 ? [[installmentCurrency.format(starts[index]), item.hasCash ? "eldeki nakit" : "devreden", "flow-cash"]] : []),
       [installmentCurrency.format(item.income), "gelir", "value"],
       [installmentCurrency.format(item.expenses), "çıkış", "flow-expense"],
       [installmentCurrency.format(item.net), "ay sonu kalan", "flow-net"]

@@ -559,7 +559,8 @@ function buildMonthlyReport(ledger, categories, savings, month) {
       const fee = Number(record.fee) || 0;
       return total + (record.side === "sell" ? fee - amount : amount + fee);
     }, 0);
-    return { rows, income, expenses, left: income - expenses, saved };
+    const cash = cashInsteadOfIncome(ledger, reportMonth, income);
+    return { rows, income, expenses, left: income - expenses, saved, cash, shownIncome: cash || income, shownLeft: (cash || income) - expenses };
   };
   const current = summarize(month);
   const previous = summarize(previousMonth);
@@ -581,6 +582,13 @@ function buildMonthlyReport(ledger, categories, savings, month) {
   };
 }
 
+// Someone may only enter the cash on hand and no income. That money then stands in for the income
+// of the month, plus what was already paid out of it. 0 when income is recorded or cash is not.
+function cashInsteadOfIncome(ledger, month, income) {
+  if (income > 0 || ledger.monthlyCashByMonth?.[month] == null) return 0;
+  return Math.max(0, calculateLedgerMonth(ledger, month, 0, `${month}-01`).opening);
+}
+
 // "%20 arttı", "₺500 yeni" or "değişmedi".
 function describeChange(value, previous, format) {
   const change = value - previous;
@@ -595,6 +603,7 @@ if (typeof module !== "undefined") {
     DEFAULT_CATEGORIES,
     DEBT_CATEGORY_IDS,
     buildMonthlyReport,
+    cashInsteadOfIncome,
     cardDueMonth,
     cardPayments,
     groupCardPayments,

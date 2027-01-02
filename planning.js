@@ -90,8 +90,10 @@ function renderCalendar() {
   const format = value => installmentCurrency.format(value);
   const expenses = total(item => !item.isIncome);
   const unpaid = total(item => !item.isIncome && !item.paid);
+  const income = total(item => item.isIncome);
+  const cash = cashInsteadOfIncome(currentLedger(), calendarMonth, income);
   document.getElementById("calendarTotals").textContent = items.length
-    ? `Gelir ${format(total(item => item.isIncome))} · ödeme ${format(expenses)}${unpaid > 0 && unpaid < expenses ? ` (${format(unpaid)} bekliyor)` : unpaid > 0 ? "" : " (hepsi ödendi)"}`
+    ? `${cash ? "Eldeki nakit" : "Gelir"} ${format(cash || income)} · ödeme ${format(expenses)}${unpaid > 0 && unpaid < expenses ? ` (${format(unpaid)} bekliyor)` : unpaid > 0 ? "" : " (hepsi ödendi)"}`
     : "Bu ay için kayıt yok.";
   const isThisMonth = calendarMonth === today.slice(0, 7);
   document.getElementById("calendarToday").hidden = isThisMonth && calendarDay === today;

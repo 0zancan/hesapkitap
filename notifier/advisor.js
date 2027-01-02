@@ -608,6 +608,8 @@ function answerQuestion(question, data, facts) {
   }
   if (has(/gelir|maas|kazan/)) {
     const income = (period.months || [facts.month]).reduce((total, month) => total + buildMonthlyReport(ledger, categories, [], month).income, 0);
+    const cash = income > 0 || (period.months?.length || 1) > 1 ? 0 : cashInsteadOfIncome(ledger, period.months?.[0] || facts.month, 0);
+    if (cash) return { text: `${period.months ? period.label : "Bu ay"} için gelir kaydın yok; girdiğin Toplam Nakit'e göre ay başında elinde ${format(cash)} vardı.`, link: "transactions", linkText: "Gelir ekle" };
     return { text: `${period.months ? period.label : "Bu ay"} gelirin ${format(income)}.`, link: "reports", linkText: "Raporlar" };
   }
   if (has(/durum|nasil|ozet|puan/)) {

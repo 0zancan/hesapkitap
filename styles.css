@@ -440,6 +440,7 @@ h1, h2, h3, p { margin-top: 0; }
 .flow-dot.negative { fill: var(--red); }
 .grid-line.zero { stroke: var(--faint); }
 .legend-line { width: 14px; border-top: 2px solid var(--ink); }
+.line-key.flow-cash { background: var(--series-1); }
 .line-key.flow-expense { background: var(--gold); }
 .line-key.flow-net { background: var(--ink); }
 .switch-row { display: flex; align-items: flex-start; gap: 9px; margin-top: 14px; color: var(--ink); font-size: 13px; line-height: 1.5; cursor: pointer; }
@@ -1055,6 +1056,11 @@ details[open] > summary::after { transform: rotate(225deg); }
 #cardMore .form-row { align-items: end; }
 .card-actions { flex-wrap: wrap; }
 .card-actions .card-update-button { flex: 1 0 100%; }
+.cash-dot { background: var(--series-1); }
+.flow-bar.cash { fill: var(--series-1); }
+.flow-gap { fill: var(--card); }
+.forecast-table td small, .year-table td small { display: block; color: var(--muted); font-size: 10px; font-weight: 500; }
+.year-bar.cash span { background: var(--series-1); }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 12px; }
 .cost-realized-checkbox { margin-top: 7px; }
