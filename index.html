@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=44"></script>
-    <script src="privacy.js?v=44"></script>
-    <link rel="stylesheet" href="styles.css?v=44" />
+    <script src="theme.js?v=45"></script>
+    <script src="privacy.js?v=45"></script>
+    <link rel="stylesheet" href="styles.css?v=45" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true">
@@ -1216,7 +1216,7 @@
         </section>
         <section class="panel form-page-panel savings-section help-section">
           <h2>Kayıt girmek</h2>
-          <details><summary>En hızlı nasıl kaydederim?</summary><p>+ düğmesine dokun. Tutarları 120+45 diye toplayabilir, sık giderlerini tek dokunuşla seçebilir, "Söyle" ile konuşabilir ya da bankanın mesajını yapıştırabilirsin.</p></details>
+          <details><summary>En hızlı nasıl kaydederim?</summary><p>+ düğmesine dokun. Tutarları 120+45 diye toplayabilir, sık giderlerini tek dokunuşla seçebilir, "Söyle" ile konuşabilir ya da bankanın mesajını yapıştırabilirsin. Tarihi ileri seçersen kayıt o günü bekler; gelince "Ödendi" dersin.</p></details>
           <details><summary>Banka mesajını nasıl paylaşırım?</summary><p>Mesajlar uygulamasında metni seç, Paylaş'a dokun ve HesapKitap'ı seç. Listede yoksa uygulamayı kaldırıp yeniden yükle. Metin yalnızca telefonunda okunur.</p></details>
           <details><summary>Birçok kaydı birden nasıl düzeltirim?</summary><p>Hareketler listesinde "Birden çok seç"e dokun; seçtiklerine kategori ver, gerçekleşti işaretle ya da sil. <a href="#dashboard">Hareketler</a></p></details>
           <details><summary>Yanlışlıkla sildim, ne yapayım?</summary><p>Ekranda çıkan mesajdaki "Geri al"a 7 saniye içinde dokun. Daha sonraysa yedekten eksik kayıtları geri ekleyebilirsin. <a href="#settings">Yedekler</a></p></details>
@@ -1319,10 +1319,10 @@
         <label class="input-field"><span>Ne için?</span><input id="quickDescription" maxlength="100" placeholder="Örn. Market" list="descriptionSuggestions" autocomplete="off" /></label>
         <label class="input-field" data-quick-expense><span>Kategori</span><select id="quickCategory" data-category-select></select></label>
         <div class="input-field"><span id="quickDateLabel">Ne zaman?</span>
-          <div class="quick-date"><button type="button" class="table-action" data-quick-day="0">Bugün</button><button type="button" class="table-action" data-quick-day="1">Dün</button><input id="quickDate" type="date" aria-labelledby="quickDateLabel" /></div>
+          <div class="quick-date"><button type="button" class="table-action" data-quick-day="0">Bugün</button><button type="button" class="table-action" data-quick-day="1">Dün</button><button type="button" class="table-action" data-quick-day="month">Gelecek ay</button><input id="quickDate" type="date" aria-labelledby="quickDateLabel" /></div>
         </div>
         <div class="form-row" data-quick-expense>
-          <label class="input-field"><span>Nasıl ödedin?</span><select id="quickPayment" data-card-default="cash" data-card-select='<option value="cash">Nakit / banka kartı</option><option value="later">Henüz ödemedim</option>'><option value="cash">Nakit / banka kartı</option></select></label>
+          <label class="input-field"><span id="quickPaymentLabel">Nasıl ödedin?</span><select id="quickPayment" data-card-default="cash" data-card-select='<option value="cash">Nakit / banka kartı</option><option value="later">Henüz ödemedim</option>'><option value="cash">Nakit / banka kartı</option></select></label>
           <label id="quickInstallmentsField" class="input-field" hidden><span>Taksit</span><input id="quickInstallments" type="number" min="1" max="120" step="1" value="1" inputmode="numeric" /></label>
         </div>
         <p id="quickHint" class="form-hint" aria-live="polite" hidden></p>
@@ -1402,30 +1402,30 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=44"></script>
-    <script src="notifier/portfolio.js?v=44"></script>
-    <script src="notifier/card-balance.js?v=44"></script>
-    <script src="notifier/insights.js?v=44"></script>
-    <script src="notifier/advisor.js?v=44"></script>
-    <script src="savings-view.js?v=44"></script>
-    <script src="charts.js?v=44"></script>
-    <script src="debts.js?v=44"></script>
-    <script src="backup.js?v=44"></script>
-    <script src="alarms.js?v=44"></script>
-    <script src="reports.js?v=44"></script>
-    <script src="cards.js?v=44"></script>
-    <script src="card-updates.js?v=44"></script>
-    <script src="quick-text.js?v=44"></script>
-    <script src="quick-add.js?v=44"></script>
-    <script src="payments.js?v=44"></script>
-    <script src="planning.js?v=44"></script>
-    <script src="overview.js?v=44"></script>
-    <script src="records.js?v=44"></script>
-    <script src="recurring.js?v=44"></script>
-    <script src="tools.js?v=44"></script>
-    <script src="refresh.js?v=44"></script>
-    <script src="savings.js?v=44"></script>
-    <script src="smart-insights.js?v=44"></script>
-    <script src="app.js?v=44"></script>
+    <script src="notifier/finance.js?v=45"></script>
+    <script src="notifier/portfolio.js?v=45"></script>
+    <script src="notifier/card-balance.js?v=45"></script>
+    <script src="notifier/insights.js?v=45"></script>
+    <script src="notifier/advisor.js?v=45"></script>
+    <script src="savings-view.js?v=45"></script>
+    <script src="charts.js?v=45"></script>
+    <script src="debts.js?v=45"></script>
+    <script src="backup.js?v=45"></script>
+    <script src="alarms.js?v=45"></script>
+    <script src="reports.js?v=45"></script>
+    <script src="cards.js?v=45"></script>
+    <script src="card-updates.js?v=45"></script>
+    <script src="quick-text.js?v=45"></script>
+    <script src="quick-add.js?v=45"></script>
+    <script src="payments.js?v=45"></script>
+    <script src="planning.js?v=45"></script>
+    <script src="overview.js?v=45"></script>
+    <script src="records.js?v=45"></script>
+    <script src="recurring.js?v=45"></script>
+    <script src="tools.js?v=45"></script>
+    <script src="refresh.js?v=45"></script>
+    <script src="savings.js?v=45"></script>
+    <script src="smart-insights.js?v=45"></script>
+    <script src="app.js?v=45"></script>
   </body>
 </html>

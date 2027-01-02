@@ -125,6 +125,7 @@ function updateEntryInsights() {
   const installments = id => Math.max(1, Number(value(id)) || 1);
   show("quickInsight", quickType() === "expense" && document.getElementById("quickAdd").open && {
     description: value("quickDescription").trim(), amount: parseAmount(value("quickAmount")), categoryId: value("quickCategory"),
+    month: (value("quickDate") || localDate()).slice(0, 7),
     installments: selectedCard("quickPayment") ? installments("quickInstallments") : 1
   });
   const count = installments("transactionInstallments");

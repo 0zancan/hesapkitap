@@ -564,10 +564,11 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .55; }
 .chart-range label:has(:focus-visible) { outline: 3px solid var(--focus-line); outline-offset: 2px; }
 .chart-range label input { position: absolute; opacity: 0; }
 .quick-type label { flex: 1; justify-content: center; }
-.quick-date { display: flex; gap: 7px; }
+.quick-date { display: flex; flex-wrap: wrap; gap: 7px; }
 .quick-date .table-action { min-height: 42px; }
 .quick-date [aria-pressed="true"] { border-color: var(--green-line); background: var(--green-soft); color: var(--green-dark); }
-.quick-date input { flex: 1; }
+.quick-date .table-action { flex: 1 0 auto; }
+.quick-date input { flex: 1 1 150px; }
 .data-row-amount { text-align: right; }
 .data-row-amount .yearly { display: block; margin-top: 2px; color: var(--faint); font-weight: 500; }
 #recurringList .row-actions, #endedRecurringList .row-actions, #plannedList .row-actions { flex-wrap: wrap; justify-content: flex-end; }

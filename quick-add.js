@@ -1,4 +1,4 @@
-// The + button: a short form for an expense or income of today or the last days.
+// The + button: a short form for an expense or income. One with a later date waits to be paid or received.
 
 // Accepts "1.250,50", "12.5", and sums such as "120+45,5". Returns 0 when it is not an amount.
 function parseAmount(text) {
@@ -20,6 +20,8 @@ function updateQuickAdd() {
   const payment = document.getElementById("quickPayment").value;
   const date = document.getElementById("quickDate").value || localDate();
   const installments = card ? Number(document.getElementById("quickInstallments").value) || 1 : 1;
+  const isLater = date > localDate();
+  document.getElementById("quickPaymentLabel").textContent = isLater ? "Nasıl ödeyeceksin?" : "Nasıl ödedin?";
   document.querySelectorAll("[data-quick-expense]").forEach(element => { element.hidden = isIncome; });
   document.getElementById("quickInstallmentsField").hidden = !card;
   document.querySelectorAll("[data-quick-day]").forEach(button =>
@@ -29,6 +31,8 @@ function updateQuickAdd() {
   if (card) {
     if (installments > 1 && amount > 0) hints.push(`${installments} × ${installmentCurrency.format(amount / installments)}`);
     hints.push(`${monthLabel(cardDueMonth(card, date), true)} ekstresinde ödenir`);
+  } else if (isLater) {
+    hints.push(`${formatDay(date)} için ${isIncome ? "beklenen gelir" : "bekleyen ödeme"} olarak eklenir; Toplam Nakit şimdi değişmez`);
   } else if ((isIncome || payment === "cash") && monthlyCashByMonth[localMonth()] != null) {
     hints.push(!date.startsWith(localMonth()) ? "Geçmiş ay olduğu için Toplam Nakit değişmez"
       : isIncome ? "Toplam Nakit'e eklenir" : "Toplam Nakit'ten düşülür");
@@ -39,6 +43,10 @@ function updateQuickAdd() {
 }
 
 function quickDay(daysAgo) {
+  if (daysAgo === "month") {
+    const today = localDate();
+    return dueDateForMonth("transactions", { payDay: Number(today.slice(8)) }, monthOffset(today.slice(0, 7), 1));
+  }
   const date = new Date();
   date.setDate(date.getDate() - Number(daysAgo));
   return localDate(date);
@@ -49,7 +57,6 @@ function openQuickAdd() {
   const payment = document.getElementById("quickPayment").value;
   document.getElementById("quickForm").reset();
   document.getElementById("quickPayment").value = payment;
-  document.getElementById("quickDate").max = localDate();
   document.getElementById("quickDate").value = localDate();
   renderFrequentExpenses();
   updateQuickAdd();
@@ -163,12 +170,8 @@ async function saveQuickAdd(event) {
   const isIncome = quickType() === "income";
   const addsMore = event.submitter?.id === "quickSubmitMore";
   const date = document.getElementById("quickDate").value || localDate();
-  if (date > localDate()) {
-    showToast("Gelecekteki kayıtlar için menüden Hareket ekle'yi kullan.");
-    return;
-  }
   const card = isIncome ? undefined : selectedCard("quickPayment");
-  const isPaid = isIncome || document.getElementById("quickPayment").value === "cash";
+  const isPaid = date <= localDate() && (isIncome || document.getElementById("quickPayment").value === "cash");
   const categoryId = isIncome ? "" : document.getElementById("quickCategory").value;
   const installments = card ? Math.max(1, Number(document.getElementById("quickInstallments").value) || 1) : 1;
   const record = {

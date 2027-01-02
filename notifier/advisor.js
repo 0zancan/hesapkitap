@@ -462,7 +462,7 @@ function buildSectionInsights(data, facts) {
 }
 
 // What a record being typed would mean. "" when there is nothing to add.
-function describeEntry(data, { description, amount, categoryId, installments = 1 }) {
+function describeEntry(data, { description, amount, categoryId, installments = 1, month = data.today.slice(0, 7) }) {
   const { ledger, categories, format, today } = data;
   if (!(amount > 0)) return "";
   const sentences = [];
@@ -472,7 +472,6 @@ function describeEntry(data, { description, amount, categoryId, installments = 1
     const gap = amount / usual - 1;
     sentences.push(Math.abs(gap) < 0.15 ? `${description} için her zamanki tutarın.` : `${description} için genelde ${format(usual)} ödüyorsun; bu ${gap >= 1 ? `onun ${formatCount(gap + 1)} katı` : `${percentText(Math.abs(gap))} ${gap > 0 ? "fazla" : "az"}`}.`);
   }
-  const month = today.slice(0, 7);
   const category = summarizeCategories(ledger, categories, month).find(row => row.id && row.id === categoryId);
   if (category?.limit > 0) {
     const left = category.limit - category.spent - amount / installments;
