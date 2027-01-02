@@ -34,9 +34,11 @@ Expenses can have a `categoryId`. The workspace's list, with optional monthly li
 
 ## Savings
 
-`savings.js` (calculations in `notifier/portfolio.js`, charts in `charts.js`) tracks purchases and sales of gold, silver, currencies, and custom assets in the `savings` collection. Cost uses the weighted average method, and a sale larger than the amount held on that date is refused. Current prices, custom assets, and the goal are stored in `settings/savings`; a later purchase or sale price takes precedence over older prices. Gold, silver, and currency prices come from the free [Trunçgil Finans](https://finans.truncgil.com/) feed (buying price, refreshed at most every 10 minutes while the app is open). The last prices are kept in the browser for when the feed is unreachable. An owner can set their own price for any asset; custom assets are always priced by hand. Savings are separate from the cash forecast.
+`savings.js` (drawing in `savings-view.js`, calculations in `notifier/portfolio.js`, charts in `charts.js`) tracks purchases and sales of gold, silver, currencies, and custom assets in the `savings` collection. Cost uses the weighted average method, and a sale larger than the amount held on that date is refused. Current prices, custom assets, and the goal are stored in `settings/savings`; a later purchase or sale price takes precedence over older prices. Gold, silver, and currency prices come from the free [Trunçgil Finans](https://finans.truncgil.com/) feed (buying price, refreshed at most every 10 minutes while the app is open). The last prices are kept in the browser for when the feed is unreachable. An owner can set their own price for any asset; custom assets are always priced by hand. Savings are separate from the cash forecast.
 
 For the charts, daily prices per asset are stored in `settings/savingPrices-<year>`, both by the app when it is open and by the daily GitHub Actions run. Portfolio history is calculated from those prices and the trades; before the first stored day it uses trade prices only and is drawn as a dashed estimate.
+
+`settings/savings` keeps entered prices, custom assets, the goal (amount, name, month, monthly target), the target distribution, and per-asset quantity goals and notes. A trade can move Toplam Nakit; `cashTaken` on the record (positive for purchases, negative for sales) is returned when it is deleted and adjusted when it is edited.
 
 Price alarms (`alarms.js`) are stored in `settings/priceAlarms` and checked in each run of the notifications workflow. A device receives each alarm once.
 

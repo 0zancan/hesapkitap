@@ -6,6 +6,9 @@ const SERIES_COLORS = [1, 2, 3, 4, 5].map(slot => `var(--series-${slot})`);
 const OTHER_COLOR = "var(--series-other)";
 
 let savingRange = "all";
+let savingMeasure = "value";
+let donutBy = "asset";
+let drawAssetChart = () => {};
 let drawSavingCharts = () => {};
 let drawForecastChart = () => {};
 let drawTrendChart = () => {};
@@ -142,17 +145,32 @@ function drawDonut(container, parts, { label, caption }) {
   );
 }
 
-function drawSavingDonut(portfolio, owned) {
+// Colors follow the order of the first purchases, so they stay when the ranking changes.
+function savingDonutParts(owned) {
   const firstBought = [...new Set([...savings].sort((a, b) => a.date.localeCompare(b.date)).map(record => record.assetId))];
-  const items = owned.map(row => ({ id: row.assetId, name: savingAsset(row.assetId).name, value: row.value }));
-  const parts = donutParts(items, firstBought, "varlık");
-  drawDonut(document.getElementById("savingDonut"), parts, { label: "Birikim dağılımı", caption: "toplam" });
-  document.getElementById("savingDonutLegend").replaceChildren(...parts.map(part => htmlElement("li", {}, [
-    colorSwatch(part.color),
-    htmlElement("span", { text: part.name }),
-    htmlElement("strong", { text: sharePercent(part.value, portfolio.value) }),
-    htmlElement("small", { text: installmentCurrency.format(part.value) })
-  ])));
+  return donutParts(owned.map(row => ({ id: row.assetId, name: savingAsset(row.assetId).name, value: row.value })), firstBought, "varlık");
+}
+
+function drawSavingDonut(portfolio, owned) {
+  const container = document.getElementById("savingDonut");
+  const parts = donutBy === "group"
+    ? donutParts(groupValues(owned).filter(group => group.value > 0).map(group => ({ id: group.name, ...group })).sort((a, b) => b.value - a.value), SAVING_GROUPS, "tür")
+    : savingDonutParts(owned);
+  drawDonut(container, parts, { label: "Birikim dağılımı", caption: "toplam" });
+  // Pointing at a name dims the other parts.
+  const highlight = index => container.querySelectorAll(".donut-part").forEach((arc, other) =>
+    arc.classList.toggle("dimmed", index != null && other !== index));
+  document.getElementById("savingDonutLegend").replaceChildren(...parts.map((part, index) => {
+    const item = htmlElement("li", {}, [
+      colorSwatch(part.color),
+      htmlElement("span", { text: part.name }),
+      htmlElement("strong", { text: sharePercent(part.value, portfolio.value) }),
+      htmlElement("small", { text: installmentCurrency.format(part.value) })
+    ]);
+    item.addEventListener("pointerenter", () => highlight(index));
+    item.addEventListener("pointerleave", () => highlight(null));
+    return item;
+  }));
 }
 
 // Draws the month's spending by category and returns the color and share of each category,
@@ -190,7 +208,10 @@ function niceTicks(minimum, maximum, count = 4) {
 // Points are { date, ...values }. Series are [{ key, label, style }], the main one first.
 // Points before "estimatedBefore" are drawn dashed. The marker rests on "restIndex".
 function drawLineChart(container, points, options) {
-  const { series, label, startLabel, endLabel, title, extraRow, estimatedBefore = "", restIndex = points.length - 1 } = options;
+  const {
+    series, label, startLabel, endLabel, title, extraRow, estimatedBefore = "", restIndex = points.length - 1,
+    area = false, trades = [], endText = ""
+  } = options;
   const width = container.clientWidth;
   if (!width) return;
   const height = 220;
@@ -222,12 +243,31 @@ function drawLineChart(container, points, options) {
 
   const estimatedCount = points.filter(point => point.date < estimatedBefore).length;
   const [main, ...others] = series;
+  if (area && points.length > 1) {
+    svg.append(svgElement("path", {
+      class: "chart-area", d: `${path(points, main.key)}L${x(points.at(-1).date).toFixed(1)} ${height - margin.bottom}L${margin.left} ${height - margin.bottom}Z`
+    }));
+  }
   others.forEach(({ key, style }) => svg.append(svgElement("path", { class: `${style}-line`, d: path(points, key) })));
   if (estimatedCount) {
     svg.append(svgElement("path", { class: `${main.style}-line estimated`, d: path(points.slice(0, estimatedCount + 1), main.key) }));
   }
   if (points.length - estimatedCount > 1) {
     svg.append(svgElement("path", { class: `${main.style}-line`, d: path(points.slice(estimatedCount), main.key) }));
+  }
+
+  // Purchases point up from the bottom, sales point down from the top.
+  trades.filter(trade => trade.date >= points[0].date).forEach(({ date, side }) => {
+    const center = x(date);
+    const isSale = side === "sell";
+    const base = isSale ? margin.top : height - margin.bottom;
+    const direction = isSale ? 1 : -1;
+    svg.append(svgElement("path", { class: `trade-dot ${isSale ? "sell" : "buy"}`, d: `M${center - 4.5} ${base}h9L${center} ${base + direction * 8}Z` }));
+  });
+  if (endText) {
+    svg.append(svgElement("text", {
+      class: "end-text", x: width - margin.right, y: Math.max(margin.top + 8, y(points.at(-1)[main.key]) - 12), "text-anchor": "end"
+    }, endText));
   }
 
   const crosshair = svgElement("line", { class: "crosshair", y1: margin.top, y2: height - margin.bottom });
@@ -294,16 +334,27 @@ function drawValueLine(portfolio) {
   const today = localDate();
   const firstTrade = savings.reduce((first, record) => record.date < first ? record.date : first, today);
   const firstPriceDay = Object.keys(savingPriceDays).sort()[0] || today;
-  const rangeStart = savingRange === "all" ? firstTrade : shiftDate(today, -Number(savingRange));
+  const rangeStart = savingRange === "all" ? firstTrade
+    : savingRange === "year" ? `${today.slice(0, 4)}-01-01` : shiftDate(today, -Number(savingRange));
   const start = rangeStart > firstTrade ? rangeStart : firstTrade;
-  const points = portfolioHistory(savings, savingPriceDays, start, today, portfolio);
+  const points = portfolioHistory(savings, savingPriceDays, start, today, portfolio)
+    .map(point => ({ ...point, gain: point.value - point.cost + point.realized }));
+  const isGain = savingMeasure === "gain";
+  document.getElementById("savingLineTitle").textContent = isGain ? "Kâr / zararın" : "Değer ve maliyet";
+  document.getElementById("savingLineLegend").innerHTML = `${isGain ? '<span><i class="line-key value"></i>Kâr / zarar, satışlar dahil</span>'
+    : '<span><i class="line-key value"></i>Değer</span><span><i class="line-key cost"></i>Maliyet</span>'}
+    <span><i class="trade-key buy"></i>Alış</span><span><i class="trade-key sell"></i>Satış</span>`;
   drawLineChart(document.getElementById("savingLine"), points, {
-    series: [{ key: "value", label: "değer", style: "value" }, { key: "cost", label: "maliyet", style: "cost" }],
+    series: isGain ? [{ key: "gain", label: "kâr / zarar", style: "value" }]
+      : [{ key: "value", label: "değer", style: "value" }, { key: "cost", label: "maliyet", style: "cost" }],
+    area: !isGain,
+    trades: savings,
+    endText: compactAmount(isGain ? points.at(-1).gain : portfolio.value),
     label: `Birikim değeri ve maliyeti. Bugün değer ${installmentCurrency.format(portfolio.value)}, maliyet ${installmentCurrency.format(portfolio.cost)}.`,
     startLabel: shortDay(start, start.slice(0, 4) !== today.slice(0, 4)),
     endLabel: "Bugün",
     title: point => formatDay(point.date),
-    extraRow: point => [[formatProfit(point.value - point.cost, point.cost), "fark"]],
+    extraRow: point => isGain ? [[installmentCurrency.format(point.value), "değer"]] : [[formatProfit(point.value - point.cost, point.cost), "fark"]],
     estimatedBefore: firstPriceDay
   });
 
@@ -321,8 +372,65 @@ function drawValueLine(portfolio) {
   ]));
 }
 
-function drawMonthlyPurchases() {
-  drawMonthBars(document.getElementById("savingMonths"), monthlyPurchases(savings, localDate()), "Son 12 ayın alışları");
+// The price of one asset over the recorded days, against what was paid on average.
+function drawAssetPrice(row, prices, average) {
+  const today = localDate();
+  const container = document.getElementById("detailChart");
+  const points = [...prices.filter(item => item.date < today), { date: today, price: row.price }].map(item => ({ ...item, average }));
+  const note = document.getElementById("detailChartNote");
+  const hasChart = points.length > 2;
+  container.hidden = !hasChart;
+  note.textContent = hasChart ? "Gri çizgi ortalama maliyetin. Üçgenler alış ve satış günlerin." : "Fiyat grafiği birkaç gün kayıt biriktikten sonra görünür.";
+  drawAssetChart = () => hasChart && drawLineChart(container, points, {
+    series: [{ key: "price", label: "fiyat", style: "value" }, { key: "average", label: "ortalama maliyetin", style: "cost" }],
+    trades: savings.filter(record => record.assetId === row.assetId),
+    label: `${savingAsset(row.assetId).name} fiyatı. Şimdi ${installmentCurrency.format(row.price)}.`,
+    startLabel: shortDay(points[0].date, false), endLabel: "Bugün", title: point => formatDay(point.date)
+  });
+  drawAssetChart();
+}
+
+// Purchases and sales side by side for each month.
+function drawBuySellBars(container, months) {
+  const width = container.clientWidth;
+  if (!width) return;
+  const height = 210;
+  const margin = { top: 20, right: 4, bottom: 24, left: 4 };
+  const highest = Math.max(...months.flatMap(item => [item.bought, item.sold]));
+  const slot = (width - margin.left - margin.right) / months.length;
+  const base = height - margin.bottom;
+  const size = value => highest ? value / highest * (base - margin.top) : 0;
+  const hasSales = months.some(item => item.sold > 0);
+  const barWidth = Math.min(hasSales ? 14 : 24, (slot - 6) / (hasSales ? 2 : 1));
+  const svg = svgElement("svg", { viewBox: `0 0 ${width} ${height}`, height, role: "group", "aria-label": "Son 12 ayın alış ve satışları" });
+  svg.append(svgElement("line", { class: "grid-line", x1: margin.left, x2: width - margin.right, y1: base, y2: base }));
+  container.replaceChildren(svg);
+  const bar = (left, value, style) => {
+    const barHeight = size(value);
+    const radius = Math.min(4, barHeight, barWidth / 2);
+    return svgElement("path", {
+      class: `month-bar ${style}`,
+      d: `M${left} ${base}v${-(barHeight - radius)}q0 ${-radius} ${radius} ${-radius}h${barWidth - 2 * radius}q${radius} 0 ${radius} ${radius}V${base}Z`
+    });
+  };
+  const top = months.findIndex(item => highest > 0 && Math.max(item.bought, item.sold) === highest);
+  months.forEach((item, index) => {
+    const center = margin.left + slot * (index + 0.5);
+    const isCurrent = index === months.length - 1;
+    const group = svgElement("g", { class: "month-slot" });
+    group.append(svgElement("rect", { class: isCurrent ? "current-slot" : "", x: center - slot / 2, y: margin.top - 6, width: slot, height: base - margin.top + 6, rx: 6, fill: "transparent" }));
+    if (item.bought > 0) group.append(bar(hasSales ? center - barWidth - 1 : center - barWidth / 2, item.bought, "buy"));
+    if (item.sold > 0) group.append(bar(center + 1, item.sold, "sell"));
+    const name = monthLabel(item.month);
+    svg.append(svgElement("text", { x: center, y: height - 7, "text-anchor": "middle", class: isCurrent ? "current-text" : "" }, slot < 30 ? name.slice(0, 1) : name));
+    if (index === top) {
+      svg.append(svgElement("text", { x: Math.max(24, Math.min(center, width - 24)), y: margin.top - 8, "text-anchor": "middle" }, compactAmount(highest)));
+    }
+    bindMarkTooltip(container, group, longMonthLabel(item.month), [
+      [installmentCurrency.format(item.bought), "alış", "value"], ...(hasSales ? [[installmentCurrency.format(item.sold), "satış", "flow-expense"]] : [])
+    ], center);
+    svg.append(group);
+  });
 }
 
 // months: [{ month, total }]
@@ -417,33 +525,48 @@ function drawForecast(months) {
   hideChartTooltip(container);
 }
 
-function drawChanges(portfolio) {
+function drawChanges(portfolio, change) {
   const today = localDate();
   const firstPriceDay = Object.keys(savingPriceDays).sort()[0] || today;
-  document.getElementById("savingChanges").replaceChildren(...[
-    ["Dünden beri", 1], ["Son 7 gün", 7], ["Son 30 gün", 30]
-  ].map(([label, days]) => {
-    const profit = profitSince(savings, savingPriceDays, shiftDate(today, -days), portfolio);
-    const wait = Math.round((Date.parse(shiftDate(firstPriceDay, days)) - Date.parse(today)) / 86400000);
+  const total = portfolio.profit + portfolio.realized;
+  const tile = (label, profit, percent, wait) => {
+    const pill = htmlElement("span", { className: "profit-pill" });
+    if (profit != null && percent != null) setPill(pill, profit, formatShare(percent));
     return htmlElement("div", {}, [
       htmlElement("span", { text: label }),
-      profit == null
-        ? htmlElement("span", { text: `${wait} gün sonra görünür` })
-        : htmlElement("strong", { className: `data-row-amount ${profitClass(profit)}`, text: formatProfit(profit, 0) })
+      ...(profit == null ? [htmlElement("small", { text: wait })]
+        : [htmlElement("strong", { className: profitClass(profit), text: formatProfit(profit, 0) }), ...(percent == null ? [] : [pill])])
     ]);
-  }));
+  };
+  const periods = [
+    ["Bugün", shiftDate(today, -1)], ["Son 7 gün", shiftDate(today, -7)], ["Son 30 gün", shiftDate(today, -30)],
+    ["Bu ay", shiftDate(`${today.slice(0, 7)}-01`, -1)], ["Bu yıl", shiftDate(`${today.slice(0, 4)}-01-01`, -1)]
+  ];
+  document.getElementById("savingChanges").replaceChildren(...periods.map(([label, since]) => {
+    // Today's figure is the one shown at the top of the page, when the feed has it.
+    if (label === "Bugün" && change) return tile(label, change.amount, change.percent);
+    const profit = profitSince(savings, savingPriceDays, since, portfolio);
+    const before = profit == null ? 0 : portfolioOn(savings, savingPriceDays, since).value;
+    const isPeriod = label.startsWith("Bu ");
+    const wait = Math.round((Date.parse(firstPriceDay) - Date.parse(since)) / 86400000);
+    return tile(label, profit, before > 0 ? profit / before * 100 : null, isPeriod ? "kayıt yeterli değil" : `${wait} gün sonra görünür`);
+  }), tile("Başından beri", total, null));
 }
 
-function renderSavingCharts(portfolio, owned) {
+function renderSavingCharts(portfolio, owned, change) {
   document.getElementById("savingCharts").hidden = portfolio.value <= 0;
   drawSavingCharts = () => {
     if (portfolio.value <= 0) return;
     drawSavingDonut(portfolio, owned);
     drawValueLine(portfolio);
-    drawChanges(portfolio);
-    drawMonthlyPurchases();
+    drawChanges(portfolio, change);
   };
-  if (document.getElementById("savingLine").clientWidth) drawSavingCharts();
+  drawSavingCharts();
+  drawBuySellBars(document.getElementById("savingMonths"), monthlyFlows(savings, localDate()));
+}
+
+function pressOnly(selector, pressed) {
+  document.querySelectorAll(selector).forEach(button => button.setAttribute("aria-pressed", String(button === pressed)));
 }
 
 function bindSavingCharts() {
@@ -451,10 +574,25 @@ function bindSavingCharts() {
     const button = event.target.closest("button");
     if (!button) return;
     savingRange = button.dataset.range;
-    document.querySelectorAll("#savingRange button").forEach(item =>
-      item.setAttribute("aria-pressed", String(item === button)));
+    pressOnly("#savingRange button", button);
     drawSavingCharts();
   });
+  document.getElementById("savingMeasure").addEventListener("click", event => {
+    const button = event.target.closest("[data-measure]");
+    if (!button) return;
+    savingMeasure = button.dataset.measure;
+    pressOnly("#savingMeasure button", button);
+    drawSavingCharts();
+  });
+  document.getElementById("savingDonutBy").addEventListener("click", event => {
+    const button = event.target.closest("[data-donut-by]");
+    if (!button) return;
+    donutBy = button.dataset.donutBy;
+    pressOnly("#savingDonutBy button", button);
+    drawSavingCharts();
+  });
+  redrawOnResize("savingMonths", () => drawBuySellBars(document.getElementById("savingMonths"), monthlyFlows(savings, localDate())));
+  redrawOnResize("detailChart", () => drawAssetChart());
   redrawOnResize("cashFlowChart", () => drawForecastChart());
   redrawOnResize("savingLine", () => drawSavingCharts());
 }

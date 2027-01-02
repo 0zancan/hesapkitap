@@ -106,6 +106,11 @@ async function shareReport() {
     `${text("reportTitle")} özeti`, text("reportSummary"),
     `Gelir: ${text("reportIncome")}`, `Gider: ${text("reportExpenses")}`, `Artan: ${text("reportLeft")}`
   ].join("\n");
+  await shareText(message);
+}
+
+// Opens the phone's share menu, or copies where there is none.
+async function shareText(message) {
   try {
     if (navigator.share) await navigator.share({ text: message });
     else {

@@ -226,9 +226,9 @@ function downloadRecordList() {
   ), "text/csv;charset=utf-8");
 }
 
-function downloadSavingList() {
+function downloadSavingList(records = savings) {
   const { saleProfits } = calculateHoldings(savings);
-  const rows = [...savings].sort((a, b) => b.date.localeCompare(a.date)).map(record => {
+  const rows = [...records].sort((a, b) => b.date.localeCompare(a.date)).map(record => {
     const asset = savingAsset(record.assetId);
     return [
       record.date, record.side === "sell" ? "Satış" : "Alış", asset.name, record.quantity, asset.unit, record.unitPrice,
@@ -253,5 +253,5 @@ function bindBackupEvents() {
   on("restoreAll", "click", () => restoreBackup("replace"));
   on("cancelRestore", "click", closeOpenedBackup);
   on("downloadRecords", "click", downloadRecordList);
-  on("downloadSavings", "click", downloadSavingList);
+  on("downloadSavings", "click", () => downloadSavingList());
 }

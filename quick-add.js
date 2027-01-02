@@ -221,7 +221,8 @@ async function saveQuickAdd(event) {
 function bindQuickAddEvents() {
   const on = (id, type, handler) => document.getElementById(id).addEventListener(type, handler);
   const dialog = document.getElementById("quickAdd");
-  on("quickAddButton", "click", openQuickAdd);
+  // On the savings page the + button records a purchase.
+  on("quickAddButton", "click", () => location.hash === "#savings" ? openSavingForm() : openQuickAdd());
   on("quickForm", "submit", saveQuickAdd);
   on("quickForm", "input", updateQuickAdd);
   document.querySelectorAll('input[name="quickType"]').forEach(input => input.addEventListener("change", renderFrequentExpenses));
