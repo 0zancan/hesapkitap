@@ -25,6 +25,7 @@ function renderCards() {
     const summary = summarizeCard(card, transactions, today);
     const percent = card.limit > 0 ? summary.used / card.limit * 100 : 0;
     const level = percent >= 100 ? " over" : percent >= 80 ? " near" : "";
+    const state = cardBalanceState(card, transactions, today);
     const isLate = summary.dueDate && summary.dueDate < today;
     const id = escapeHtml(card.id);
     const openMonth = cardDueMonth(card, today);
@@ -34,18 +35,22 @@ function renderCards() {
     return `<div class="category-row card-row">
       <div class="bank-card look-${index % 5 + 1}">
         <div class="bank-card-top"><strong>${escapeHtml(card.name)}</strong><i class="bank-card-chip" aria-hidden="true"></i></div>
-        <div class="bank-card-used"><small>Kullanılan${card.limit > 0 ? ` · %${Math.round(percent)} dolu` : ""}</small><b>${escapeHtml(format(summary.used))}</b></div>
+        <div class="bank-card-used"><small>Toplam borç${card.limit > 0 ? ` · %${Math.round(percent)} dolu` : ""}</small><b>${escapeHtml(format(summary.used))}</b></div>
         ${card.limit > 0 ? `<div class="category-bar${level}"><span style="width: ${Math.min(percent, 100)}%"></span></div>
         <span class="bank-card-limit">${escapeHtml(`Limit ${format(card.limit)} · kullanılabilir ${format(card.limit - summary.used)}`)}</span>` : ""}
       </div>
       <dl class="card-dates">
         <div><dt>Ödenecek ekstre</dt><dd${isLate ? ' class="late"' : ""}>${summary.dueAmount > 0 ? escapeHtml(`${format(summary.dueAmount)} · ${isLate ? "son gün geçti" : "son gün"} ${formatDay(summary.dueDate)}`) : "Yok"}</dd></div>
-        <div><dt>Dönem içi harcama</dt><dd>${escapeHtml(`${format(summary.openAmount)} · son ödeme ${formatDay(summary.openDueDate)}`)}</dd></div>
+        <div><dt>Bu dönem</dt><dd>${escapeHtml(`${format(summary.openAmount)} · son ödeme ${formatDay(summary.openDueDate)}`)}</dd></div>
         <div><dt>Hesap kesimi</dt><dd>${escapeHtml(formatDay(summary.statementDate))}</dd></div>
+        ${state.projected ? `<div><dt>Kesimde tahmini ekstre</dt><dd>${escapeHtml(currency.format(state.projected + state.openOthers))}</dd></div>` : ""}
+        ${state.isTracked ? `<div><dt>Borç bilgisi</dt><dd>${escapeHtml(cardUpdateAge(state.lastUpdate))}</dd></div>` : ""}
       </dl>
+      ${renderCardHistory(state)}
       ${statements.size ? `<details class="month-details card-statements"><summary>Sonraki ekstreler (${statements.size})</summary><dl class="card-dates">${[...statements].slice(0, 12).map(([month, amount]) =>
         `<div><dt>${escapeHtml(longMonthLabel(month))}</dt><dd>${escapeHtml(format(amount))}</dd></div>`).join("")}</dl></details>` : ""}
       ${canEditWorkspace() ? `<div class="row-actions card-actions">
+        <button class="primary-button card-update-button" type="button" data-update-card="${id}">Borcu güncelle</button>
         ${summary.dueAmount > 0 ? `<button class="table-action" type="button" data-card-action="pay" data-id="${id}">Ekstreyi ödedim</button>` : ""}
         <button class="table-action" type="button" data-card-action="edit" data-id="${id}">Düzenle</button>
         <button class="table-action delete" type="button" data-card-action="delete" data-id="${id}">Sil</button>

@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=41"></script>
-    <script src="privacy.js?v=41"></script>
-    <link rel="stylesheet" href="styles.css?v=41" />
+    <script src="theme.js?v=42"></script>
+    <script src="privacy.js?v=42"></script>
+    <link rel="stylesheet" href="styles.css?v=42" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true">
@@ -212,6 +212,11 @@
           <div id="upcomingList" class="data-list compact-list overdue-list"></div>
         </section>
 
+        <section id="cardPanel" class="panel category-panel" hidden>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-card"/></svg></span><p class="eyebrow">KART BORÇLARI</p><h2>Toplam <span id="cardPanelTotal"></span></h2></div><a class="table-action category-link" href="#cards">Kartlar</a></div>
+          <div id="cardPanelList" class="card-debts"></div>
+        </section>
+
         <section id="pacePanel" class="panel category-panel" hidden>
           <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-pace"/></svg></span><p class="eyebrow">HARCAMA TEMPOSU</p><h2>Günlük harcamaların</h2></div></div>
           <dl class="pace-facts">
@@ -220,7 +225,7 @@
             <div><dt>Bu ay</dt><dd id="paceMonth"></dd></div>
           </dl>
           <p id="paceDetail" class="pace-detail"></p>
-          <p class="monthly-cash-note">Market, yakıt gibi tek seferde ödediklerin sayılır; taksitler, krediler ve düzenli giderler sayılmaz.</p>
+          <p class="monthly-cash-note">Market, yakıt gibi tek seferde ödediklerin sayılır; taksitler, krediler ve düzenli giderler sayılmaz. Kart borcunu güncellediğinde iki güncelleme arasındaki artış aradaki günlere bölünür.</p>
         </section>
 
         <section id="forecastPanel" class="panel forecast-panel">
@@ -587,7 +592,7 @@
         <section class="panel savings-section">
           <p id="bestCard" class="sharing-message best-card" hidden></p>
           <div id="cardList" class="data-list compact-list"></div>
-          <p class="monthly-cash-note">Yalnızca harcama eklerken bu kartı seçtiğin kayıtlar sayılır. Kartta önceden borcun varsa onu da bir gider olarak ekleyip kartı seç.</p>
+          <p class="monthly-cash-note">Bankanın uygulamasında gördüğün toplam borcu "Borcu güncelle" ile yaz; istediğin sıklıkta yenile. Ekstre kesilince ödeyeceğin tutar ayrılır, yeni dönem baştan başlar. Harcamaları tek tek girmene gerek yok; girersen de toplamın içinde sayılır, iki kez eklenmez.</p>
         </section>
         <section class="panel form-panel form-page-panel savings-section">
           <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-card"/></svg></span><p class="eyebrow">KART BİLGİSİ</p><h2>Kart ekle veya düzenle</h2></div></div>
@@ -1212,7 +1217,7 @@
           <h2>Borç ve kart</h2>
           <details><summary>Kredimi nasıl girerim?</summary><p>Taksitli gider olarak ya da bitiş ayı olan düzenli gider olarak gir. İkisi de Borçlar sayfasında görünür. <a href="#debts">Borçlar</a></p></details>
           <details><summary>Krediyi erken kapattım</summary><p>Borçlar'da o borcun yanındaki "Kalanı kapattım"a dokun; kalan taksitlerin hepsi ödendi olur. <a href="#debts">Borçlar</a></p></details>
-          <details><summary>Kredi kartı nasıl çalışıyor?</summary><p>Kartının kesim ve son ödeme gününü bir kez gir. Harcama eklerken kartı seçersen hangi ekstreye gireceği kendiliğinden bulunur. <a href="#cards">Kartlar</a></p></details>
+          <details><summary>Kredi kartı nasıl çalışıyor?</summary><p>Kartının kesim ve son ödeme gününü bir kez gir. Sonra bankanın uygulamasında gördüğün toplam borcu yaz ve arada bir güncelle; ekstre kesilince kesin tutarını girersin, ödeme günü kendiliğinden hatırlatılır. İstersen harcamaları tek tek de ekleyebilirsin. <a href="#cards">Kartlar</a></p></details>
         </section>
         <section class="panel form-page-panel savings-section help-section">
           <h2>Plan ve birikim</h2>
@@ -1292,6 +1297,7 @@
         <div class="chart-range quick-type" role="radiogroup" aria-label="Kayıt türü">
           <label><input type="radio" name="quickType" value="expense" checked />Gider</label>
           <label><input type="radio" name="quickType" value="income" />Gelir</label>
+          <button id="quickCardDebt" type="button">Kart borcu</button>
         </div>
         <div class="quick-tools" data-quick-expense>
           <button id="quickSpeak" class="table-action" type="button" aria-pressed="false">🎤 Söyle</button>
@@ -1317,6 +1323,45 @@
         <button id="quickSubmitMore" class="secondary-button" type="submit">Kaydet, yenisini ekle</button>
       </form>
     </dialog>
+    <dialog id="cardUpdate" class="quick-add" aria-labelledby="cardUpdateTitle">
+      <form id="cardUpdateForm" class="entry-form" novalidate>
+        <div class="section-heading"><h2 id="cardUpdateTitle">Kart borcunu güncelle</h2><button id="cardUpdateClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
+        <div id="cardUpdateChoices" class="saving-chips" role="group" aria-label="Kart"></div>
+        <div class="quick-amount-row">
+          <label class="input-field"><span>Şu anki toplam borç (₺)</span><input id="cardTotal" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" /></label>
+          <button id="cardSame" class="table-action" type="button">Aynı</button>
+        </div>
+        <small id="cardTotalHelp" class="input-help"></small>
+        <fieldset id="cardClosedPart" class="card-closed">
+          <legend id="cardClosedTitle"></legend>
+          <div class="chart-range" role="radiogroup" aria-label="Ekstre ödendi mi">
+            <label><input type="radio" name="cardClosedStatus" value="unpaid" />Ödemedim</label>
+            <label><input type="radio" name="cardClosedStatus" value="paid" />Ödedim</label>
+            <label><input type="radio" name="cardClosedStatus" value="part" />Bir kısmını</label>
+          </div>
+          <label class="input-field"><span>Ekstre tutarı (₺)</span><input id="cardClosed" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" /><small id="cardClosedHelp" class="input-help"></small></label>
+          <label id="cardPartField" class="input-field" hidden><span>Ödediğin kısım (₺)</span><input id="cardPart" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" /><small class="input-help">Kalanı yeni döneme geçer.</small></label>
+        </fieldset>
+        <p id="cardPreview" class="card-preview" role="status" hidden></p>
+        <div id="cardReplacePart" class="card-replace" hidden>
+          <strong>Bu kayıtlar toplam borcun içinde mi?</strong>
+          <p>İşaretlediklerin silinir; yerlerine tek bir toplam tutulur.</p>
+          <div id="cardReplace"></div>
+        </div>
+        <details id="cardMore" class="month-details">
+          <summary>Ara ödeme ve gelecek taksitler</summary>
+          <label class="input-field"><span>Son güncellemeden beri karta ödediğin (₺)</span><input id="cardPaid" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" /><small class="input-help">Ekstre kesilmeden para yatırdıysan yaz; harcama tempon doğru hesaplanır.</small></label>
+          <div class="form-row">
+            <label class="input-field"><span>Gelecek ekstrelere kalan taksitler (₺)</span><input id="cardFuture" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" /></label>
+            <label class="input-field"><span>Kaç ay</span><input id="cardFutureMonths" type="number" min="1" max="36" step="1" inputmode="numeric" placeholder="Örn. 6" /></label>
+          </div>
+          <small class="input-help">Yalnızca bankanın gösterdiği toplam bu taksitleri de içeriyorsa yaz.</small>
+        </details>
+        <button id="cardUpdateSubmit" class="primary-button" type="submit">Kaydet</button>
+        <button id="cardUpdateNext" class="secondary-button" type="submit" hidden></button>
+      </form>
+    </dialog>
+
     <dialog id="smartAsk" class="quick-add smart-ask-sheet" aria-labelledby="smartTitle">
       <div class="section-heading"><div class="smart-head"><span class="smart-mark"><svg class="icon" aria-hidden="true"><use href="#icon-spark"/></svg></span><h2 id="smartTitle">Hesabına sor</h2></div><button id="smartClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
       <div id="smartMessages" class="smart-messages" role="log" aria-live="polite"></div>
@@ -1334,28 +1379,30 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=41"></script>
-    <script src="notifier/portfolio.js?v=41"></script>
-    <script src="notifier/insights.js?v=41"></script>
-    <script src="notifier/advisor.js?v=41"></script>
-    <script src="savings-view.js?v=41"></script>
-    <script src="charts.js?v=41"></script>
-    <script src="debts.js?v=41"></script>
-    <script src="backup.js?v=41"></script>
-    <script src="alarms.js?v=41"></script>
-    <script src="reports.js?v=41"></script>
-    <script src="cards.js?v=41"></script>
-    <script src="quick-text.js?v=41"></script>
-    <script src="quick-add.js?v=41"></script>
-    <script src="payments.js?v=41"></script>
-    <script src="planning.js?v=41"></script>
-    <script src="overview.js?v=41"></script>
-    <script src="records.js?v=41"></script>
-    <script src="recurring.js?v=41"></script>
-    <script src="tools.js?v=41"></script>
-    <script src="refresh.js?v=41"></script>
-    <script src="savings.js?v=41"></script>
-    <script src="smart-insights.js?v=41"></script>
-    <script src="app.js?v=41"></script>
+    <script src="notifier/finance.js?v=42"></script>
+    <script src="notifier/portfolio.js?v=42"></script>
+    <script src="notifier/card-balance.js?v=42"></script>
+    <script src="notifier/insights.js?v=42"></script>
+    <script src="notifier/advisor.js?v=42"></script>
+    <script src="savings-view.js?v=42"></script>
+    <script src="charts.js?v=42"></script>
+    <script src="debts.js?v=42"></script>
+    <script src="backup.js?v=42"></script>
+    <script src="alarms.js?v=42"></script>
+    <script src="reports.js?v=42"></script>
+    <script src="cards.js?v=42"></script>
+    <script src="card-updates.js?v=42"></script>
+    <script src="quick-text.js?v=42"></script>
+    <script src="quick-add.js?v=42"></script>
+    <script src="payments.js?v=42"></script>
+    <script src="planning.js?v=42"></script>
+    <script src="overview.js?v=42"></script>
+    <script src="records.js?v=42"></script>
+    <script src="recurring.js?v=42"></script>
+    <script src="tools.js?v=42"></script>
+    <script src="refresh.js?v=42"></script>
+    <script src="savings.js?v=42"></script>
+    <script src="smart-insights.js?v=42"></script>
+    <script src="app.js?v=42"></script>
   </body>
 </html>

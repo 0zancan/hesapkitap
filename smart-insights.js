@@ -89,7 +89,7 @@ function renderSmartCard(page) {
     ${insight ? `<div class="smart-body ${insight.tone}" aria-live="polite"><h2>${escapeHtml(insight.title)}</h2><p>${escapeHtml(insight.text)}</p></div>
     <div class="smart-foot">
       <details class="smart-details" data-smart-details="why"><summary>Nasıl hesaplandı?</summary><p>${escapeHtml(insight.why)}</p></details>
-      ${insight.link ? `<a class="table-action category-link" href="#${insight.link}">${escapeHtml(insight.linkText)}</a>` : insight.search ? `<button class="table-action" type="button" data-smart-search="${escapeHtml(insight.search)}">${escapeHtml(insight.linkText)}</button>` : ""}
+      ${insight.card ? `<button class="table-action" type="button" data-update-card="${escapeHtml(insight.card)}">${escapeHtml(insight.linkText)}</button>` : insight.link ? `<a class="table-action category-link" href="#${insight.link}">${escapeHtml(insight.linkText)}</a>` : insight.search ? `<button class="table-action" type="button" data-smart-search="${escapeHtml(insight.search)}">${escapeHtml(insight.linkText)}</button>` : ""}
       ${insights.length > 1 ? `<div class="smart-steps"><button type="button" data-smart-step="-1" aria-label="Önceki içgörü">‹</button><span>${index + 1}/${insights.length}</span><button type="button" data-smart-step="1" aria-label="Sonraki içgörü">›</button></div>` : ""}
     </div>` : ""}`;
   // An unchanged card keeps its opened details and does not animate again.

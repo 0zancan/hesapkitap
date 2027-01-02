@@ -2,7 +2,7 @@
 // questions. No outside service is involved; everything is a fixed calculation on the records.
 // Pure like finance.js. "data" is { ledger, categories, cards, savings, holdings, goal, netWorthDays,
 // assetName, today, format }, where format writes an amount and may hide it.
-if (typeof module !== "undefined") Object.assign(globalThis, require("./finance"), require("./portfolio"), require("./insights"));
+if (typeof module !== "undefined") Object.assign(globalThis, require("./finance"), require("./portfolio"), require("./card-balance"), require("./insights"));
 
 
 
@@ -58,7 +58,11 @@ function collectFacts(data) {
   const forecast = calculateLedgerForecast(ledger, month, today);
   const overdue = findOverdueExpenses(ledger, today);
   const savingsValue = holdings.reduce((total, row) => total + row.value, 0);
+  const cardStates = (data.cards || []).map(card => ({ card, state: cardBalanceState(card, ledger.transactions, today) }));
   return {
+    cardStates,
+    // Someone who enters the whole debt does not record every purchase.
+    followsCards: cardStates.some(({ state }) => state.isTracked),
     month, reports, debts, forecast, overdue, savingsValue,
     income: average("income"), expenses: average("expenses"), left: average("left"),
     regularIncome: sumMonthly(true, month), regularExpense: sumMonthly(false, month),
@@ -139,6 +143,23 @@ function buildBriefing(data, facts) {
   return sentences.join(" ");
 }
 
+// What the debt updates say: an amount to enter, the statement to expect, and the speed.
+function cardDebtInsights({ cards, ledger, today, format }, facts) {
+  const list = [];
+  const [due] = cardUpdatesDue(cards, ledger.transactions, today);
+  if (due?.kind === "final") list.push({ tone: "warn", title: `${due.card.name} ekstresi kesildi, tutarını gir`, text: `${dayLabel(due.closedOn)} günü kesildi; kayıtlı tutar kesilmeden önceki son bilgin.`, why: "Kesim günü geçmiş, kesin ekstre tutarı girilmemiş.", card: due.card.id, linkText: "Tutarı gir" });
+  else if (due) list.push({ tone: "warn", title: `${due.card.name} borcu ${due.days} gündür aynı`, text: "Bankadaki son tutarı yazarsan ekstre ve ay sonu tahmini tazelenir.", why: "Son borç güncellemesinin tarihine bakılır.", card: due.card.id, linkText: "Güncelle" });
+  const measured = facts.cardStates.filter(({ state }) => state.projected).sort((a, b) => b.state.projected - a.state.projected)[0];
+  if (measured) {
+    const { card, state } = measured;
+    const estimate = state.projected + state.openOthers;
+    list.push({ tone: "", title: `${card.name} ekstresi ${format(estimate)} civarında kesilir`, text: `Borcun günde ortalama ${format(state.daily)} artıyor; kesime ${state.daysLeft} gün var.`, why: "Bu dönemin güncellemeleri arasındaki artış günlere bölünür, kalan güne uzatılır.", card: card.id, linkText: "Güncelle" });
+    const previous = Number(state.closedRecord?.amount) || 0;
+    if (previous > 0 && Math.abs(estimate / previous - 1) >= 0.1) list.push({ tone: estimate > previous ? "warn" : "good", title: `${card.name} bu dönem ${percentText(Math.abs(estimate / previous - 1))} daha ${estimate > previous ? "yüksek" : "düşük"} gidiyor`, text: `Geçen ekstre ${format(previous)} idi; bu hızla ${format(estimate)} olur.`, why: "Tahmini ekstre bir önceki ekstreyle karşılaştırılır.", link: "cards", linkText: "Kartlar" });
+  }
+  return list;
+}
+
 // Each builder returns { title, text, why, tone, link, linkText } entries, the most useful first.
 const PAGE_INSIGHTS = {
   dashboard(data, facts) {
@@ -161,6 +182,7 @@ const PAGE_INSIGHTS = {
           ? { tone: "warn", title: `Gelirinin yalnızca ${percentText(rate)} kadarı artıyor`, text: `%20 için ayda ${format(facts.income * 0.2 - facts.left)} daha az harcaman yeter.`, why: "Son tam ayların gelirinden gideri çıkarılır; %20 yaygın bir hedeftir.", link: "reports", linkText: "Raporlar" }
           : { tone: "bad", title: "Gelirinden fazla harcıyorsun", text: `Son ${facts.reports.length} tam ayda ayda ortalama ${format(-facts.left)} açık verdin.`, why: "Son tam ayların gelirinden gideri çıkarılır.", link: "reports", linkText: "Raporlar" });
     }
+    list.push(...cardDebtInsights(data, facts));
     const everyday = facts.habits.reduce((total, item) => ({ sum: total.sum + item.total, count: total.count + item.count }), { sum: 0, count: 0 });
     const small = facts.habits.filter(item => item.count >= 4 && item.average < everyday.sum / everyday.count / 2)[0];
     if (small) {
@@ -178,18 +200,19 @@ const PAGE_INSIGHTS = {
     }
     const spentDays = new Set(ledger.transactions.filter(item => isEverydayExpense(item) && item.date.startsWith(facts.month) && item.date <= today).map(item => item.date));
     const quiet = Number(today.slice(8)) - spentDays.size;
-    if (spentDays.size >= 3 && quiet >= 3) {
+    if (!facts.followsCards && spentDays.size >= 3 && quiet >= 3) {
       list.push({ tone: "good", title: `Bu ay ${quiet} gün hiç harcamadın`, text: "Harcamasız günleri artırmak, tek tek kısmaktan genelde daha kolaydır.", why: "Ayın geçen günlerinden harcama kaydı olanlar çıkarılır.", link: "calendar", linkText: "Takvim" });
     }
     return list;
   },
-  transactions({ ledger, today, format, categories }, facts) {
+  transactions({ ledger, cards, today, format, categories }, facts) {
     const list = [];
     const everyday = ledger.transactions.filter(item => isEverydayExpense(item) && item.date <= today);
+    if (facts.followsCards) list.push(...cardDebtInsights({ cards, ledger, today, format }, facts));
     if (!everyday.length) return list;
     const last = everyday.reduce((date, item) => item.date > date ? item.date : date, "");
     const gap = daysUntil(today, last);
-    if (gap >= 3) list.push({ tone: "warn", title: `${gap} gündür gider yazmadın`, text: `Son kaydın ${dayLabel(last)}. Unuttuğun bir harcama varsa şimdi ekle.`, why: "En yeni tek seferlik giderin tarihine bakılır." });
+    if (!facts.followsCards && gap >= 3) list.push({ tone: "warn", title: `${gap} gündür gider yazmadın`, text: `Son kaydın ${dayLabel(last)}. Unuttuğun bir harcama varsa şimdi ekle.`, why: "En yeni tek seferlik giderin tarihine bakılır." });
     const [top] = facts.habits;
     if (top?.count >= 2) list.push({ tone: "", title: `En çok ${top.name} için harcıyorsun`, text: `Son 30 günde ${top.count} kez, toplam ${format(top.total)}; her seferinde ortalama ${format(top.average)}.`, why: "Aynı açıklamalı harcamalar toplanır.", search: top.name, linkText: "Kayıtları gör" });
     const recent = everyday.filter(item => item.date > shiftDate(today, -30));
@@ -281,7 +304,8 @@ const PAGE_INSIGHTS = {
   },
   cards({ cards, ledger, format, today }, facts) {
     const list = [];
-    if (!cards.length) return list;
+    if (!cards.length) return !ledger.transactions.length ? [] : [{ tone: "", title: "Kartını ekle, borcunu tek sayıyla izle", text: "Kesim ve son ödeme gününü bir kez yaz; sonra bankada gördüğün toplam borcu güncellemen yeter.", why: "Henüz kart eklenmemiş." }];
+    list.push(...cardDebtInsights({ cards, ledger, today, format }, facts));
     const summaries = cards.map(card => ({ card, ...summarizeCard(card, ledger.transactions, today) }));
     const limited = summaries.filter(item => item.card.limit > 0);
     const limit = limited.reduce((total, item) => total + Number(item.card.limit), 0);
@@ -289,10 +313,10 @@ const PAGE_INSIGHTS = {
     if (limit > 0) list.push({ tone: used / limit > 0.8 ? "bad" : used / limit > 0.5 ? "warn" : "good", title: `Kart limitlerinin ${percentText(used / limit)} kadarı dolu`, text: `Toplam ${format(limit)} limitin ${format(limit - used)} kadarı boş.`, why: "Kartlara yazılmış ödenmemiş harcamalar limitlere bölünür." });
     const closing = summaries.map(item => ({ ...item, days: daysUntil(item.statementDate, today) })).filter(item => item.days >= 0 && item.days <= 7).sort((a, b) => a.days - b.days)[0];
     if (closing) list.push({ tone: "", title: `${closing.card.name} ekstresi ${closing.days ? `${closing.days} gün sonra` : "bugün"} kesiliyor`, text: "Acil olmayan alışverişi kesimden sonraya bırakırsan ödemesi bir sonraki ekstreye geçer.", why: "Hesap kesim gününe bakılır." });
-    const recent = ledger.transactions.filter(item => isEverydayExpense(item) && item.date > shiftDate(today, -30) && item.date <= today);
+    const recent = everydaySpending(ledger.transactions).filter(item => item.date > shiftDate(today, -30) && item.date <= today);
     const onCard = sumAmounts(recent.filter(item => item.cardId));
     if (onCard > 0) {
-      list.push({ tone: "", title: `Günlük harcamanın ${percentText(onCard / sumAmounts(recent))} kadarı kartla`, text: `Son 30 günde kartla ${format(onCard)}, nakit ya da banka kartıyla ${format(sumAmounts(recent) - onCard)}.`, why: "Son 30 günün tek seferlik harcamaları." });
+      list.push({ tone: "", title: `Günlük harcamanın ${percentText(onCard / sumAmounts(recent))} kadarı kartla`, text: `Son 30 günde kartla ${format(onCard)}, nakit ya da banka kartıyla ${format(sumAmounts(recent) - onCard)}.`, why: "Son 30 günün tek seferlik harcamaları ve kart borcundaki artışlar." });
     }
     const late = summaries.find(item => item.dueAmount > 0 && item.dueDate < today);
     if (late) list.unshift({ tone: "bad", title: `${late.card.name} ekstresinin günü geçmiş`, text: `${format(late.dueAmount)} ödenmemiş görünüyor. Ödediysen "Ekstreyi ödedim"e bas; ödemediysen gecikme faizi işler.`, why: "Son ödeme günü geçmiş, işaretlenmemiş kart harcamaları." });
@@ -494,7 +518,7 @@ function readQuestionAmount(text) {
 }
 
 const SUGGESTED_QUESTIONS = [
-  "Durumum nasıl?", "Nereden kısabilirim?", "Ay sonunda ne kalır?", "Borcum ne zaman biter?",
+  "Durumum nasıl?", "Nereden kısabilirim?", "Ay sonunda ne kalır?", "Borcum ne zaman biter?", "Kart borcum ne kadar?",
   "En çok nereye harcıyorum?", "Yaklaşan ödemelerim ne?", "15.000 liralık telefon alabilir miyim?", "Birikimim ne durumda?"
 ];
 
@@ -522,9 +546,16 @@ function answerQuestion(question, data, facts) {
   }
   if (has(/kis(abil|ay|ma|i?nti)|tasarruf|azalt|nasil biriktir/)) {
     const ideas = facts.habits.filter(item => item.count >= 2).slice(0, 3);
+    const fastest = facts.cardStates.filter(({ state }) => state.daily > 0).sort((a, b) => b.state.daily - a.state.daily)[0];
+    if (!ideas.length && fastest) return { text: `${fastest.card.name} borcun günde ortalama ${format(fastest.state.daily)} artıyor. Kesime kalan ${fastest.state.daysLeft} günde bunu beşte bir azaltmak ekstreni ${format(fastest.state.daily * 0.2 * fastest.state.daysLeft)} düşürür.`, link: "cards", linkText: "Kartlar" };
     if (!ideas.length) return { text: "Öneri verebilmem için son 30 günde birkaç günlük harcama kaydı gerekiyor." };
     const total = sumAmounts(ideas.map(item => ({ amount: item.total })));
     return { text: `Son 30 günde en çok tekrarlayanlar: ${ideas.map(item => `${item.name} (${item.count} kez, ${format(item.total)})`).join(", ")}. Bunları beşte bir azaltmak ayda ${format(total * 0.2)}, yılda ${format(total * 0.2 * 12)} bırakır.`, link: "reports", linkText: "Raporlar" };
+  }
+  if (has(/\bkart|ekstre/) && facts.cardStates.length) {
+    const rows = facts.cardStates.map(({ card, state }) => `${card.name} ${format(state.total)}${state.closedAmount > 0 ? ` (${format(state.closedAmount)} kesilmiş ekstre, son gün ${dayLabel(state.closedDueDate)})` : ""}`);
+    const estimates = facts.cardStates.filter(({ state }) => state.projected).map(({ card, state }) => `${card.name} ${format(state.projected + state.openOthers)}`);
+    return { text: `Toplam kart borcun ${format(facts.cardStates.reduce((total, { state }) => total + state.total, 0))}: ${rows.join(", ")}.${estimates.length ? ` Bu hızla sıradaki ekstre tahmini: ${estimates.join(", ")}.` : ""}`, link: "cards", linkText: "Kartlar" };
   }
   if (has(/\bborc|taksit|\bkredi/)) {
     if (!facts.debts.length) return { text: "Ödenmemiş borcun görünmüyor." };

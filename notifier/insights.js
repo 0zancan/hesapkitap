@@ -1,6 +1,6 @@
 // Observations about the records: spending pace, things worth a look, and breakdowns.
 // Like finance.js, these functions are pure and use its helpers, which the browser loads as globals.
-if (typeof module !== "undefined") Object.assign(globalThis, require("./finance"));
+if (typeof module !== "undefined") Object.assign(globalThis, require("./finance"), require("./card-balance"));
 
 function sumAmounts(items) {
   return items.reduce((total, item) => total + (Number(item.amount) || 0), 0);
@@ -17,8 +17,13 @@ function daysInMonth(month) {
 
 // Market, fuel, and the like: paid at once, and not a payment of a loan or a debt.
 function isEverydayExpense(record) {
-  return record.type !== "income" && !(Number(record.installments) > 1) && Boolean(record.date)
+  return record.type !== "income" && !record.cardBalance && !(Number(record.installments) > 1) && Boolean(record.date)
     && (Boolean(record.cardId) || !DEBT_CATEGORY_IDS.includes(record.categoryId));
+}
+
+// With the spending seen in card debt updates, which has no description or category.
+function everydaySpending(transactions) {
+  return [...transactions.filter(isEverydayExpense), ...spreadCardSpending(transactions)];
 }
 
 // Everyday spending by its own date, next to the same days of last month.
@@ -28,7 +33,7 @@ function spendingPace(transactions, today) {
   const previousMonth = monthOffset(month, -1);
   const weekday = (new Date(today).getUTCDay() + 6) % 7;
   const weekStart = new Date(Date.parse(today) - weekday * 86400000).toISOString().slice(0, 10);
-  const everyday = transactions.filter(isEverydayExpense);
+  const everyday = everydaySpending(transactions);
   const between = (start, end) => sumAmounts(everyday.filter(item => item.date >= start && item.date <= end));
   const spent = between(`${month}-01`, today);
   return {
@@ -58,7 +63,7 @@ function findLimitRisks(ledger, categories, today) {
 function findDuplicates(transactions, today) {
   const since = new Date(Date.parse(today) - 45 * 86400000).toISOString().slice(0, 10);
   const groups = new Map();
-  transactions.filter(item => item.date >= since).forEach(item => {
+  transactions.filter(item => item.date >= since && !item.cardBalance).forEach(item => {
     const key = [item.type, item.date, Number(item.amount), sameText(item.description)].join("|");
     groups.set(key, [...(groups.get(key) || []), item]);
   });
@@ -199,6 +204,6 @@ if (typeof module !== "undefined") {
   module.exports = {
     largestExpenses, expenseKinds, weekdaySpending, categoryTrend, loanPayment,
     earliestAffordableMonth, lowestCashDay, upcomingInstallments, bestCardToday, monthsToGoal,
-    sumAmounts, sameText, daysInMonth, isEverydayExpense, spendingPace, findLimitRisks, findDuplicates, findUnusualExpenses, findEndingDebts
+    sumAmounts, sameText, daysInMonth, isEverydayExpense, everydaySpending, spendingPace, findLimitRisks, findDuplicates, findUnusualExpenses, findEndingDebts
   };
 }

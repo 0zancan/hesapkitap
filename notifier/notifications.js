@@ -11,6 +11,7 @@ const {
   monthOffset,
   summarizeCategories
 } = require("./finance");
+const { cardUpdatesDue } = require("./card-balance");
 const { SAVING_ASSETS, isAlarmReached } = require("./portfolio");
 
 const currency = new Intl.NumberFormat("tr-TR", {
@@ -51,6 +52,17 @@ function buildNotifications(ledger, preferences, today) {
         tag: "payments"
       });
     }
+    // The day after a statement closes, its exact amount is known at the bank.
+    const closed = cardUpdatesDue(ledger.cards || [], ledger.transactions, today)
+      .filter(item => item.kind === "final" && daysUntil(today, item.closedOn) === 1);
+    if (closed.length) {
+      notifications.push({
+        title: `${closed.map(item => item.card.name).join(", ")} ekstresi kesildi`,
+        body: "Bankadaki ekstre tutarını gir; ödeme günü doğru tutarla hatırlatılsın.",
+        tag: "statements",
+        view: "cards"
+      });
+    }
   }
 
   if (preferences.income) {
@@ -76,6 +88,8 @@ function buildNotifications(ledger, preferences, today) {
     if (negative) {
       lines.push(`Bu gidişle ${longMonthLabel(negative.month)} sonunda bakiyen ${currency.format(negative.net)} olacak.`);
     }
+    cardUpdatesDue(ledger.cards || [], ledger.transactions, today).filter(item => item.kind === "stale")
+      .forEach(({ card, days }) => lines.push(`${card.name} borcunu ${days} gündür güncellemedin.`));
     if (lines.length) notifications.push({ title: "Haftalık özet", body: lines.join("\n"), tag: "weekly" });
   }
   return notifications;

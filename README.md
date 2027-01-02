@@ -56,6 +56,10 @@ Cards (`cards.js`) are in `settings/cards`. A transaction with a `cardId` is bud
 
 `quick-text.js` reads amounts from bank messages and speech. Android's share menu posts a text to `sw.js`, which keeps it on the device until the page opens it.
 
+### Card debt updates
+
+Instead of adding purchases one by one, the owner can type the total debt the bank shows ("Borcu güncelle") and repeat it as often as they like. `notifier/card-balance.js` keeps one expense per card and statement (`cardBalance: "statement"`) and overwrites its amount; `balanceUpdates` holds the history. After the statement day the form asks for the final amount, and a new record starts for the new period. Purchases recorded one by one on the same card are subtracted from the total, so nothing counts twice. Payments made before a statement closes are separate records (`cardBalance: "payment"`). `card-updates.js` has the form and the overview panel.
+
 ## Monthly report
 
 `reports.js` compares a month with the one before it. In the first week of a month the notifier sends the last month's report once per device (`lastReport`).

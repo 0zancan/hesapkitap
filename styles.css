@@ -513,7 +513,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .55; }
   .quick-add-button, .table-action, .primary-button, .secondary-button { transition: transform .12s, background .15s, border-color .15s; }
   :is(.quick-add-button, .table-action, .primary-button, .secondary-button):active { transform: scale(.96); }
 }
-@keyframes view-in { from { opacity: 0; transform: translateY(7px); } }
+@keyframes view-in { from { opacity: .4; transform: translateY(7px); } }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(40px); } }
 @keyframes word-in { from { clip-path: inset(0 100% 0 0); opacity: .3; } to { clip-path: inset(0 0 0 0); } }
 @keyframes fade-in { from { opacity: 0; } }
@@ -1031,6 +1031,30 @@ details[open] > summary::after { transform: rotate(225deg); }
   :is(#settingsView, #toolsView, #helpView) > :is(.page-heading, .smart-card) { grid-column: 1 / -1; }
 }
 .category-row-head > .record-mark { display: grid; }
+/* Card debt updates */
+.quick-type #quickCardDebt { flex: 1; min-height: 34px; font-size: 13px; }
+.card-closed { display: grid; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
+.card-closed legend { padding: 0 6px; font-size: 13px; font-weight: 700; }
+.card-preview { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--green-soft); font-size: 13px; }
+.card-preview.bad { background: var(--red-soft); color: var(--red); }
+.card-replace { display: grid; gap: 6px; padding: 12px; border: 1px dashed var(--line); border-radius: 14px; font-size: 13px; }
+.card-replace p { margin: 0; color: var(--muted); }
+#cardMore[open] { display: grid; gap: 12px; }
+.card-debts { display: grid; gap: 14px; margin-top: 16px; }
+.card-debt-name strong { font-size: 15px; }
+.card-debt { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto auto; align-items: center; gap: 6px 12px; }
+.card-debt-mark { background: linear-gradient(140deg, var(--from), var(--to)); width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; color: #fff; }
+.card-debt-mark .icon { width: 18px; height: 18px; }
+.card-debt-name { display: grid; min-width: 0; }
+.card-debt-name small { color: var(--muted); }
+.card-debt-name small.due { color: var(--red); font-weight: 600; }
+.card-debt .category-bar { grid-column: 2 / -1; }
+.card-update-button { flex-basis: 100%; }
+.card-dates dd small { color: var(--muted); font-weight: 500; }
+.quick-amount-row #cardSame { width: auto; padding: 0 14px; font-size: 13px; }
+#cardMore .form-row { align-items: end; }
+.card-actions { flex-wrap: wrap; }
+.card-actions .card-update-button { flex: 1 0 100%; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 12px; }
 .cost-realized-checkbox { margin-top: 7px; }

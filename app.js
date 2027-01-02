@@ -1114,6 +1114,7 @@ function render() {
   renderCards();
   renderOverview();
   renderOverdue();
+  renderCardPanel();
   renderUpcoming();
   renderNotes();
   renderPace();
@@ -1480,6 +1481,10 @@ function beginEdit(collectionName, recordId) {
   const record = recordsForCollection(collectionName).find(item => item.id === recordId);
   if (!record) {
     showToast("Düzenlenecek kayıt bulunamadı.");
+    return;
+  }
+  if (record.cardBalance === "statement" && !record.realized && cards.some(card => card.id === record.cardId)) {
+    openCardUpdate(record.cardId);
     return;
   }
   if (editingRecord) {
@@ -2375,6 +2380,7 @@ bindBackupEvents();
 bindAlarmEvents();
 bindReportEvents();
 bindCardEvents();
+bindCardUpdateEvents();
 bindPaymentEvents();
 bindPlanningEvents();
 bindQuickAddEvents();

@@ -92,7 +92,7 @@ function frequentExpenses(transactions, today, limit = 6) {
   const since = new Date(Date.parse(today) - 120 * 86400000).toISOString().slice(0, 10);
   const groups = new Map();
   transactions
-    .filter(item => item.type === "expense" && !(Number(item.installments) > 1) && item.date >= since && item.date <= today)
+    .filter(item => item.type === "expense" && !item.cardBalance && !(Number(item.installments) > 1) && item.date >= since && item.date <= today)
     .forEach(record => {
       const key = String(record.description || "").trim().toLocaleLowerCase("tr");
       if (!key) return;

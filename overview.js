@@ -4,7 +4,7 @@
 const DISMISSED_NOTES_KEY = "hesapkitap:dismissed-notes";
 const HIDDEN_SECTIONS_KEY = "hesapkitap:hidden-sections";
 const OVERVIEW_SECTIONS = [
-  ["notesPanel", "Notlar"], ["pacePanel", "Harcama temposu"], ["upcomingPanel", "Yaklaşan ödemeler"],
+  ["notesPanel", "Notlar"], ["cardPanel", "Kart borçları"], ["pacePanel", "Harcama temposu"], ["upcomingPanel", "Yaklaşan ödemeler"],
   ["forecastPanel", "12 aylık tahmin"], ["netWorthPanel", "Net varlık"], ["savingsPanel", "Birikimler"],
   ["categoryPanel", "Kategoriler"], ["transactionsPanel", "Hareketler"]
 ];
@@ -42,6 +42,15 @@ function buildNotes() {
       link: "planned", linkText: "Planlar"
     });
   }
+  cardUpdatesDue(cards, transactions, today).forEach(({ card, kind, days, closedOn }) => notes.push(kind === "final" ? {
+    key: `card-final:${card.id}:${closedOn}`, icon: "!", tone: "warn",
+    text: `${card.name} ekstresi ${formatDay(closedOn)} günü kesildi. Kesin tutarını gir ki ödeme günü doğru hatırlatılsın.`,
+    card: card.id, linkText: "Tutarı gir"
+  } : {
+    key: `card-stale:${card.id}:${shiftDate(today, -days)}`, icon: "!", tone: "",
+    text: `${card.name} borcunu ${days} gündür güncellemedin. Bankadaki son tutarı yazarsan ay sonu tahmini tazelenir.`,
+    card: card.id, linkText: "Güncelle"
+  }));
   findLimitRisks(ledger, categories, today).forEach(row => notes.push({
     key: `limit:${row.id}:${today.slice(0, 7)}:${row.spent > row.limit}`, icon: "!", tone: row.spent > row.limit ? "bad" : "warn",
     text: row.spent > row.limit
@@ -84,6 +93,7 @@ function renderNotes() {
     <i aria-hidden="true">${note.icon}</i>
     <p>${escapeHtml(note.text)} ${note.link
       ? `<a href="#${note.link}">${note.linkText}</a>`
+      : note.card ? `<button type="button" data-update-card="${escapeHtml(note.card)}">${note.linkText}</button>`
       : `<button type="button" data-note-search="${escapeHtml(note.search)}">${note.linkText}</button>`}</p>
     <button class="note-close" type="button" data-dismiss-note="${escapeHtml(note.key)}" aria-label="Bu notu kapat">✕</button>
   </div>`).join("");
