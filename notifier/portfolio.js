@@ -362,6 +362,7 @@ function priceOnDay(assetId, date, today, market, priceDays) {
 
 if (typeof module !== "undefined") {
   module.exports = {
+    shiftDate,
     todayChange, annualReturn, monthlyFlows, yearlySavings, purchasePlaces, savingStreak, assetStats,
     simulateSale, compareWithTargets, projectSavings, priceOnDay,
     SAVING_ASSETS,

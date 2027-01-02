@@ -199,6 +199,6 @@ if (typeof module !== "undefined") {
   module.exports = {
     largestExpenses, expenseKinds, weekdaySpending, categoryTrend, loanPayment,
     earliestAffordableMonth, lowestCashDay, upcomingInstallments, bestCardToday, monthsToGoal,
-    isEverydayExpense, spendingPace, findLimitRisks, findDuplicates, findUnusualExpenses, findEndingDebts
+    sumAmounts, sameText, daysInMonth, isEverydayExpense, spendingPace, findLimitRisks, findDuplicates, findUnusualExpenses, findEndingDebts
   };
 }

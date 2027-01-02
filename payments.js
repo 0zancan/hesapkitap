@@ -256,6 +256,10 @@ function renderDailyBudget() {
   const amount = document.getElementById("dailyBudget");
   amount.textContent = hasCash ? format(Math.max(0, Math.floor(free / days))) : "—";
   amount.classList.toggle("negative", hasCash && free < 0);
+  document.querySelector(".hero").classList.toggle("bad", hasCash && free < 0);
+  const monthBar = document.getElementById("heroMonth");
+  monthBar.style.setProperty("--passed", `${(lastDay - days + 1) / lastDay * 100}%`);
+  monthBar.querySelector("small").textContent = days === 1 ? "Ayın son günü" : `Ayın ${lastDay - days + 1}. günü · ${days - 1} gün kaldı`;
   const pendingIncome = current.income - current.realizedIncome;
   const name = currentUser?.displayName?.split(" ")[0] || "";
   const hour = new Date().getHours();

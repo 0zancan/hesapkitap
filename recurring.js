@@ -13,6 +13,11 @@ function renderRecurringSummary() {
   document.getElementById("recurringIncome").textContent = format(income);
   document.getElementById("recurringExpense").textContent = format(expense);
   document.getElementById("recurringYear").textContent = format(yearly);
+  const share = document.getElementById("recurringShare");
+  share.hidden = !(income > 0);
+  const bar = share.querySelector(".category-bar");
+  bar.className = `category-bar${expense > income ? " over" : expense > income * 0.7 ? " near" : ""}`;
+  bar.firstElementChild.style.width = `${income > 0 ? Math.min(100, expense / income * 100) : 0}%`;
   document.getElementById("recurringLeft").textContent = income > 0
     ? income >= expense
       ? `Düzenli gelirinin %${Math.round(expense / income * 100)} kadarı düzenli giderlere gidiyor; geriye ayda ${format(income - expense)} kalıyor.`

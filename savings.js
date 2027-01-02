@@ -67,6 +67,7 @@ async function refreshMarketPrices({ force = false } = {}) {
   renderSavings();
   renderDebts();
   renderConverter();
+  renderSmartInsights();
   if (document.getElementById("savingSheet").open) updateSavingEntry();
 }
 

@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=40"></script>
-    <script src="privacy.js?v=40"></script>
-    <link rel="stylesheet" href="styles.css?v=40" />
+    <script src="theme.js?v=41"></script>
+    <script src="privacy.js?v=41"></script>
+    <link rel="stylesheet" href="styles.css?v=41" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true">
@@ -37,6 +37,17 @@
       <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
       <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
       <symbol id="icon-calculator" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7h7M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></symbol>
+      <symbol id="icon-spark" viewBox="0 0 24 24"><path d="M11 4l1.7 4.8 4.8 1.7-4.8 1.7L11 17l-1.7-4.8-4.8-1.7 4.8-1.7zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+      <symbol id="icon-send" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19z"/></symbol>
+      <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7M10.5 11v5M13.5 11v5"/></symbol>
+      <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+      <symbol id="icon-down" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></symbol>
+      <symbol id="icon-up" viewBox="0 0 24 24"><path d="M12 16V5M7.5 9L12 4.5 16.5 9M5 20h14"/></symbol>
+      <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17v.2"/></symbol>
+      <symbol id="icon-pace" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0M12 17l4-5"/></symbol>
+      <symbol id="icon-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1"/></symbol>
       <symbol id="icon-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.300c-.7.3-1 .8-1 1.700M12 16.800h.01"/></symbol>
     </svg>
     <main id="authView" class="auth-screen">
@@ -117,15 +128,16 @@
           <p class="hero-label">Bugün harcayabileceğin</p>
           <strong id="dailyBudget" class="hero-amount"></strong>
           <p id="dailyBudgetDetail" class="hero-detail"></p>
+          <div id="heroMonth" class="hero-month"><span></span><small></small></div>
           <dl class="hero-facts">
-            <div><dt>Ay sonunda kalan</dt><dd id="heroNet"></dd></div>
-            <div><dt>Bekleyen ödeme</dt><dd id="heroPending"></dd></div>
-            <div><dt>Beklenen gelir</dt><dd id="heroIncome"></dd></div>
+            <div><dt><svg class="icon" aria-hidden="true"><use href="#icon-coins"/></svg>Ay sonunda kalan</dt><dd id="heroNet"></dd></div>
+            <div><dt><svg class="icon" aria-hidden="true"><use href="#icon-debt"/></svg>Bekleyen ödeme</dt><dd id="heroPending"></dd></div>
+            <div><dt><svg class="icon" aria-hidden="true"><use href="#icon-down"/></svg>Beklenen gelir</dt><dd id="heroIncome"></dd></div>
           </dl>
         </section>
 
         <section id="notesPanel" class="panel notes-panel" hidden>
-          <div class="section-heading"><div><p class="eyebrow">GÖZÜNE ÇARPSIN</p><h2>Notlar</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-bell"/></svg></span><p class="eyebrow">GÖZÜNE ÇARPSIN</p><h2>Notlar</h2></div></div>
           <div id="noteList" class="note-list"></div>
         </section>
 
@@ -146,7 +158,7 @@
 
         <section class="panel monthly-cash-panel" aria-label="Seçili ay nakit durumu">
           <div class="section-heading">
-            <div><p class="eyebrow">AYLIK BAKİYE</p><h2><span id="monthlyCashMonth"></span> nakit durumu</h2></div>
+            <div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-coins"/></svg></span><p class="eyebrow">AYLIK BAKİYE</p><h2><span id="monthlyCashMonth"></span> nakit durumu</h2></div>
           </div>
           <div class="metric-grid cash-balance-grid">
             <article class="metric-card cash-input-card">
@@ -172,6 +184,7 @@
               <span class="metric-hint">Gelir hesabı − toplam gider</span>
             </article>
           </div>
+          <div id="paidProgress" class="paid-progress" hidden><div class="category-bar"><span></span></div><small></small></div>
           <label class="input-field cash-reserve"><span>Ay sonunda elimde kalsın (₺)</span><input id="cashReserve" type="number" min="0" step="0.01" inputmode="decimal" placeholder="İsteğe bağlı" /><small class="input-help">"Bugün harcayabileceğin" hesabından önce bu tutar ayrılır.</small></label>
           <label class="switch-row"><input id="autoCash" type="checkbox" /><span>Bir ödemeyi "ödendi", geliri "yattı" işaretleyince Toplam Nakit'i de değiştir</span></label>
           <p class="monthly-cash-note">Nakit girdiysen net kalan = toplam nakit + henüz gerçekleşmemiş gelir − henüz ödenmemiş gider. Bu yüzden hesabına yatan gelirleri "Gerçekleşti", ödediğin giderleri "Gerçekleşti" veya "ödendi" olarak işaretle. Nakit girmediğin aylar önceki aydan devreden bakiyeyle başlar.</p>
@@ -179,7 +192,7 @@
 
         <section id="overduePanel" class="panel overdue-panel" hidden>
           <div class="section-heading">
-            <div><p class="eyebrow">GECİKEN ÖDEMELER</p><h2>Ödenmemiş <span id="overdueTotal"></span></h2></div>
+            <div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-alert"/></svg></span><p class="eyebrow">GECİKEN ÖDEMELER</p><h2>Ödenmemiş <span id="overdueTotal"></span></h2></div>
             <button id="payAllOverdueButton" class="table-action" type="button">Hepsi ödendi</button>
           </div>
           <p class="monthly-cash-note">Geçmiş aylarda ödendi işaretlenmemiş giderler. Nakit girdiğin ayın net kalanından düşülür; ödediklerini işaretle.</p>
@@ -188,7 +201,7 @@
 
         <section id="upcomingPanel" class="panel upcoming-panel">
           <div class="section-heading chart-heading">
-            <div><p class="eyebrow">YAKLAŞANLAR</p><h2>Yaklaşan ödeme ve gelirler</h2></div>
+            <div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-bell"/></svg></span><p class="eyebrow">YAKLAŞANLAR</p><h2>Yaklaşan ödeme ve gelirler</h2></div>
             <div id="upcomingRange" class="chart-range" role="group" aria-label="Kaç gün ilerisi">
               <button type="button" data-days="7" aria-pressed="false">7 gün</button>
               <button type="button" data-days="30" aria-pressed="true">30 gün</button>
@@ -200,7 +213,7 @@
         </section>
 
         <section id="pacePanel" class="panel category-panel" hidden>
-          <div class="section-heading"><div><p class="eyebrow">HARCAMA TEMPOSU</p><h2>Günlük harcamaların</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-pace"/></svg></span><p class="eyebrow">HARCAMA TEMPOSU</p><h2>Günlük harcamaların</h2></div></div>
           <dl class="pace-facts">
             <div><dt>Bugün</dt><dd id="paceToday"></dd></div>
             <div><dt>Bu hafta</dt><dd id="paceWeek"></dd></div>
@@ -213,6 +226,7 @@
         <section id="forecastPanel" class="panel forecast-panel">
           <div class="section-heading">
             <div>
+              <span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-chart"/></svg></span>
               <p class="eyebrow">ÖNÜMÜZDEKİ 12 AY</p>
               <h2>Nakit akışı tahmini</h2>
             </div>
@@ -231,7 +245,7 @@
 
         <section id="netWorthPanel" class="panel category-panel" hidden>
           <div class="section-heading">
-            <div><p class="eyebrow">NET VARLIK</p><h2 id="netWorthPanelValue" class="signed-value"></h2></div>
+            <div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-coins"/></svg></span><p class="eyebrow">NET VARLIK</p><h2 id="netWorthPanelValue" class="signed-value"></h2></div>
             <a class="table-action category-link" href="#debts">Ayrıntılar</a>
           </div>
           <p id="netWorthPanelDetail" class="monthly-cash-note"></p>
@@ -239,7 +253,7 @@
 
         <section id="savingsPanel" class="panel category-panel" hidden>
           <div class="section-heading">
-            <div><p class="eyebrow">BİRİKİMLER</p><h2 id="savingsPanelValue"></h2></div>
+            <div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-coins"/></svg></span><p class="eyebrow">BİRİKİMLER</p><h2 id="savingsPanelValue"></h2></div>
             <a class="table-action category-link" href="#savings">Ayrıntılar</a>
           </div>
           <div id="savingsPanelMix" class="mix-bar" aria-hidden="true"></div>
@@ -248,7 +262,7 @@
 
         <section id="categoryPanel" class="panel category-panel" hidden>
           <div class="section-heading">
-            <div><p class="eyebrow">KATEGORİLER</p><h2><span id="categoryMonth"></span> giderleri</h2></div>
+            <div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-tag"/></svg></span><p class="eyebrow">KATEGORİLER</p><h2><span id="categoryMonth"></span> giderleri</h2></div>
             <a class="table-action category-link" href="#categories">Düzenle</a>
           </div>
           <div class="donut-layout category-layout">
@@ -259,7 +273,7 @@
 
         <section id="transactionsPanel" class="panel transactions-panel">
           <div class="section-heading">
-            <div><p class="eyebrow">HAREKETLER</p><h2>Tüm işlemler</h2></div>
+            <div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-list"/></svg></span><p class="eyebrow">HAREKETLER</p><h2>Tüm işlemler</h2></div>
             <button id="selectRecords" class="table-action" type="button">Birden çok seç</button>
           </div>
           <div class="transaction-filters">
@@ -326,6 +340,7 @@
 
       <main id="transactionsView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-swap"/></svg></span>
           <div>
             <p class="eyebrow">HAREKETLER</p>
             <h1>Gelir veya gider ekle</h1>
@@ -369,6 +384,7 @@
             </label>
             <label class="input-field"><span>Not (isteğe bağlı)</span><input id="transactionNote" maxlength="200" placeholder="Örn. garanti 2 yıl, fiş dosyada" autocomplete="off" /></label>
             <p id="installmentPreview" class="form-hint" aria-live="polite" hidden></p>
+            <p id="transactionInsight" class="smart-line" aria-live="polite" hidden></p>
             <button id="transactionSubmit" class="primary-button" type="submit">Hareketi kaydet</button>
             <button id="resetTransactionForm" class="form-reset-button" type="button">Formu sıfırla</button>
             <button id="cancelTransactionEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
@@ -378,6 +394,7 @@
 
       <main id="recurringView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-repeat"/></svg></span>
           <div>
             <p class="eyebrow">HER AY TEKRARLANAN</p>
             <h1>Düzenli gelir ve giderler</h1>
@@ -390,10 +407,11 @@
             <div><dt>Aylık gider</dt><dd id="recurringExpense"></dd></div>
             <div><dt>Yılda gider</dt><dd id="recurringYear"></dd></div>
           </dl>
+          <div id="recurringShare" class="paid-progress" hidden><div class="category-bar"><span></span></div></div>
           <p id="recurringLeft" class="pace-detail"></p>
         </section>
         <section class="panel form-panel form-page-panel">
-          <div class="section-heading"><div><p class="eyebrow">YENİ KAYIT</p><h2>Düzenli gelir veya gider ekle</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-plus"/></svg></span><p class="eyebrow">YENİ KAYIT</p><h2>Düzenli gelir veya gider ekle</h2></div></div>
           <form id="recurringForm" class="entry-form compact-form">
             <label class="input-field"><span>Tür</span><select id="recurringType"><option value="expense">Gider</option><option value="income">Gelir</option></select></label>
             <label class="input-field"><span>Açıklama</span><input id="recurringDescription" maxlength="100" placeholder="Örn. Maaş, kira, internet" required /></label>
@@ -425,6 +443,7 @@
 
       <main id="plannedView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-target"/></svg></span>
           <div>
             <p class="eyebrow">GELECEK PLANLARI</p>
             <h1>Planlanan harcamalar</h1>
@@ -432,7 +451,7 @@
           </div>
         </section>
         <section class="panel form-page-panel afford-panel">
-          <div class="section-heading"><div><p class="eyebrow">ALMADAN ÖNCE</p><h2>Alabilir miyim?</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-calculator"/></svg></span><p class="eyebrow">ALMADAN ÖNCE</p><h2>Alabilir miyim?</h2></div></div>
           <p class="sharing-intro">Bir şey almadan önce önümüzdeki aylara etkisine bak. Hiçbir şey kaydedilmez.</p>
           <form id="affordForm" class="entry-form">
             <label class="input-field"><span>Ne alacaksın? (isteğe bağlı)</span><input id="affordName" maxlength="100" placeholder="Örn. Buzdolabı" autocomplete="off" /></label>
@@ -451,7 +470,7 @@
           </div>
         </section>
         <section class="panel form-panel form-page-panel">
-          <div class="section-heading"><div><p class="eyebrow">YENİ PLAN</p><h2>Planlanan harcama ekle</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-target"/></svg></span><p class="eyebrow">YENİ PLAN</p><h2>Planlanan harcama ekle</h2></div></div>
           <form id="plannedForm" class="entry-form compact-form">
             <label class="input-field"><span>Açıklama</span><input id="plannedDescription" maxlength="100" placeholder="Örn. Tatil, elektronik" required /></label>
             <label id="plannedCategoryField" class="input-field"><span>Kategori (isteğe bağlı)</span><select id="plannedCategory" data-category-select></select></label>
@@ -478,6 +497,7 @@
 
       <main id="calendarView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-calendar"/></svg></span>
           <div>
             <p class="eyebrow">ÖDEME TAKVİMİ</p>
             <h1>Takvim</h1>
@@ -504,13 +524,14 @@
           </div>
         </section>
         <section class="panel savings-section">
-          <div class="section-heading"><div><p class="eyebrow">TELEFON TAKVİMİ</p><h2>Kendi takvimine aktar</h2></div><button id="calendarDownload" class="table-action" type="button">Takvim dosyasını indir</button></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-calendar"/></svg></span><p class="eyebrow">TELEFON TAKVİMİ</p><h2>Kendi takvimine aktar</h2></div><button id="calendarDownload" class="table-action" type="button">Takvim dosyasını indir</button></div>
           <p class="monthly-cash-note">Önümüzdeki 12 ayın günü belli ödemeleri, bir gün önce hatırlatmayla eklenir. Dosya o anki hâlini taşır; sonradan değişirse yeniden indir.</p>
         </section>
       </main>
 
       <main id="debtsView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-debt"/></svg></span>
           <div>
             <p class="eyebrow">KREDİLER, TAKSİTLER VE BORÇLAR</p>
             <h1>Borçlar ve net varlık</h1>
@@ -530,7 +551,7 @@
           <p class="monthly-cash-note">Net varlık = nakit + birikim − kalan borç. Nakit, Genel bakış'a girdiğin "Toplam Nakit"ten gelir.</p>
         </section>
         <section class="panel savings-section">
-          <div class="section-heading"><div><p class="eyebrow">KALAN BORÇ</p><h2 id="debtTotal"></h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-debt"/></svg></span><p class="eyebrow">KALAN BORÇ</p><h2 id="debtTotal"></h2></div></div>
           <p id="debtSummary" class="monthly-cash-note debt-summary"></p>
           <div id="debtPayoffLine" class="chart"></div>
           <div id="extraPanel" class="extra-panel" hidden>
@@ -556,6 +577,7 @@
 
       <main id="cardsView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-card"/></svg></span>
           <div>
             <p class="eyebrow">KREDİ KARTLARI</p>
             <h1>Kartlar</h1>
@@ -568,7 +590,7 @@
           <p class="monthly-cash-note">Yalnızca harcama eklerken bu kartı seçtiğin kayıtlar sayılır. Kartta önceden borcun varsa onu da bir gider olarak ekleyip kartı seç.</p>
         </section>
         <section class="panel form-panel form-page-panel savings-section">
-          <div class="section-heading"><div><p class="eyebrow">KART BİLGİSİ</p><h2>Kart ekle veya düzenle</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-card"/></svg></span><p class="eyebrow">KART BİLGİSİ</p><h2>Kart ekle veya düzenle</h2></div></div>
           <form id="cardForm" class="entry-form">
             <label class="input-field"><span>Kart adı</span><input id="cardName" maxlength="40" placeholder="Örn. Bonus" autocomplete="off" required /><small class="input-help">Kart numaranı yazma; yalnızca tanıyacağın bir ad yeterli.</small></label>
             <label class="input-field"><span>Limit (₺, isteğe bağlı)</span><input id="cardLimit" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Örn. 50000" /></label>
@@ -896,6 +918,7 @@
 
       <main id="categoriesView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-tag"/></svg></span>
           <div>
             <p class="eyebrow">GİDER GRUPLARI</p>
             <h1>Kategoriler</h1>
@@ -903,7 +926,7 @@
           </div>
         </section>
         <section class="panel form-panel form-page-panel">
-          <div class="section-heading"><div><p class="eyebrow">YENİ KATEGORİ</p><h2>Kategori ekle</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-tag"/></svg></span><p class="eyebrow">YENİ KATEGORİ</p><h2>Kategori ekle</h2></div></div>
           <form id="categoryForm" class="entry-form compact-form">
             <div class="form-row">
               <label class="input-field"><span>Ad</span><input id="categoryName" maxlength="40" placeholder="Örn. Market" required /></label>
@@ -914,7 +937,7 @@
           <div id="categoryList" class="data-list"></div>
         </section>
         <section id="uncategorizedPanel" class="panel form-page-panel uncategorized-panel" hidden>
-          <div class="section-heading"><div><p class="eyebrow">KATEGORİSİZ</p><h2>Kategorisi olmayan giderler</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-help"/></svg></span><p class="eyebrow">KATEGORİSİZ</p><h2>Kategorisi olmayan giderler</h2></div></div>
           <p class="monthly-cash-note">Aynı açıklamalı kayıtlar birlikte gösterilir; kategori seçince hepsine birden uygulanır.</p>
           <div id="uncategorizedList" class="data-list compact-list"></div>
         </section>
@@ -922,6 +945,7 @@
 
       <main id="sharingView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"/></svg></span>
           <div>
             <p class="eyebrow">ORTAK HESAP</p>
             <h1>Hesap paylaşımı</h1>
@@ -930,7 +954,7 @@
         </section>
         <section id="sharingPanel" class="panel sharing-panel">
           <div class="section-heading">
-            <div><p class="eyebrow">ERİŞİM YÖNETİMİ</p><h2>Hesabını paylaş</h2></div>
+            <div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"/></svg></span><p class="eyebrow">ERİŞİM YÖNETİMİ</p><h2>Hesabını paylaş</h2></div>
             <span id="workspaceRoleBadge" class="role-badge"></span>
           </div>
           <p id="sharingRulesNotice" class="sharing-message" role="status" hidden></p>
@@ -974,6 +998,7 @@
 
       <main id="reportsView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-chart"/></svg></span>
           <div>
             <p class="eyebrow">AYIN ÖZETİ</p>
             <h1>Raporlar</h1>
@@ -982,7 +1007,7 @@
         </section>
         <section class="panel savings-section">
           <div class="section-heading">
-            <div><p class="eyebrow">AYLIK RAPOR</p><h2 id="reportTitle"></h2></div>
+            <div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-chart"/></svg></span><p class="eyebrow">AYLIK RAPOR</p><h2 id="reportTitle"></h2></div>
             <div class="report-picker">
               <button id="reportPrevious" class="table-action" type="button" aria-label="Önceki ay">‹</button>
               <input id="reportMonth" type="month" aria-label="Rapor ayı" />
@@ -991,10 +1016,10 @@
           </div>
           <p id="reportSummary" class="report-summary"></p>
           <div class="metric-grid cash-balance-grid savings-grid">
-            <article class="metric-card"><span class="metric-label">Gelir</span><strong id="reportIncome"></strong><small id="reportIncomeChange"></small></article>
-            <article class="metric-card"><span class="metric-label">Gider</span><strong id="reportExpenses"></strong><small id="reportExpensesChange"></small></article>
-            <article class="metric-card"><span class="metric-label">Artan</span><strong id="reportLeft" class="signed-value"></strong><small id="reportLeftChange"></small></article>
-            <article class="metric-card"><span class="metric-label">Birikime eklenen</span><strong id="reportSaved"></strong><small id="reportSavedChange"></small></article>
+            <article class="metric-card"><span class="metric-label">Gelir</span><strong id="reportIncome"></strong><span id="reportIncomePill" class="change-pill" hidden></span><small id="reportIncomeChange"></small></article>
+            <article class="metric-card"><span class="metric-label">Gider</span><strong id="reportExpenses"></strong><span id="reportExpensesPill" class="change-pill" hidden></span><small id="reportExpensesChange"></small></article>
+            <article class="metric-card"><span class="metric-label">Artan</span><strong id="reportLeft" class="signed-value"></strong><span id="reportLeftPill" class="change-pill" hidden></span><small id="reportLeftChange"></small></article>
+            <article class="metric-card"><span class="metric-label">Birikime eklenen</span><strong id="reportSaved"></strong><span id="reportSavedPill" class="change-pill" hidden></span><small id="reportSavedChange"></small></article>
           </div>
           <div class="report-actions">
             <button id="shareReport" class="table-action" type="button">Özeti paylaş</button>
@@ -1005,25 +1030,25 @@
             <h3 class="calendar-heading">En büyük 5 gider</h3>
             <ol id="largestList" class="year-categories"></ol>
           </div>
-          <div class="section-heading report-categories-heading"><div><p class="eyebrow">KATEGORİLER</p></div><div id="reportLegend" class="report-legend"></div></div>
+          <div class="section-heading report-categories-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-tag"/></svg></span><p class="eyebrow">KATEGORİLER</p></div><div id="reportLegend" class="report-legend"></div></div>
           <div id="reportCategories" class="data-list compact-list"></div>
           <p class="monthly-cash-note">Aylar bütçe ayına göredir. Planlanan harcamalar ancak "ödendi" işaretlenince sayılır.</p>
         </section>
         <section class="panel savings-section">
-          <div class="section-heading"><div><p class="eyebrow">SON 12 AY</p><h2>Bir kategorinin gidişi</h2></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-chart"/></svg></span><p class="eyebrow">SON 12 AY</p><h2>Bir kategorinin gidişi</h2></div>
             <label class="transaction-month-filter"><span class="visually-hidden">Kategori</span><select id="trendCategory"></select></label>
           </div>
           <p id="trendSummary" class="report-summary"></p>
           <div id="trendChart" class="chart"></div>
         </section>
         <section id="weekdayPanel" class="panel savings-section">
-          <div class="section-heading"><div><p class="eyebrow">ALIŞKANLIK</p><h2>Haftanın hangi günü harcıyorsun?</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-calendar"/></svg></span><p class="eyebrow">ALIŞKANLIK</p><h2>Haftanın hangi günü harcıyorsun?</h2></div></div>
           <p id="weekdaySummary" class="report-summary"></p>
           <div id="weekdayBars" class="debt-months"></div>
           <p id="weekdayNote" class="monthly-cash-note"></p>
         </section>
         <section class="panel savings-section">
-          <div class="section-heading"><div><p class="eyebrow">YIL ÖZETİ</p><h2>Yıllık rapor</h2></div><div class="report-picker"><select id="reportYear" aria-label="Rapor yılı"></select></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-calendar"/></svg></span><p class="eyebrow">YIL ÖZETİ</p><h2>Yıllık rapor</h2></div><div class="report-picker"><select id="reportYear" aria-label="Rapor yılı"></select></div></div>
           <p id="yearSummary" class="report-summary"></p>
           <div class="report-legend"><span><i></i>Gelir</span><span><i class="expense"></i>Gider</span></div>
           <div id="yearTable"></div>
@@ -1036,6 +1061,7 @@
 
       <main id="settingsView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-settings"/></svg></span>
           <div>
             <p class="eyebrow">YEDEK VE GÜVENLİK</p>
             <h1>Ayarlar</h1>
@@ -1043,19 +1069,19 @@
           </div>
         </section>
         <section class="panel form-page-panel savings-section settings-section">
-          <div class="section-heading"><div><p class="eyebrow">UYGULAMA KİLİDİ</p><h2>Parmak iziyle aç</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-lock"/></svg></span><p class="eyebrow">UYGULAMA KİLİDİ</p><h2>Parmak iziyle aç</h2></div></div>
           <p class="sharing-intro">Telefonunu birine verdiğinde uygulamana bakamasın. Yalnızca tutarları gizlemek için üstteki göz düğmesi yeterli.</p>
           <button id="lockButton" class="secondary-button" type="button">Uygulamayı kilitle</button>
           <p id="lockStatus" class="monthly-cash-note"></p>
         </section>
         <section class="panel form-page-panel savings-section settings-section">
-          <div class="section-heading"><div><p class="eyebrow">YEDEKLEME</p><h2>Yedek al</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-down"/></svg></span><p class="eyebrow">YEDEKLEME</p><h2>Yedek al</h2></div></div>
           <p class="sharing-intro">Seçili hesabın bütün kayıtları tek dosya olarak telefonuna iner. Dosyada tutarların açıkça yazar; güvendiğin bir yerde sakla.</p>
           <button id="downloadBackup" class="primary-button" type="button">Yedeği indir</button>
           <p id="backupStatus" class="monthly-cash-note"></p>
         </section>
         <section class="panel form-page-panel savings-section settings-section">
-          <div class="section-heading"><div><p class="eyebrow">GERİ YÜKLEME</p><h2>Yedekten geri al</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-up"/></svg></span><p class="eyebrow">GERİ YÜKLEME</p><h2>Yedekten geri al</h2></div></div>
           <label class="input-field"><span>Yedek dosyası (.json)</span><input id="backupFile" type="file" accept=".json,application/json" /></label>
           <div id="restorePanel" class="restore-panel" hidden>
             <p id="restoreSummary" class="sharing-message" role="status"></p>
@@ -1065,7 +1091,7 @@
           </div>
         </section>
         <section class="panel form-page-panel savings-section settings-section">
-          <div class="section-heading"><div><p class="eyebrow">EXCEL</p><h2>Liste olarak indir</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-list"/></svg></span><p class="eyebrow">EXCEL</p><h2>Liste olarak indir</h2></div></div>
           <p class="sharing-intro">Excel veya Google E-Tablolar'da açılır. Bu listeler geri yüklenemez; yedek için yukarıdaki düğmeyi kullan.</p>
           <div class="settings-actions">
             <button id="downloadRecords" class="secondary-button" type="button">Gelir ve giderler</button>
@@ -1076,6 +1102,7 @@
 
       <main id="notificationsView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-bell"/></svg></span>
           <div>
             <p class="eyebrow">HATIRLATMALAR</p>
             <h1>Bildirimler</h1>
@@ -1109,6 +1136,7 @@
 
       <main id="toolsView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-calculator"/></svg></span>
           <div>
             <p class="eyebrow">HIZLI HESAPLAR</p>
             <h1>Hesaplayıcılar</h1>
@@ -1116,7 +1144,7 @@
           </div>
         </section>
         <section class="panel form-page-panel savings-section">
-          <div class="section-heading"><div><p class="eyebrow">KREDİ</p><h2>Aylık taksit ne olur?</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-debt"/></svg></span><p class="eyebrow">KREDİ</p><h2>Aylık taksit ne olur?</h2></div></div>
           <form id="loanForm" class="entry-form tool-form">
             <label class="input-field"><span>Kredi tutarı (₺)</span><input id="loanAmount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Örn. 100000" /></label>
             <div class="form-row">
@@ -1133,7 +1161,7 @@
           <p class="monthly-cash-note">Yaklaşık hesaptır; dosya masrafı ve sigorta dahil değildir. Vergi oranları değişebilir, bankanın teklifini esas al.</p>
         </section>
         <section class="panel form-page-panel savings-section">
-          <div class="section-heading"><div><p class="eyebrow">ÇEVİRİCİ</p><h2>Altın ve döviz</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-swap"/></svg></span><p class="eyebrow">ÇEVİRİCİ</p><h2>Altın ve döviz</h2></div></div>
           <form id="convertForm" class="entry-form tool-form">
             <label class="input-field"><span>Miktar</span><input id="convertAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="Örn. 10.000" /></label>
             <div class="convert-row">
@@ -1146,7 +1174,7 @@
           <p id="convertNote" class="monthly-cash-note"></p>
         </section>
         <section class="panel form-page-panel savings-section">
-          <div class="section-heading"><div><p class="eyebrow">HESAP BÖLÜŞME</p><h2>Kişi başı ne düşer?</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"/></svg></span><p class="eyebrow">HESAP BÖLÜŞME</p><h2>Kişi başı ne düşer?</h2></div></div>
           <form id="splitForm" class="entry-form tool-form">
             <label class="input-field"><span>Hesap (₺)</span><input id="splitAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="Örn. 1.250" /></label>
             <div class="form-row">
@@ -1160,6 +1188,7 @@
 
       <main id="helpView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-help"/></svg></span>
           <div>
             <p class="eyebrow">KISA KISA</p>
             <h1>Nasıl kullanılır?</h1>
@@ -1200,6 +1229,7 @@
 
       <main id="percentageView" class="dashboard view-page" hidden>
         <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-percent"/></svg></span>
           <div>
             <p class="eyebrow">YÜZDE HESAP</p>
             <h1>Artış ve azalış senaryoları</h1>
@@ -1207,7 +1237,7 @@
           </div>
         </section>
         <section class="panel form-panel form-page-panel">
-          <div class="section-heading"><div><p class="eyebrow">YENİ HESAPLAMA</p><h2>Hesaplama bilgileri</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-percent"/></svg></span><p class="eyebrow">YENİ HESAPLAMA</p><h2>Hesaplama bilgileri</h2></div></div>
           <form id="percentageForm" class="entry-form compact-form">
             <label class="input-field"><span>Hesaplama adı</span><input id="percentageName" maxlength="100" placeholder="Örn. Maaş artışı" required /></label>
             <label class="input-field"><span>Tutar (₺)</span><input id="percentageAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0,00" required /></label>
@@ -1223,7 +1253,7 @@
         </section>
         <section id="percentageResultsPanel" class="panel percentage-results-panel">
           <div class="section-heading">
-            <div><p class="eyebrow">1–100%</p><h2 id="percentageResultsTitle">Hesaplama sonuçları</h2></div>
+            <div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-chart"/></svg></span><p class="eyebrow">1–100%</p><h2 id="percentageResultsTitle">Hesaplama sonuçları</h2></div>
           </div>
           <div class="table-scroll percentage-table-wrap">
             <table class="data-table percentage-table">
@@ -1233,7 +1263,7 @@
           </div>
         </section>
         <section class="panel">
-          <div class="section-heading"><div><p class="eyebrow">KAYITLARIN</p><h2>Kaydedilmiş hesaplamalar</h2></div></div>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-list"/></svg></span><p class="eyebrow">KAYITLARIN</p><h2>Kaydedilmiş hesaplamalar</h2></div></div>
           <div id="percentageCalculationList" class="data-list compact-list"></div>
         </section>
       </main>
@@ -1282,9 +1312,20 @@
           <label id="quickInstallmentsField" class="input-field" hidden><span>Taksit</span><input id="quickInstallments" type="number" min="1" max="120" step="1" value="1" inputmode="numeric" /></label>
         </div>
         <p id="quickHint" class="form-hint" aria-live="polite" hidden></p>
+        <p id="quickInsight" class="smart-line" aria-live="polite" hidden></p>
         <button id="quickSubmit" class="primary-button" type="submit">Kaydet</button>
         <button id="quickSubmitMore" class="secondary-button" type="submit">Kaydet, yenisini ekle</button>
       </form>
+    </dialog>
+    <dialog id="smartAsk" class="quick-add smart-ask-sheet" aria-labelledby="smartTitle">
+      <div class="section-heading"><div class="smart-head"><span class="smart-mark"><svg class="icon" aria-hidden="true"><use href="#icon-spark"/></svg></span><h2 id="smartTitle">Hesabına sor</h2></div><button id="smartClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
+      <div id="smartMessages" class="smart-messages" role="log" aria-live="polite"></div>
+      <div id="smartSuggestions" class="quick-frequent smart-suggestions" aria-label="Örnek sorular"></div>
+      <form id="smartForm" class="smart-form">
+        <input id="smartQuestion" type="text" maxlength="160" autocomplete="off" placeholder="Örn. Geçen ay markete ne harcadım?" aria-label="Sorun" />
+        <button class="primary-button" type="submit" aria-label="Sor"><svg class="icon" aria-hidden="true"><use href="#icon-send"/></svg></button>
+      </form>
+      <p class="monthly-cash-note">Yanıtlar kayıtlarından hesaplanır; hiçbir yere gönderilmez.</p>
     </dialog>
     <datalist id="descriptionSuggestions"></datalist>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -1293,26 +1334,28 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=40"></script>
-    <script src="notifier/portfolio.js?v=40"></script>
-    <script src="notifier/insights.js?v=40"></script>
-    <script src="savings-view.js?v=40"></script>
-    <script src="charts.js?v=40"></script>
-    <script src="debts.js?v=40"></script>
-    <script src="backup.js?v=40"></script>
-    <script src="alarms.js?v=40"></script>
-    <script src="reports.js?v=40"></script>
-    <script src="cards.js?v=40"></script>
-    <script src="quick-text.js?v=40"></script>
-    <script src="quick-add.js?v=40"></script>
-    <script src="payments.js?v=40"></script>
-    <script src="planning.js?v=40"></script>
-    <script src="overview.js?v=40"></script>
-    <script src="records.js?v=40"></script>
-    <script src="recurring.js?v=40"></script>
-    <script src="tools.js?v=40"></script>
-    <script src="refresh.js?v=40"></script>
-    <script src="savings.js?v=40"></script>
-    <script src="app.js?v=40"></script>
+    <script src="notifier/finance.js?v=41"></script>
+    <script src="notifier/portfolio.js?v=41"></script>
+    <script src="notifier/insights.js?v=41"></script>
+    <script src="notifier/advisor.js?v=41"></script>
+    <script src="savings-view.js?v=41"></script>
+    <script src="charts.js?v=41"></script>
+    <script src="debts.js?v=41"></script>
+    <script src="backup.js?v=41"></script>
+    <script src="alarms.js?v=41"></script>
+    <script src="reports.js?v=41"></script>
+    <script src="cards.js?v=41"></script>
+    <script src="quick-text.js?v=41"></script>
+    <script src="quick-add.js?v=41"></script>
+    <script src="payments.js?v=41"></script>
+    <script src="planning.js?v=41"></script>
+    <script src="overview.js?v=41"></script>
+    <script src="records.js?v=41"></script>
+    <script src="recurring.js?v=41"></script>
+    <script src="tools.js?v=41"></script>
+    <script src="refresh.js?v=41"></script>
+    <script src="savings.js?v=41"></script>
+    <script src="smart-insights.js?v=41"></script>
+    <script src="app.js?v=41"></script>
   </body>
 </html>

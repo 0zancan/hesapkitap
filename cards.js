@@ -21,7 +21,7 @@ function renderCards() {
   const bestText = document.getElementById("bestCard");
   bestText.hidden = !best;
   if (best) bestText.textContent = `Bugün ${best.card.name} ile alışveriş yaparsan ${formatDay(best.dueDate)} günü ödersin; ${best.days} gün vaden olur.`;
-  document.getElementById("cardList").innerHTML = cards.map(card => {
+  document.getElementById("cardList").innerHTML = cards.map((card, index) => {
     const summary = summarizeCard(card, transactions, today);
     const percent = card.limit > 0 ? summary.used / card.limit * 100 : 0;
     const level = percent >= 100 ? " over" : percent >= 80 ? " near" : "";
@@ -31,10 +31,13 @@ function renderCards() {
     const statements = new Map();
     cardPayments(card, transactions).filter(item => item.month > openMonth)
       .forEach(item => statements.set(item.month, (statements.get(item.month) || 0) + item.amount));
-    return `<div class="category-row">
-      <div class="category-row-head"><span>${escapeHtml(card.name)}</span><span>${card.limit > 0 ? `<small>%${Math.round(percent)} dolu</small>` : ""}${escapeHtml(format(summary.used))}</span></div>
-      ${card.limit > 0 ? `<div class="category-bar${level}"><span style="width: ${Math.min(percent, 100)}%"></span></div>
-      <span class="data-row-meta">${escapeHtml(`Limit ${format(card.limit)} · kullanılabilir ${format(card.limit - summary.used)}`)}</span>` : ""}
+    return `<div class="category-row card-row">
+      <div class="bank-card look-${index % 5 + 1}">
+        <div class="bank-card-top"><strong>${escapeHtml(card.name)}</strong><i class="bank-card-chip" aria-hidden="true"></i></div>
+        <div class="bank-card-used"><small>Kullanılan${card.limit > 0 ? ` · %${Math.round(percent)} dolu` : ""}</small><b>${escapeHtml(format(summary.used))}</b></div>
+        ${card.limit > 0 ? `<div class="category-bar${level}"><span style="width: ${Math.min(percent, 100)}%"></span></div>
+        <span class="bank-card-limit">${escapeHtml(`Limit ${format(card.limit)} · kullanılabilir ${format(card.limit - summary.used)}`)}</span>` : ""}
+      </div>
       <dl class="card-dates">
         <div><dt>Ödenecek ekstre</dt><dd${isLate ? ' class="late"' : ""}>${summary.dueAmount > 0 ? escapeHtml(`${format(summary.dueAmount)} · ${isLate ? "son gün geçti" : "son gün"} ${formatDay(summary.dueDate)}`) : "Yok"}</dd></div>
         <div><dt>Dönem içi harcama</dt><dd>${escapeHtml(`${format(summary.openAmount)} · son ödeme ${formatDay(summary.openDueDate)}`)}</dd></div>

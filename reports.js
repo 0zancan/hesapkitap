@@ -11,12 +11,17 @@ function renderReports() {
   const month = input.value;
   const report = buildMonthlyReport(currentLedger(), categories, savings, month);
   const previousLabel = longMonthLabel(report.previousMonth);
-  const setMetric = (id, value, previous) => {
+  const setMetric = (id, value, previous, isRiseGood = true) => {
+    const pill = document.getElementById(`${id}Pill`);
+    const change = previous > 0 ? Math.round((value / previous - 1) * 100) : 0;
+    pill.hidden = !(previous > 0 && value > 0 && change !== 0);
+    pill.className = `change-pill ${(change > 0) === isRiseGood ? "good" : "bad"}`;
+    pill.textContent = `${change > 0 ? "▲" : "▼"} %${Math.abs(change)}`;
     document.getElementById(id).textContent = format(value);
     document.getElementById(`${id}Change`).textContent = `${monthLabel(report.previousMonth, true)}: ${format(previous)}`;
   };
   setMetric("reportIncome", report.income, report.previous.income);
-  setMetric("reportExpenses", report.expenses, report.previous.expenses);
+  setMetric("reportExpenses", report.expenses, report.previous.expenses, false);
   setMetric("reportLeft", report.left, report.previous.left);
   setMetric("reportSaved", report.saved, report.previous.saved);
   document.getElementById("reportLeft").classList.toggle("negative", report.left < 0);
@@ -55,13 +60,14 @@ function renderReportKinds(month) {
   const kinds = expenseKinds(ledger, month);
   const total = kinds.regular + kinds.installments + kinds.other;
   const percent = value => Math.round(value / total * 100);
-  document.getElementById("reportKinds").innerHTML = total > 0 ? [
-    ["Düzenli", kinds.regular], ["Taksit", kinds.installments], ["Diğer", kinds.other]
-  ].map(([name, value]) => `<div><span>${name}</span><strong>${escapeHtml(format(value))}</strong><small>%${percent(value)}</small></div>`).join("") : "";
+  const rows = [["Düzenli", kinds.regular], ["Taksit", kinds.installments], ["Diğer", kinds.other]];
+  document.getElementById("reportKinds").innerHTML = total > 0 ? `<p class="kind-bar" aria-hidden="true">${rows.map(([, value], index) =>
+    value > 0 ? `<i style="flex: ${value / total}; background: var(--series-${index + 1})"></i>` : "").join("")}</p>` + rows.map(([name, value], index) =>
+    `<div><span><i class="swatch" style="background: var(--series-${index + 1})"></i>${name}</span><strong>${escapeHtml(format(value))}</strong><small>%${percent(value)}</small></div>`).join("") : "";
   const largest = largestExpenses(ledger, month);
   document.getElementById("largestPanel").hidden = largest.length === 0;
   document.getElementById("largestList").innerHTML = largest.map(({ record, amount }) =>
-    `<li><span>${escapeHtml(record.description || "Gider")}</span><strong>${escapeHtml(format(amount))}</strong><small>%${percent(amount)}</small></li>`).join("");
+    `<li style="--share: ${amount / largest[0].amount * 100}%"><span>${escapeHtml(record.description || "Gider")}</span><strong>${escapeHtml(format(amount))}</strong><small>%${percent(amount)}</small></li>`).join("");
 }
 
 function renderTrend() {
@@ -92,7 +98,7 @@ function renderWeekdays() {
   const format = value => currency.format(value);
   document.getElementById("weekdaySummary").textContent =
     `En çok ${names[averages.indexOf(largest)].toLocaleLowerCase("tr")} günleri harcıyorsun: ortalama ${format(largest)}.`;
-  document.getElementById("weekdayBars").innerHTML = averages.map((value, index) => `<div>
+  document.getElementById("weekdayBars").innerHTML = averages.map((value, index) => `<div${value === largest ? ' class="top"' : ""}>
     <span>${names[index]}</span>
     <div class="category-bar"><span style="width: ${largest > 0 ? value / largest * 100 : 0}%"></span></div>
     <strong>${escapeHtml(format(value))}</strong>
@@ -146,12 +152,14 @@ function renderYear() {
   document.getElementById("yearSummary").textContent = active
     ? `Gelir ${format(sum("income"))}, gider ${format(sum("expenses"))}. ${sum("left") < 0 ? "Açık" : "Artan"} ${format(Math.abs(sum("left")))}; aylık ortalama gider ${format(sum("expenses") / active)}.`
     : "Bu yıl için kayıt yok.";
+  const finished = reports.filter(report => !report.isEmpty && report.month < currentMonth).sort((a, b) => b.left - a.left);
+  const [best, worst] = finished.length > 2 ? [finished[0], finished.at(-1)] : [];
   const largest = Math.max(1, ...reports.flatMap(report => [report.income, report.expenses]));
   const bar = (value, style) => `<div class="year-bar ${style}"><span style="width: ${value / largest * 100}%"></span></div>`;
   document.getElementById("yearTable").innerHTML = active ? `<div class="table-scroll"><table class="data-table year-table">
     <thead><tr><th>Ay</th><th><span class="visually-hidden">Gelir ve gider çubukları</span></th><th class="numeric-cell">Gelir</th><th class="numeric-cell">Gider</th><th class="numeric-cell">Kalan</th></tr></thead>
-    <tbody>${reports.map(report => `<tr>
-      <td>${escapeHtml(monthLabel(report.month))}</td>
+    <tbody>${reports.map(report => `<tr class="${report === best ? "best" : report === worst ? "worst" : ""}">
+      <td>${escapeHtml(monthLabel(report.month))}${report === best ? '<small class="month-tag">en iyi</small>' : report === worst ? '<small class="month-tag worst">en zor</small>' : ""}</td>
       <td class="year-bars">${bar(report.income, "income")}${bar(report.expenses, "expense")}</td>
       <td class="numeric-cell">${escapeHtml(format(report.income))}</td>
       <td class="numeric-cell">${escapeHtml(format(report.expenses))}</td>
@@ -162,7 +170,7 @@ function renderYear() {
   reports.forEach(report => report.categories.forEach(({ name, spent }) => totals.set(name, (totals.get(name) || 0) + spent)));
   const top = [...totals].filter(([, spent]) => spent > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
   document.getElementById("yearCategories").innerHTML = top.map(([name, spent]) =>
-    `<li><span>${escapeHtml(name)}</span><strong>${escapeHtml(format(spent))}</strong><small>%${Math.round(spent / sum("expenses") * 100)}</small></li>`).join("");
+    `<li style="--share: ${spent / top[0][1] * 100}%"><span>${escapeHtml(name)}</span><strong>${escapeHtml(format(spent))}</strong><small>%${Math.round(spent / sum("expenses") * 100)}</small></li>`).join("");
   document.getElementById("yearCategoriesPanel").hidden = top.length === 0;
 }
 

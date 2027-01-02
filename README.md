@@ -68,6 +68,8 @@ The reports also show the largest expenses, regular costs against installments, 
 
 `refresh.js` reloads the data when the app is opened again after five minutes. `tools.js` has the loan, gold and currency, and bill-splitting calculators; nothing entered there is saved.
 
+`notifier/advisor.js` turns the records into sentences: the budget score, the briefing, the insight card of every page, the lines under sections, the comment while a record is typed, and the answers in "Hesabına sor". These are fixed calculations; no AI or outside service is involved. `smart-insights.js` draws them.
+
 ## Privacy
 
 `privacy.js` hides amounts and locks the app with the device's screen lock (WebAuthn platform authenticator). Format amounts with `currency` or `installmentCurrency`, never with a separate `Intl.NumberFormat`, so they can be hidden. The lock only covers the screen of this device.

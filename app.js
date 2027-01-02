@@ -401,6 +401,12 @@ function renderMonthlyCash(current, syncInput = true) {
   const netElement = document.getElementById("monthlyCashNet");
   netElement.textContent = installmentCurrency.format(net);
   netElement.classList.toggle("negative", net < 0);
+  netElement.closest(".metric-card").classList.toggle("bad", net < 0);
+  const progress = document.getElementById("paidProgress");
+  const paid = current.expenses > 0 ? Math.min(1, current.realizedExpenses / current.expenses) : 0;
+  progress.hidden = !(current.expenses > 0);
+  progress.querySelector(".category-bar span").style.width = `${paid * 100}%`;
+  progress.querySelector("small").textContent = paid >= 1 ? "Ayın bütün ödemeleri tamam" : `Ayın ödemelerinin %${Math.floor(paid * 100)} kadarı tamam`;
   document.getElementById("monthlyCashSaveStatus").textContent = monthlyCashStatuses.get(queueKey)
     || (localPreview
       ? "Yerel önizlemede, bu sekme açıkken saklanır."
@@ -498,6 +504,7 @@ function handleMonthlyCashInput(event) {
   renderOverview(false);
   renderDebts();
   renderAfford();
+  renderSmartInsights();
   scheduleMonthlyCashSave(month, amount);
 }
 
@@ -505,8 +512,8 @@ function renderForecast(forecast) {
   const formatter = compactLayout.matches ? currency : installmentCurrency;
   const format = value => escapeHtml(formatter.format(value));
   const balanceClass = value => `numeric-cell amount-cell ${value < 0 ? "expense" : "income"}`;
-  document.getElementById("forecastTableBody").innerHTML = forecast.map(item => `
-    <tr>
+  document.getElementById("forecastTableBody").innerHTML = forecast.map((item, index) => `
+    <tr class="${item.net < 0 ? "deficit" : index === 0 ? "current" : ""}">
       <td>${escapeHtml(monthLabel(item.month, true))}</td>
       <td class="numeric-cell">${format(item.opening)}</td>
       <td class="numeric-cell amount-cell income">${format(item.income)}</td>
@@ -555,6 +562,27 @@ function recordMark(record) {
   return `<span class="record-mark${style}" aria-hidden="true">${escapeHtml(letter)}</span>`;
 }
 
+// The word is left to screen readers where there is only room for the icon.
+function iconLabel(icon, text) {
+  return `<svg class="icon" aria-hidden="true"><use href="#icon-${icon}"/></svg><span>${text}</span>`;
+}
+
+function dayTitle(date) {
+  if (!date) return "Tarihsiz";
+  const days = daysUntil(date, localDate());
+  if (days === 0 || days === -1) return days ? "Dün" : "Bugün";
+  return new Intl.DateTimeFormat("tr-TR", {
+    day: "numeric", month: "long", weekday: "long", timeZone: "UTC", ...(date.slice(0, 4) === localDate().slice(0, 4) ? {} : { year: "numeric" })
+  }).format(new Date(date));
+}
+
+// A calendar leaf: a large line over a small one, in the color of the category.
+function dateTile(record, top, bottom) {
+  const index = categories.findIndex(item => item.id === record.categoryId);
+  const style = record.type === "income" ? " income" : index < 0 ? "" : ` tone-${index % 5 + 1}`;
+  return `<span class="date-tile${style}" aria-hidden="true"><b>${escapeHtml(top)}</b><small>${escapeHtml(bottom)}</small></span>`;
+}
+
 function renderTransactions() {
   const list = document.getElementById("transactionList");
   renderTransactionMonthOptions();
@@ -563,6 +591,18 @@ function renderTransactions() {
   document.getElementById("transactionCount").textContent = visibleTransactions.length;
   renderRecordSummary(visibleTransactions);
   renderSelectionBar(visibleTransactions);
+  // Records sorted by date stand under their day, with the day's spending beside it.
+  const isByDate = document.getElementById("transactionSort").value.startsWith("date");
+  const spentOnDay = new Map();
+  visibleTransactions.filter(item => item.type === "expense").forEach(item =>
+    spentOnDay.set(item.date, (spentOnDay.get(item.date) || 0) + (Number(item.amount) || 0)));
+  let headedDay = null;
+  const dayHeading = item => {
+    if (!isByDate || item.date === headedDay) return "";
+    headedDay = item.date;
+    const spent = spentOnDay.get(item.date);
+    return `<tr class="day-row"><td colspan="7"><div><strong>${escapeHtml(dayTitle(item.date))}</strong>${spent ? `<span>${escapeHtml(installmentCurrency.format(spent))}</span>` : ""}</div></td></tr>`;
+  };
   const rows = visibleTransactions.slice(0, shownRecords).map(item => {
     const installments = Math.max(1, Number(item.installments) || 1);
     const actualMonth = item.date?.slice(0, 7);
@@ -584,18 +624,18 @@ function renderTransactions() {
           <input type="checkbox" data-realized-transaction="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.description || "Hareket")} gerçekleşti" ${item.realized === true ? "checked" : ""} ${canEditWorkspace() ? "" : "disabled"} />
           <span>Gerçekleşti</span>
         </label>`;
-    return `
-      <tr>
+    return `${dayHeading(item)}
+      <tr class="${item.type === "income" ? "is-income" : "is-expense"}">
         <td data-label="Tür"><span class="transaction-type ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "Gelir" : "Gider"}</span></td>
-        <td data-label="Tarih / bütçe">${item.date ? escapeHtml(formatDay(item.date)) : ""}<span class="transaction-detail">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
+        <td data-label="Tarih / bütçe"><span class="record-date${isByDate ? " repeated" : ""}">${item.date ? escapeHtml(formatDay(item.date)) : ""}</span><span class="transaction-detail${budgetMonth === actualMonth ? " repeated" : ""}">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
         <td data-label="Açıklama">${selectingRecords ? `<input type="checkbox" data-select-record="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.description || "Hareket")} seç" ${selectedRecords.has(item.id) ? "checked" : ""} />` : recordMark(item)}<div class="record-name">${escapeHtml(item.description || "Hareket")}${transactionTags(item) ? `<span class="transaction-detail">${escapeHtml(transactionTags(item))}</span>` : ""}${item.note ? `<span class="transaction-detail">Not: ${escapeHtml(item.note)}</span>` : ""}</div></td>
         <td data-label="Tutar" class="numeric-cell amount-cell ${item.type === "income" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))}${installmentDetail}</td>
         <td data-label="Taksit" class="numeric-cell">${item.type === "expense" ? installments : "—"}</td>
         <td data-label="Gerçekleşti">${realizedControl}</td>
         <td data-label="İşlemler">${canEditWorkspace() ? `<div class="table-actions">
-          <button class="table-action" type="button" data-edit-collection="transactions" data-id="${escapeHtml(item.id)}">Düzenle</button>
-          <button class="table-action" type="button" data-duplicate-transaction="${escapeHtml(item.id)}">Çoğalt</button>
-          <button class="table-action delete delete-entry" type="button" data-collection="transactions" data-id="${escapeHtml(item.id)}">Sil</button>
+          <button class="table-action" type="button" data-edit-collection="transactions" data-id="${escapeHtml(item.id)}">${iconLabel("edit", "Düzenle")}</button>
+          <button class="table-action" type="button" data-duplicate-transaction="${escapeHtml(item.id)}">${iconLabel("copy", "Çoğalt")}</button>
+          <button class="table-action delete delete-entry" type="button" data-collection="transactions" data-id="${escapeHtml(item.id)}">${iconLabel("trash", "Sil")}</button>
         </div>` : ""}</td>
       </tr>
     `;
@@ -617,7 +657,7 @@ function renderOverdue() {
     .join("");
 }
 
-function renderPaymentRow({ kind, record, month, amount, isIncome = false }, detail) {
+function renderPaymentRow({ kind, record, month, amount, dueDate, isIncome = false }, detail, withDate = false) {
   const id = escapeHtml(record.id);
   const target = kind === "cards"
     ? `data-realized-card="${id}" data-card-month="${month}"`
@@ -626,8 +666,9 @@ function renderPaymentRow({ kind, record, month, amount, isIncome = false }, det
     : record.type === "expense" && Number(record.installments) > 1
       ? `data-realized-installment="${id}" data-installment-month="${month}"`
       : `data-realized-transaction="${id}"`;
-  return `<div class="data-row">
-    ${recordMark({ ...record, type: isIncome ? "income" : "expense" })}
+  const row = { ...record, type: isIncome ? "income" : "expense" };
+  return `<div class="data-row${withDate && dueDate <= shiftDate(localDate(), 1) ? " soon" : ""}">
+    ${withDate && dueDate ? dateTile(row, String(Number(dueDate.slice(8))), monthLabel(dueDate.slice(0, 7))) : recordMark(row)}
     <div class="data-row-main">
       <div class="data-row-title">${escapeHtml(record.description || (isIncome ? "Gelir" : "Gider"))}</div>
       <div class="data-row-meta">${escapeHtml(detail)}</div>
@@ -645,7 +686,7 @@ function renderUpcoming() {
   document.querySelectorAll("#upcomingRange [data-days]").forEach(button =>
     button.setAttribute("aria-pressed", String(Number(button.dataset.days) === upcomingDays)));
   document.getElementById("upcomingList").innerHTML = upcoming.length
-    ? upcoming.map(item => renderPaymentRow(item, dueLabel(item, localDate()))).join("")
+    ? upcoming.map(item => renderPaymentRow(item, dueLabel(item, localDate()), true)).join("")
     : `<p class="empty-list">Önümüzdeki ${upcomingDays} günde bekleyen ödeme veya gelir yok.</p>`;
 }
 
@@ -728,6 +769,7 @@ function renderCategories() {
     .filter(row => row.spent > 0 || row.remaining > 0 || row.limit > 0)
     .sort((a, b) => b.spent - a.spent);
   const shares = drawCategoryDonut(rows);
+  const largest = Math.max(1, ...rows.map(row => row.spent));
   document.getElementById("categoryPanel").hidden = rows.length === 0;
   document.getElementById("categoryMonth").textContent = monthLabel(month, true);
   document.getElementById("categorySummary").innerHTML = rows.map(row => {
@@ -739,7 +781,8 @@ function renderCategories() {
     ];
     return `<div class="category-row">
       <div class="category-row-head"><span>${share ? `<i class="swatch" style="background: ${share.color}"></i>` : ""}${escapeHtml(row.name)}</span><span>${share ? `<small>${escapeHtml(share.share)}</small>` : ""}${escapeHtml(format(row.spent))}</span></div>
-      ${row.limit > 0 ? `<div class="category-bar ${percent >= 100 ? "over" : percent >= 80 ? "near" : ""}"><span style="width: ${Math.min(percent, 100)}%"></span></div>` : ""}
+      ${row.limit > 0 ? `<div class="category-bar ${percent >= 100 ? "over" : percent >= 80 ? "near" : ""}"><span style="width: ${Math.min(percent, 100)}%"></span></div>`
+        : share ? `<div class="share-bar"><span style="width: ${row.spent / largest * 100}%; background: ${share.color}"></span></div>` : ""}
       ${details.length ? `<div class="data-row-meta">${escapeHtml(details.join(" · "))}</div>` : ""}
     </div>`;
   }).join("");
@@ -748,6 +791,7 @@ function renderCategories() {
   const disabled = canEdit ? "" : "disabled";
   document.getElementById("categoryList").innerHTML = categories.map(item => `
     <div class="category-edit-row" data-category-row="${escapeHtml(item.id)}">
+      ${recordMark({ description: item.name, categoryId: item.id })}
       <label class="input-field"><span>Ad</span><input data-category-field="name" maxlength="40" value="${escapeHtml(item.name)}" ${disabled} /></label>
       <label class="input-field"><span>Aylık limit</span><input data-category-field="limit" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Limitsiz" value="${item.limit > 0 ? Number(item.limit) : ""}" ${disabled} /></label>
       ${canEdit ? `<div class="row-actions">
@@ -901,6 +945,9 @@ function renderSimpleList(elementId, entries, kind) {
       ? recurringDetail(item)
       : `${installments > 1 ? `${installments} taksit` : "Tek ödeme"} · ${item.startMonth ? longMonthLabel(item.startMonth) : ""}`);
     return `<div class="data-row">
+      ${kind === "recurringCosts"
+        ? item.payDay ? dateTile(item, String(item.payDay), "her ay") : recordMark(item)
+        : item.startMonth ? dateTile(item, monthLabel(item.startMonth), item.startMonth.slice(0, 4)) : recordMark(item)}
       <div class="data-row-main">
         <div class="data-row-title">${escapeHtml(item.description || "Harcama")}</div>
         <div class="data-row-meta">${escapeHtml(detail)}</div>
@@ -929,6 +976,7 @@ function renderSharing() {
   document.getElementById("outgoingInvitations").innerHTML = outgoingInvitations.length
     ? outgoingInvitations.map(invitation => `
       <div class="data-row">
+        ${recordMark({ description: invitation.inviteeEmail, categoryId: "" })}
         <div class="data-row-main">
           <div class="data-row-title">${escapeHtml(invitation.inviteeEmail)}</div>
           <div class="data-row-meta">Bekliyor · ${escapeHtml(roleTitle(invitation.role))}</div>
@@ -941,6 +989,7 @@ function renderSharing() {
   document.getElementById("sharedMembers").innerHTML = sharedMembers.length
     ? sharedMembers.map(member => `
       <div class="data-row">
+        ${recordMark({ description: member.displayName || member.email, categoryId: "" })}
         <div class="data-row-main">
           <div class="data-row-title">${escapeHtml(member.displayName || member.email || "Hesap üyesi")}</div>
           <div class="data-row-meta">${escapeHtml(member.email || "")}</div>
@@ -1082,6 +1131,7 @@ function render() {
   renderPercentageCalculations();
   renderPercentageResults();
   renderBackupStatus();
+  renderSmartInsights();
 }
 
 async function handleSubmit(event, collectionName, createRecord) {
@@ -1817,6 +1867,7 @@ async function activateWorkspace(ownerUid) {
   categoriesLoaded = false;
   resetSavings();
   resetNetWorth();
+  resetSmartInsights();
   closeOpenedBackup();
   resetCards();
   resetCashSettings();
@@ -2279,6 +2330,7 @@ function configureFirebase() {
       categoriesLoaded = false;
       resetSavings();
       resetNetWorth();
+      resetSmartInsights();
       closeOpenedBackup();
       resetCards();
       resetCashSettings();
@@ -2329,6 +2381,7 @@ bindQuickAddEvents();
 bindRecordEvents();
 bindRecurringEvents();
 bindToolEvents();
+bindSmartEvents();
 bindRefreshEvents();
 bindOverviewEvents();
 setupInstall();

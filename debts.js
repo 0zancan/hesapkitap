@@ -120,9 +120,9 @@ function renderDebtRow(debt) {
     `${isLate ? "geciken" : "sıradaki"} ${dueDate ? formatDay(dueDate) : monthLabel(next.month, true)}`,
     `bitiş ${monthLabel(debt.endMonth, true)}`
   ];
-  return `<div class="category-row">
-    <div class="category-row-head"><span>${escapeHtml(record.description || "Borç")}</span><span>${debt.count > 1 ? `<small>%${percent} bitti</small>` : ""}${escapeHtml(installmentCurrency.format(debt.remaining))}</span></div>
-    ${debt.count > 1 ? `<div class="category-bar"><span style="width: ${percent}%"></span></div>` : ""}
+  const monthsLeft = monthsBetween(today.slice(0, 7), debt.endMonth);
+  return `<div class="category-row debt-row">
+    <div class="category-row-head">${debt.count > 1 ? `<span class="debt-ring" aria-hidden="true">${goalRing(percent)}</span>` : recordMark(record)}<span class="debt-name">${escapeHtml(record.description || "Borç")}${monthsLeft <= 2 ? `<em class="finish-flag">${monthsLeft > 0 ? `${monthsLeft} ay sonra bitiyor` : "Bu ay bitiyor"}</em>` : ""}</span><span class="debt-left">${debt.count > 1 ? `<small>%${percent} bitti</small>` : ""}${escapeHtml(installmentCurrency.format(debt.remaining))}</span></div>
     <div class="holding-details">
       <span class="data-row-meta">${escapeHtml(details.join(" · "))}</span>
       ${kind === "cards" ? '<a class="table-action category-link" href="#cards">Kart</a>' : canEditWorkspace() ? `<div class="debt-actions"><button class="table-action" type="button" data-edit-collection="${kind}" data-id="${escapeHtml(record.id)}">Düzenle</button>${debt.unpaid.length > 1 ? `<button class="table-action" type="button" data-close-debt="${kind}:${escapeHtml(record.id)}">Kalanı kapattım</button>` : ""}</div>` : ""}

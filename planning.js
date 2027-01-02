@@ -105,6 +105,9 @@ function renderCalendar() {
       : `Bu ayın en dar günü ${formatDay(lowest.date)}: elinde ${format(lowest.amount)} kalır.`;
   }
   const cells = Array.from({ length: firstWeekday }, () => "<span></span>");
+  const expensesByDay = new Map();
+  items.filter(item => !item.isIncome && item.dueDate).forEach(item => expensesByDay.set(item.dueDate, (expensesByDay.get(item.dueDate) || 0) + item.amount));
+  const busiest = Math.max(1, ...expensesByDay.values());
   for (let day = 1; day <= dayCount; day += 1) {
     const date = `${calendarMonth}-${String(day).padStart(2, "0")}`;
     const dayItems = items.filter(item => item.dueDate === date);
@@ -115,7 +118,8 @@ function renderCalendar() {
       formatDay(date), ...(income ? [`gelir ${installmentCurrency.format(income)}`] : []),
       ...(expense ? [`ödeme ${installmentCurrency.format(expense)}`] : []), ...(isDone ? ["tamamlandı"] : [])
     ].join(", ");
-    cells.push(`<button type="button" class="calendar-day${date === today ? " today" : ""}${isDone ? " done" : ""}" data-calendar-day="${date}" aria-pressed="${date === calendarDay}" aria-label="${escapeHtml(label)}">
+    const isWeekend = (firstWeekday + day - 1) % 7 >= 5;
+    cells.push(`<button type="button" style="--heat: ${Math.round(expense / busiest * 100)}%" class="calendar-day${isWeekend ? " weekend" : ""}${expense ? " busy" : ""}${date === today ? " today" : ""}${isDone ? " done" : ""}" data-calendar-day="${date}" aria-pressed="${date === calendarDay}" aria-label="${escapeHtml(label)}">
       <b>${day}</b>${income ? `<i class="income">${escapeHtml(compactAmount(income))}</i>` : ""}${expense ? `<i class="expense">${escapeHtml(compactAmount(expense))}</i>` : ""}
     </button>`);
   }
