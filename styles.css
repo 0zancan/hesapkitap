@@ -1095,6 +1095,18 @@ details[open] > summary::after { transform: rotate(225deg); }
 .flow-bar.expected, .flow-expected { fill: var(--gold); opacity: .45; }
 .expected-dot { background: var(--gold); opacity: .45; }
 .line-key.flow-expected { background: var(--gold); }
+.journal-row { flex-wrap: wrap; }
+.journal-row .data-row-main { flex: 1 1 160px; min-width: 0; }
+.journal-actions { display: flex; gap: 6px; }
+.journal-when { margin-left: 4px; color: var(--muted); font-size: 12px; font-style: normal; font-weight: 500; }
+.journal-row.soon .journal-when { color: var(--ink); font-weight: 700; }
+.journal-row.late .journal-when { color: var(--red); font-weight: 700; }
+.journal-year h3 { display: flex; justify-content: space-between; margin: 20px 0 4px; font-size: 15px; }
+.journal-search { margin-top: 12px; }
+.calendar-bell { width: 13px; height: 13px; color: var(--green-dark); }
+.journal-expense { flex-wrap: nowrap; }
+.journal-edit { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; }
+#reminderNotice a { color: var(--green-dark); }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 12px; }
 .cost-realized-checkbox { margin-top: 7px; }
@@ -1259,6 +1271,7 @@ details[open] > summary::after { transform: rotate(225deg); }
   :is(#upcomingList, #overdueList, #calendarDayList) .data-row-main { grid-area: main; }
   :is(#upcomingList, #overdueList, #calendarDayList) .data-row-amount { grid-area: amount; align-self: end; }
   :is(#upcomingList, #overdueList, #calendarDayList) .realized-checkbox { grid-area: check; justify-self: end; }
+  .journal-actions { width: 100%; justify-content: flex-end; }
   .saving-row { flex-wrap: wrap; }
   .saving-row > .trade-mark + .data-row-main { flex: 1 1 calc(100% - 50px) !important; }
   .saving-row .data-row-main { flex: 1 0 100%; }

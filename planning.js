@@ -106,6 +106,7 @@ function renderCalendar() {
       ? `${formatDay(lowest.date)} günü ${format(-lowest.amount)} eksik kalıyor; o günden önce para bulman ya da bir ödemeyi ertelemen gerekir.`
       : `Bu ayın en dar günü ${formatDay(lowest.date)}: elinde ${format(lowest.amount)} kalır.`;
   }
+  const reminders = calendarReminders(calendarMonth);
   const cells = Array.from({ length: firstWeekday }, () => "<span></span>");
   const expensesByDay = new Map();
   items.filter(item => !item.isIncome && item.dueDate).forEach(item => expensesByDay.set(item.dueDate, (expensesByDay.get(item.dueDate) || 0) + item.amount));
@@ -118,18 +119,19 @@ function renderCalendar() {
     const isDone = dayItems.length > 0 && dayItems.every(item => item.paid);
     const label = [
       formatDay(date), ...(income ? [`gelir ${installmentCurrency.format(income)}`] : []),
-      ...(expense ? [`ödeme ${installmentCurrency.format(expense)}`] : []), ...(isDone ? ["tamamlandı"] : [])
+      ...(expense ? [`ödeme ${installmentCurrency.format(expense)}`] : []), ...(isDone ? ["tamamlandı"] : []),
+      ...reminders.filter(item => item.date === date).map(item => item.reminder.title)
     ].join(", ");
     const isWeekend = (firstWeekday + day - 1) % 7 >= 5;
     cells.push(`<button type="button" style="--heat: ${Math.round(expense / busiest * 100)}%" class="calendar-day${isWeekend ? " weekend" : ""}${expense ? " busy" : ""}${date === today ? " today" : ""}${isDone ? " done" : ""}" data-calendar-day="${date}" aria-pressed="${date === calendarDay}" aria-label="${escapeHtml(label)}">
-      <b>${day}</b>${income ? `<i class="income">${escapeHtml(compactAmount(income))}</i>` : ""}${expense ? `<i class="expense">${escapeHtml(compactAmount(expense))}</i>` : ""}
+      <b>${day}</b>${income ? `<i class="income">${escapeHtml(compactAmount(income))}</i>` : ""}${expense ? `<i class="expense">${escapeHtml(compactAmount(expense))}</i>` : ""}${reminders.some(item => item.date === date) ? '<svg class="icon calendar-bell" aria-hidden="true"><use href="#icon-bell"/></svg>' : ""}
     </button>`);
   }
   document.getElementById("calendarGrid").innerHTML =
     ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"].map(name => `<span class="calendar-weekday">${name}</span>`).join("") + cells.join("");
   const dayItems = items.filter(item => calendarDay && item.dueDate === calendarDay);
   document.getElementById("calendarDayTitle").textContent = calendarDay ? formatDay(calendarDay) : "Bir gün seç";
-  document.getElementById("calendarDayList").innerHTML = dayItems.map(renderCalendarRow).join("")
+  document.getElementById("calendarDayList").innerHTML = [...dayItems.map(renderCalendarRow), ...reminders.filter(item => item.date === calendarDay).map(renderCalendarReminder)].join("")
     || `<p class="empty-list">${calendarDay ? "Bu günde ödeme veya gelir yok." : "Ayrıntıları görmek için takvimden bir güne dokun."}</p>`;
   const undated = items.filter(item => !item.dueDate);
   document.getElementById("calendarUndated").hidden = undated.length === 0;
@@ -164,22 +166,33 @@ function buildCalendarFile(now = new Date()) {
   const stamp = now.toISOString().replace(/[-:]|\.\d+/g, "");
   const items = Array.from({ length: 12 }, (_, index) => calendarItems(monthOffset(today.slice(0, 7), index))).flat()
     .filter(item => !item.paid && item.dueDate >= today);
-  const events = items.flatMap(item => [
+  const event = ({ uid, date, summary, description }) => [
     "BEGIN:VEVENT",
-    `UID:${item.kind}-${item.record.id}-${item.month}@hesapkitap`,
+    `UID:${uid}@hesapkitap`,
     `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${item.dueDate.replaceAll("-", "")}`,
-    `SUMMARY:${text(`${item.isIncome ? "Gelir" : "Ödeme"}: ${item.record.description || "Kayıt"} ${installmentCurrency.plain(item.amount)}`)}`,
+    `DTSTART;VALUE=DATE:${date.replaceAll("-", "")}`,
+    `SUMMARY:${text(summary)}`,
     "TRANSP:TRANSPARENT",
     "BEGIN:VALARM",
     "ACTION:DISPLAY",
-    `DESCRIPTION:${text(item.record.description || "HesapKitap")}`,
+    `DESCRIPTION:${text(description)}`,
     "TRIGGER:-PT15H",
     "END:VALARM",
     "END:VEVENT"
-  ]);
+  ];
+  const reminders = Array.from({ length: 12 }, (_, index) => calendarReminders(monthOffset(today.slice(0, 7), index))).flat()
+    .filter(item => item.date >= today);
+  const events = [
+    ...items.flatMap(item => event({
+      uid: `${item.kind}-${item.record.id}-${item.month}`, date: item.dueDate, description: item.record.description || "HesapKitap",
+      summary: `${item.isIncome ? "Gelir" : "Ödeme"}: ${item.record.description || "Kayıt"} ${installmentCurrency.plain(item.amount)}`
+    })),
+    ...reminders.flatMap(({ date, reminder }) => event({
+      uid: `reminder-${reminder.id}-${date.slice(0, 7)}`, date, description: reminder.title, summary: `Hatırlatıcı: ${reminder.title}`
+    }))
+  ];
   return {
-    count: items.length,
+    count: items.length + reminders.length,
     content: `${["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HesapKitap//TR", "CALSCALE:GREGORIAN", ...events, "END:VCALENDAR"].map(foldCalendarLine).join("\r\n")}\r\n`
   };
 }
@@ -191,7 +204,7 @@ function downloadCalendar() {
     return;
   }
   downloadFile(`hesapkitap-odemeler-${localDate()}.ics`, content, "text/calendar;charset=utf-8");
-  showToast(`${count} ödeme ve gelir indirildi. Dosyayı açıp takvimine ekle.`);
+  showToast(`${count} kayıt indirildi. Dosyayı açıp takvimine ekle.`);
 }
 
 function bindPlanningEvents() {

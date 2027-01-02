@@ -119,3 +119,7 @@ The source workbook is used as a model for the app's features; its actual transa
 ## Expected spending
 
 The owner can enter what they usually spend a month besides installments and regular expenses (`expected`, `expectedPay`, and `expectedOff` in `settings/cash`). The forecast adds it to every later month, shown apart from the recorded expenses. Paid by card, it goes to the statements; the running period only takes the share of the days after the last card update, so each update replaces part of the estimate. The daily budget does not take it off, because that is the money it is spent from. Reports and the calendar only show records.
+
+## Large expenses and reminders
+
+`journal.js` (calculations in `notifier/journal.js`) keeps large expenses to look back on and dated jobs such as car tax, insurance, and maintenance. Both are maps in `settings/journal`, written one entry at a time. They do not change the budget, because such an expense is already part of a card debt or a record. Marking a job as done adds what it cost to the expenses and moves it to its next date. Reminders show on the overview 30 days ahead and in the calendar, and the daily workflow sends them on the chosen day before, the day before, the day itself, and weekly when late.

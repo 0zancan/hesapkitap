@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=48"></script>
-    <script src="privacy.js?v=48"></script>
-    <link rel="stylesheet" href="styles.css?v=48" />
+    <script src="theme.js?v=49"></script>
+    <script src="privacy.js?v=49"></script>
+    <link rel="stylesheet" href="styles.css?v=49" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true">
@@ -99,6 +99,10 @@
               <a href="#debts" data-view-link="debts"><svg class="icon" aria-hidden="true"><use href="#icon-debt"/></svg>Borçlar</a>
               <a href="#cards" data-view-link="cards"><svg class="icon" aria-hidden="true"><use href="#icon-card"/></svg>Kartlar</a>
               <a href="#savings" data-view-link="savings"><svg class="icon" aria-hidden="true"><use href="#icon-coins"/></svg>Birikimler</a>
+            </div>
+            <div class="nav-group">
+              <p class="nav-title">Ev ve araç</p>
+              <a href="#journal" data-view-link="journal"><svg class="icon" aria-hidden="true"><use href="#icon-list"/></svg>Büyük harcamalar</a>
             </div>
             <div class="nav-group">
               <p class="nav-title">Araçlar ve ayarlar</p>
@@ -210,6 +214,11 @@
           </div>
           <p id="upcomingTotals" class="monthly-cash-note"></p>
           <div id="upcomingList" class="data-list compact-list overdue-list"></div>
+        </section>
+
+        <section id="reminderPanel" class="panel category-panel" hidden>
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-bell"/></svg></span><p class="eyebrow">HATIRLATICILAR</p><h2>Günü yaklaşan işler</h2></div><a class="table-action category-link" href="#journal">Tümü</a></div>
+          <div id="reminderPanelList" class="data-list compact-list"></div>
         </section>
 
         <section id="cardPanel" class="panel category-panel" hidden>
@@ -511,6 +520,30 @@
             <button id="cancelPlannedEdit" class="cancel-edit-button" type="button" hidden>Düzenlemeyi iptal et</button>
           </form>
           <div id="plannedList" class="data-list compact-list"></div>
+        </section>
+      </main>
+
+      <main id="journalView" class="dashboard view-page" hidden>
+        <section class="page-heading">
+          <span class="page-icon" aria-hidden="true"><svg class="icon"><use href="#icon-list"/></svg></span>
+          <div>
+            <p class="eyebrow">EV VE ARAÇ</p>
+            <h1>Büyük harcamalar</h1>
+            <p class="subheading">Neye ne kadar harcadığını sakla, MTV ve sigorta gibi işlerin gününü kaçırma.</p>
+          </div>
+        </section>
+        <section class="panel savings-section">
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-bell"/></svg></span><p class="eyebrow">HATIRLATICILAR</p><h2>Sıradaki işler</h2></div><button class="table-action" type="button" data-journal-add="reminder">+ Hatırlatıcı</button></div>
+          <p id="reminderNotice" class="monthly-cash-note" hidden>Telefonuna bildirim gelmesi için <a href="#notifications">bildirimleri aç</a> ve "Hatırlatıcılar"ı işaretle.</p>
+          <div id="reminderList" class="data-list compact-list"></div>
+        </section>
+        <section class="panel savings-section">
+          <div class="section-heading"><div><span class="section-icon" aria-hidden="true"><svg class="icon"><use href="#icon-list"/></svg></span><p class="eyebrow">HARCAMA DEFTERİ</p><h2 id="journalTotal">Harcama defteri</h2></div><button class="table-action" type="button" data-journal-add="expense">+ Harcama</button></div>
+          <p id="journalSummary" class="monthly-cash-note"></p>
+          <div id="journalGroups" class="sheet-periods" role="group" aria-label="Tür"></div>
+          <label class="input-field journal-search" hidden><span class="visually-hidden">Ara</span><input id="journalSearch" type="search" autocomplete="off" placeholder="Ara: lastik, çatı, boya" /></label>
+          <div id="journalList"></div>
+          <p class="monthly-cash-note">Bu defter bütçeni değiştirmez; harcama kart borcunun ya da hareketlerinin içinde zaten sayılıyor.</p>
         </section>
       </main>
 
@@ -1150,6 +1183,7 @@
             <label class="hide-realized-filter"><input id="notifyIncome" type="checkbox" checked /><span>Gelir günü</span></label>
             <label class="hide-realized-filter"><input id="notifyWeekly" type="checkbox" checked /><span>Pazartesi özeti: geciken ödemeler ve eksiye düşecek ay</span></label>
             <label class="hide-realized-filter"><input id="notifyLimits" type="checkbox" checked /><span>Kategori limiti %80'e ulaşınca ve dolunca</span></label>
+            <label class="hide-realized-filter"><input id="notifyReminders" type="checkbox" checked /><span>Hatırlatıcılar: MTV, sigorta, bakım gibi işlerin günü</span></label>
             <label class="hide-realized-filter"><input id="notifyReport" type="checkbox" checked /><span>Ay başında geçen ayın raporu</span></label>
             <label class="hide-realized-filter"><input id="notifyAlarms" type="checkbox" checked /><span>Birikimler'de kurduğun fiyat alarmları</span></label>
             <button id="saveNotificationsButton" class="primary-button" type="submit">Bu cihazda bildirimleri aç</button>
@@ -1238,6 +1272,7 @@
           <h2>Borç ve kart</h2>
           <details><summary>Kredimi nasıl girerim?</summary><p>Taksitli gider olarak ya da bitiş ayı olan düzenli gider olarak gir. İkisi de Borçlar sayfasında görünür. <a href="#debts">Borçlar</a></p></details>
           <details><summary>Krediyi erken kapattım</summary><p>Borçlar'da o borcun yanındaki "Kalanı kapattım"a dokun; kalan taksitlerin hepsi ödendi olur. <a href="#debts">Borçlar</a></p></details>
+          <details><summary>MTV, sigorta, bakım günlerini nasıl hatırlatırım?</summary><p>Büyük harcamalar sayfasında "+ Hatırlatıcı"ya dokun ve hazır olanlardan birini seç. Günü gelince "Yapıldı" de; tutarı deftere yazılır, sıradaki tarih kendiliğinden ayarlanır. <a href="#journal">Büyük harcamalar</a></p></details>
           <details><summary>Kredi kartı nasıl çalışıyor?</summary><p>Kartının kesim ve son ödeme gününü bir kez gir. Sonra bankanın uygulamasında gördüğün dönem içi tutarı yaz ve arttıkça güncelle; her yazışın öncekinin yerine geçer; üstten dönem seçip gelecek ekstreleri de yazabilirsin; ekstre kesilince kesin tutarını girersin, ödeme günü kendiliğinden hatırlatılır. İstersen harcamaları tek tek de ekleyebilirsin. <a href="#cards">Kartlar</a></p></details>
         </section>
         <section class="panel form-page-panel savings-section help-section">
@@ -1399,6 +1434,51 @@
       </form>
     </dialog>
 
+    <dialog id="journalExpense" class="quick-add" aria-labelledby="journalExpenseTitle">
+      <form id="journalExpenseForm" class="entry-form">
+        <div class="section-heading"><h2 id="journalExpenseTitle">Büyük harcama ekle</h2><button class="table-action" type="button" data-close-journal aria-label="Kapat">✕</button></div>
+        <label class="input-field"><span>Ne yaptırdın ya da aldın?</span><input id="journalTitle" maxlength="100" autocomplete="off" placeholder="Örn. Çatı tamiri" required /></label>
+        <div class="form-row">
+          <label class="input-field"><span>Tutar (₺)</span><input id="journalAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" required /></label>
+          <label class="input-field"><span>Tür</span><select id="journalGroup"></select></label>
+        </div>
+        <label class="input-field"><span>Ne zaman?</span><input id="journalDate" type="date" required /></label>
+        <label class="input-field"><span>Not (isteğe bağlı)</span><input id="journalNote" maxlength="300" autocomplete="off" placeholder="Örn. Usta adı, garanti süresi, kilometre" /></label>
+        <button class="primary-button" type="submit">Kaydet</button>
+        <button id="journalDelete" class="cancel-edit-button" type="button" hidden>Sil</button>
+      </form>
+    </dialog>
+
+    <dialog id="reminderSheet" class="quick-add" aria-labelledby="reminderTitle">
+      <form id="reminderForm" class="entry-form">
+        <div class="section-heading"><h2 id="reminderTitle">Hatırlatıcı ekle</h2><button class="table-action" type="button" data-close-journal aria-label="Kapat">✕</button></div>
+        <div id="reminderPresets" class="quick-frequent" role="group" aria-label="Hazır hatırlatıcılar"></div>
+        <label class="input-field"><span>Ne hatırlatayım?</span><input id="reminderName" maxlength="100" autocomplete="off" placeholder="Örn. Kasko" required /></label>
+        <div class="form-row">
+          <label class="input-field"><span>Son gün</span><input id="reminderDate" type="date" required /></label>
+          <label class="input-field"><span>Tekrar</span><select id="reminderRepeat"><option value="0">Tek sefer</option><option value="1">Her ay</option><option value="3">3 ayda bir</option><option value="6">6 ayda bir</option><option value="12">Her yıl</option><option value="24">2 yılda bir</option></select></label>
+        </div>
+        <div class="form-row">
+          <label class="input-field"><span>Ne zaman haber vereyim?</span><select id="reminderLead"><option value="1">1 gün önce</option><option value="3">3 gün önce</option><option value="7">1 hafta önce</option><option value="15">15 gün önce</option><option value="30">1 ay önce</option></select></label>
+          <label class="input-field"><span>Tür</span><select id="reminderGroup"></select></label>
+        </div>
+        <label class="input-field"><span>Yaklaşık tutar (₺, isteğe bağlı)</span><input id="reminderAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" /></label>
+        <label class="input-field"><span>Not (isteğe bağlı)</span><input id="reminderNote" maxlength="300" autocomplete="off" placeholder="Örn. Plaka, poliçe no, acente" /></label>
+        <button class="primary-button" type="submit">Kaydet</button>
+        <button id="reminderDelete" class="cancel-edit-button" type="button" hidden>Sil</button>
+      </form>
+    </dialog>
+
+    <dialog id="reminderDone" class="quick-add" aria-labelledby="doneTitle">
+      <form id="reminderDoneForm" class="entry-form">
+        <div class="section-heading"><h2 id="doneTitle">Yapıldı</h2><button class="table-action" type="button" data-close-journal aria-label="Kapat">✕</button></div>
+        <label class="input-field"><span>Ne kadar tuttu? (₺)</span><input id="doneAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" /><small class="input-help">Yazarsan harcama defterine eklenir. Boş bırakabilirsin.</small></label>
+        <label class="input-field"><span>Ne zaman yaptın?</span><input id="doneDate" type="date" required /></label>
+        <label id="doneNextField" class="input-field"><span>Sıradaki tarih</span><input id="doneNext" type="date" /><small class="input-help">Boş bırakırsan bir daha hatırlatmam.</small></label>
+        <button class="primary-button" type="submit">Tamam</button>
+      </form>
+    </dialog>
+
     <dialog id="smartAsk" class="quick-add smart-ask-sheet" aria-labelledby="smartTitle">
       <div class="section-heading"><div class="smart-head"><span class="smart-mark"><svg class="icon" aria-hidden="true"><use href="#icon-spark"/></svg></span><h2 id="smartTitle">Hesabına sor</h2></div><button id="smartClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
       <div id="smartMessages" class="smart-messages" role="log" aria-live="polite"></div>
@@ -1416,30 +1496,32 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=48"></script>
-    <script src="notifier/portfolio.js?v=48"></script>
-    <script src="notifier/card-balance.js?v=48"></script>
-    <script src="notifier/insights.js?v=48"></script>
-    <script src="notifier/advisor.js?v=48"></script>
-    <script src="savings-view.js?v=48"></script>
-    <script src="charts.js?v=48"></script>
-    <script src="debts.js?v=48"></script>
-    <script src="backup.js?v=48"></script>
-    <script src="alarms.js?v=48"></script>
-    <script src="reports.js?v=48"></script>
-    <script src="cards.js?v=48"></script>
-    <script src="card-updates.js?v=48"></script>
-    <script src="quick-text.js?v=48"></script>
-    <script src="quick-add.js?v=48"></script>
-    <script src="payments.js?v=48"></script>
-    <script src="planning.js?v=48"></script>
-    <script src="overview.js?v=48"></script>
-    <script src="records.js?v=48"></script>
-    <script src="recurring.js?v=48"></script>
-    <script src="tools.js?v=48"></script>
-    <script src="refresh.js?v=48"></script>
-    <script src="savings.js?v=48"></script>
-    <script src="smart-insights.js?v=48"></script>
-    <script src="app.js?v=48"></script>
+    <script src="notifier/finance.js?v=49"></script>
+    <script src="notifier/portfolio.js?v=49"></script>
+    <script src="notifier/card-balance.js?v=49"></script>
+    <script src="notifier/insights.js?v=49"></script>
+    <script src="notifier/advisor.js?v=49"></script>
+    <script src="notifier/journal.js?v=49"></script>
+    <script src="savings-view.js?v=49"></script>
+    <script src="charts.js?v=49"></script>
+    <script src="debts.js?v=49"></script>
+    <script src="backup.js?v=49"></script>
+    <script src="alarms.js?v=49"></script>
+    <script src="journal.js?v=49"></script>
+    <script src="reports.js?v=49"></script>
+    <script src="cards.js?v=49"></script>
+    <script src="card-updates.js?v=49"></script>
+    <script src="quick-text.js?v=49"></script>
+    <script src="quick-add.js?v=49"></script>
+    <script src="payments.js?v=49"></script>
+    <script src="planning.js?v=49"></script>
+    <script src="overview.js?v=49"></script>
+    <script src="records.js?v=49"></script>
+    <script src="recurring.js?v=49"></script>
+    <script src="tools.js?v=49"></script>
+    <script src="refresh.js?v=49"></script>
+    <script src="savings.js?v=49"></script>
+    <script src="smart-insights.js?v=49"></script>
+    <script src="app.js?v=49"></script>
   </body>
 </html>

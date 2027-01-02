@@ -230,6 +230,12 @@ async function loadUserData({ applyStartMonth = false } = {}) {
         "cash settings",
         "Nakit ayarı için Firestore kurallarının güncellenmesi gerekiyor.",
         "Nakit ayarı yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
+      ),
+      optional(
+        userCollection(ownerUid, "settings").doc("journal").get().then(snapshot => snapshot.data() || {}),
+        "journal",
+        "Büyük harcamalar için Firestore kurallarının güncellenmesi gerekiyor.",
+        "Büyük harcamalar yüklenemedi. Bağlantını kontrol edip sayfayı yenile."
       )
     ]);
   } catch (error) {
@@ -239,7 +245,7 @@ async function loadUserData({ applyStartMonth = false } = {}) {
   }
   if (isStale()) return;
   document.documentElement.classList.remove("is-loading");
-  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories, loadedSavings, loadedNetWorth, loadedCards, loadedCashSettings] = loaded;
+  const [loadedTransactions, loadedRecurring, loadedPlanned, loadedPercentages, loadedCash, savedMonth, loadedCategories, loadedSavings, loadedNetWorth, loadedCards, loadedCashSettings, loadedJournal] = loaded;
   transactions = loadedTransactions;
   recurringCosts = loadedRecurring;
   plannedCosts = loadedPlanned;
@@ -252,6 +258,7 @@ async function loadUserData({ applyStartMonth = false } = {}) {
   }
   cashSettingsLoaded = Boolean(loadedCashSettings);
   cashSettings = loadedCashSettings || {};
+  setJournal(loadedJournal);
   cardsLoaded = Boolean(loadedCards);
   cards = loadedCards || [];
   netWorthLoaded = Boolean(loadedNetWorth);
@@ -1150,6 +1157,7 @@ function render() {
   renderDebts();
   renderReports();
   renderAfford();
+  renderJournal();
   renderCalendar();
   renderCardFilter();
   renderTransactions();
@@ -1903,6 +1911,7 @@ async function activateWorkspace(ownerUid) {
   closeOpenedBackup();
   resetCards();
   resetCashSettings();
+  setJournal(null);
   afford = null;
   renderWorkspaceSelector();
   updateWorkspaceAccess();
@@ -2130,6 +2139,7 @@ function readNotificationPreferences() {
     limits: checked("notifyLimits"),
     alarms: checked("notifyAlarms"),
     report: checked("notifyReport"),
+    reminders: checked("notifyReminders"),
     daysBefore: Number(document.getElementById("notifyDaysBefore").value)
   };
 }
@@ -2188,11 +2198,13 @@ async function renderNotifications() {
     document.getElementById("notifyIncome").checked = notificationDevice.income;
     document.getElementById("notifyWeekly").checked = notificationDevice.weekly;
     document.getElementById("notifyLimits").checked = notificationDevice.limits !== false;
+    document.getElementById("notifyReminders").checked = notificationDevice.reminders !== false;
     document.getElementById("notifyReport").checked = notificationDevice.report !== false;
     document.getElementById("notifyAlarms").checked = notificationDevice.alarms !== false;
     document.getElementById("notifyDaysBefore").value = String(notificationDevice.daysBefore);
   }
   renderPriceAlarms();
+  renderJournal();
 }
 
 async function saveNotifications(event) {
@@ -2317,7 +2329,7 @@ function bindMenuEvents() {
 }
 
 function updatePageView() {
-  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings", "reports", "cards", "calendar", "tools", "help"];
+  const views = ["dashboard", "transactions", "recurring", "planned", "sharing", "percentage", "notifications", "categories", "savings", "debts", "settings", "reports", "cards", "calendar", "journal", "tools", "help"];
   const requestedView = window.location.hash.slice(1);
   const activeView = views.includes(requestedView) ? requestedView : "dashboard";
   views.forEach(view => {
@@ -2365,6 +2377,7 @@ function configureFirebase() {
       resetSmartInsights();
       closeOpenedBackup();
       resetCards();
+      setJournal(null);
       resetCashSettings();
       afford = null;
       selectingRecords = false;
@@ -2405,6 +2418,7 @@ bindSavingEvents();
 bindDebtEvents();
 bindBackupEvents();
 bindAlarmEvents();
+bindJournalEvents();
 bindReportEvents();
 bindCardEvents();
 bindCardUpdateEvents();

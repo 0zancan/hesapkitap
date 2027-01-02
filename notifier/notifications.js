@@ -13,6 +13,7 @@ const {
   summarizeCategories
 } = require("./finance");
 const { cardUpdatesDue } = require("./card-balance");
+const { remindersDue } = require("./journal");
 const { SAVING_ASSETS, isAlarmReached } = require("./portfolio");
 
 const currency = new Intl.NumberFormat("tr-TR", {
@@ -73,6 +74,24 @@ function buildNotifications(ledger, preferences, today) {
         title: "Bugün gelir günü",
         body: `${income.map(item => `${item.record.description || "Gelir"} ${currency.format(item.amount)}`).join("\n")}\nYattıysa işaretle.`,
         tag: "income"
+      });
+    }
+  }
+
+  // Devices registered before reminders existed have no such preference; treat them as on.
+  if (preferences.reminders !== false) {
+    const due = remindersDue(ledger.reminders || [], today);
+    const when = item => {
+      const days = daysUntil(item.date, today);
+      return days < 0 ? `${-days} gün geçti, yapıldı olarak işaretlenmedi` : days < 2 ? `${dayText(days)} son gün` : `${days} gün kaldı`;
+    };
+    const line = item => `${when(item)}${item.amount ? ` · yaklaşık ${currency.format(item.amount)}` : ""}`;
+    if (due.length) {
+      notifications.push({
+        title: due.length === 1 ? due[0].title : `${due.length} hatırlatıcı`,
+        body: due.length === 1 ? line(due[0]) : due.map(item => `${item.title}: ${line(item)}`).join("\n"),
+        tag: "reminders",
+        view: "journal"
       });
     }
   }
@@ -166,13 +185,15 @@ async function loadCategories(db, workspaceUid) {
 async function loadLedger(db, workspaceUid) {
   const read = async name => (await db.collection(`users/${workspaceUid}/${name}`).get()).docs
     .map(doc => ({ ...doc.data(), id: doc.id }));
-  const [cards, cash, transactions, recurringCosts, plannedCosts, monthlyCash] = await Promise.all([
+  const [cards, cash, journal, transactions, recurringCosts, plannedCosts, monthlyCash] = await Promise.all([
     db.doc(`users/${workspaceUid}/settings/cards`).get(),
     db.doc(`users/${workspaceUid}/settings/cash`).get(),
+    db.doc(`users/${workspaceUid}/settings/journal`).get(),
     ...["transactions", "recurringCosts", "plannedCosts", "monthlyCash"].map(read)
   ]);
   return {
     cards: cards.data()?.items || [],
+    reminders: Object.values(journal.data()?.reminders || {}),
     expectedSpending: readExpectedSpending(cash.data(), cards.data()?.items || [], transactions),
     transactions,
     recurringCosts,

@@ -226,6 +226,7 @@ function bindQuickAddEvents() {
   const dialog = document.getElementById("quickAdd");
   // On the savings page the + button records a purchase, on the cards page a debt.
   on("quickAddButton", "click", () => location.hash === "#savings" ? openSavingForm()
+    : location.hash === "#journal" ? openJournalExpense()
     : location.hash === "#cards" && cards.length ? openCardSheet() : openQuickAdd());
   on("quickForm", "submit", saveQuickAdd);
   on("quickForm", "input", updateQuickAdd);

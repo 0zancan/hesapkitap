@@ -4,7 +4,7 @@
 const DISMISSED_NOTES_KEY = "hesapkitap:dismissed-notes";
 const HIDDEN_SECTIONS_KEY = "hesapkitap:hidden-sections";
 const OVERVIEW_SECTIONS = [
-  ["notesPanel", "Notlar"], ["cardPanel", "Kart borçları"], ["pacePanel", "Harcama temposu"], ["upcomingPanel", "Yaklaşan ödemeler"],
+  ["notesPanel", "Notlar"], ["reminderPanel", "Hatırlatıcılar"], ["cardPanel", "Kart borçları"], ["pacePanel", "Harcama temposu"], ["upcomingPanel", "Yaklaşan ödemeler"],
   ["forecastPanel", "12 aylık tahmin"], ["netWorthPanel", "Net varlık"], ["savingsPanel", "Birikimler"],
   ["categoryPanel", "Kategoriler"], ["transactionsPanel", "Hareketler"]
 ];
