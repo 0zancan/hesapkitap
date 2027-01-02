@@ -25,6 +25,30 @@ function shownAmount(record, month) {
   return month !== "all" && record.type === "expense" ? transactionExpenseForMonth(record, month) : Number(record.amount) || 0;
 }
 
+// The payment a record stands for in the list: that of the chosen month, else its next unpaid one.
+// Returns { month, date, isDone }; the date is "" when no day is known.
+function recordPayment(record, month) {
+  const months = record.type === "expense" ? transactionInstallmentMonths(record) : [];
+  const shown = (months.includes(month) ? month : months.find(item => !isTransactionRealizedForMonth(record, item)) || months.at(-1))
+    || transactionBudgetMonth(record);
+  const card = record.type === "expense" && record.cardBalance !== "payment" && cards.find(item => item.id === record.cardId);
+  return {
+    month: shown,
+    date: shown ? dueDateForMonth("transactions", card ? { ...record, payDay: card.dueDay } : record, shown) : record.date || "",
+    isDone: months.length > 1 ? isTransactionRealizedForMonth(record, shown) : record.realized === true
+  };
+}
+
+// What waits to be paid comes first, the nearest day on top; then what is done, the latest on top.
+function sortByPayment(records, month) {
+  const payments = new Map(records.map(record => [record, recordPayment(record, month)]));
+  const key = record => payments.get(record).date || `${payments.get(record).month}-99`;
+  return records.sort((a, b) => {
+    const isDone = payments.get(a).isDone;
+    return isDone - payments.get(b).isDone || (isDone ? -1 : 1) * key(a).localeCompare(key(b));
+  });
+}
+
 function filteredTransactions() {
   const value = id => document.getElementById(id).value;
   const month = value("transactionMonthFilter");
@@ -35,7 +59,7 @@ function filteredTransactions() {
   const words = normalizeText(value("transactionSearch")).split(/\s+/).filter(Boolean);
   const [field, direction] = value("transactionSort").split("-");
   const sign = direction === "asc" ? 1 : -1;
-  return transactions
+  const found = transactions
     .filter(item => month === "all" || (item.type === "expense"
       ? transactionInstallmentMonths(item).includes(month)
       : transactionBudgetMonth(item) === month))
@@ -46,8 +70,8 @@ function filteredTransactions() {
     .filter(item => !hideRealized || (month === "all"
       ? !isTransactionFullyRealized(item)
       : !isTransactionRealizedForMonth(item, month)))
-    .filter(item => matchesSearch(item, words))
-    .sort((a, b) => sign * (field === "amount"
+    .filter(item => matchesSearch(item, words));
+  return field === "due" ? sortByPayment(found, month) : found.sort((a, b) => sign * (field === "amount"
       ? shownAmount(a, month) - shownAmount(b, month)
       : String(a.date).localeCompare(String(b.date))));
 }

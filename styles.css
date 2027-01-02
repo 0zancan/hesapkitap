@@ -1083,6 +1083,7 @@ details[open] > summary::after { transform: rotate(225deg); }
 .future-button { margin-top: 10px; }
 .text-button { min-height: 32px; margin-left: 4px; padding: 0 6px; border: 0; background: none; color: var(--green-dark); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .card-statements .card-dates div { align-items: center; }
+.record-date.due { color: var(--red); font-weight: 600; }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 12px; }
 .cost-realized-checkbox { margin-top: 7px; }
@@ -1268,6 +1269,8 @@ details[open] > summary::after { transform: rotate(225deg); }
   .transactions-table td[data-label="Tarih / bütçe"] { grid-area: when; padding-left: 44px; color: var(--muted); font-size: 12px; }
   .transactions-table td[data-label="Gerçekleşti"] { grid-area: paid; align-self: end; margin-top: 8px; }
   .transactions-table td[data-label="İşlemler"] { grid-area: actions; align-self: end; margin-top: 8px; }
+  .transactions-table tbody tr:has(.installment-realization-list) { grid-template-areas: "name amount" "when amount" "paid paid" "actions actions"; }
+  .transactions-table tr:has(.installment-realization-list) .table-actions { justify-content: flex-end; }
   .transactions-table td.table-empty { grid-column: 1 / -1; }
   .sharing-lists { grid-template-columns: 1fr; gap: 14px; }
   .member-access-controls { width: 100%; justify-content: space-between; }

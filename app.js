@@ -601,12 +601,21 @@ function renderTransactions() {
   renderRecordSummary(visibleTransactions);
   renderSelectionBar(visibleTransactions);
   // Records sorted by date stand under their day, with the day's spending beside it.
+  // By payment day there are only two parts: what waits, and what is done.
   const isByDate = document.getElementById("transactionSort").value.startsWith("date");
+  const isByPayment = document.getElementById("transactionSort").value === "due";
   const spentOnDay = new Map();
   visibleTransactions.filter(item => item.type === "expense").forEach(item =>
     spentOnDay.set(item.date, (spentOnDay.get(item.date) || 0) + (Number(item.amount) || 0)));
   let headedDay = null;
+  let headedPart = null;
   const dayHeading = item => {
+    if (isByPayment) {
+      const { isDone } = recordPayment(item, selectedMonth);
+      if (isDone === headedPart) return "";
+      headedPart = isDone;
+      return `<tr class="day-row"><td colspan="7"><div><strong>${isDone ? "Gerçekleşenler" : "Bekleyenler"}</strong></div></td></tr>`;
+    }
     if (!isByDate || item.date === headedDay) return "";
     headedDay = item.date;
     const spent = spentOnDay.get(item.date);
@@ -622,6 +631,11 @@ function renderTransactions() {
     const installmentMonths = item.type === "expense" && installments > 1
       ? transactionInstallmentMonths(item).filter(month => selectedMonth === "all" || month === selectedMonth)
       : [];
+    const payment = isByPayment && recordPayment(item, selectedMonth);
+    const isLate = payment && !payment.isDone && payment.month && (payment.date || `${payment.month}-99`) < localDate();
+    const dateCell = payment
+      ? `<span class="record-date${isLate ? " due" : ""}">${escapeHtml(payment.date ? formatDay(payment.date) : payment.month ? `${monthLabel(payment.month, true)} · gün yok` : "Tarihsiz")}</span>${installments > 1 || payment.date.slice(0, 7) === budgetMonth ? "" : `<span class="transaction-detail">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span>`}`
+      : `<span class="record-date${isByDate ? " repeated" : ""}">${item.date ? escapeHtml(formatDay(item.date)) : ""}</span><span class="transaction-detail${budgetMonth === actualMonth ? " repeated" : ""}">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span>`;
     const realizedControl = installmentMonths.length
       ? `<div class="installment-realization-list">${installmentMonths.map(month => `
           <label class="realized-checkbox installment-realized-checkbox">
@@ -636,7 +650,7 @@ function renderTransactions() {
     return `${dayHeading(item)}
       <tr class="${item.type === "income" ? "is-income" : "is-expense"}">
         <td data-label="Tür"><span class="transaction-type ${item.type === "income" ? "income" : "expense"}">${item.type === "income" ? "Gelir" : "Gider"}</span></td>
-        <td data-label="Tarih / bütçe"><span class="record-date${isByDate ? " repeated" : ""}">${item.date ? escapeHtml(formatDay(item.date)) : ""}</span><span class="transaction-detail${budgetMonth === actualMonth ? " repeated" : ""}">Bütçe: ${escapeHtml(budgetMonth ? monthLabel(budgetMonth, true) : "—")}</span></td>
+        <td data-label="Tarih / bütçe">${dateCell}</td>
         <td data-label="Açıklama">${selectingRecords ? `<input type="checkbox" data-select-record="${escapeHtml(item.id)}" aria-label="${escapeHtml(item.description || "Hareket")} seç" ${selectedRecords.has(item.id) ? "checked" : ""} />` : recordMark(item)}<div class="record-name">${escapeHtml(item.description || "Hareket")}${transactionTags(item) ? `<span class="transaction-detail">${escapeHtml(transactionTags(item))}</span>` : ""}${item.note ? `<span class="transaction-detail">Not: ${escapeHtml(item.note)}</span>` : ""}</div></td>
         <td data-label="Tutar" class="numeric-cell amount-cell ${item.type === "income" ? "income" : "expense"}">${escapeHtml(installmentCurrency.format(Number(item.amount) || 0))}${installmentDetail}</td>
         <td data-label="Taksit" class="numeric-cell">${item.type === "expense" ? installments : "—"}</td>
@@ -650,7 +664,7 @@ function renderTransactions() {
     `;
   }).join("");
   list.innerHTML = `<div class="table-scroll"><table class="data-table transactions-table">
-    <thead><tr><th>Tür</th><th>Tarih / bütçe ayı</th><th>Açıklama</th><th class="numeric-cell">Tutar</th><th class="numeric-cell">Taksit</th><th>Gerçekleşti</th><th></th></tr></thead>
+    <thead><tr><th>Tür</th><th>${isByPayment ? "Ödeme günü" : "Tarih / bütçe ayı"}</th><th>Açıklama</th><th class="numeric-cell">Tutar</th><th class="numeric-cell">Taksit</th><th>Gerçekleşti</th><th></th></tr></thead>
     <tbody>${rows || `<tr><td class="table-empty" colspan="7">${transactions.length ? "Bu arama veya filtreye uygun işlem yok." : "Henüz işlem eklenmedi."}</td></tr>`}</tbody>
   </table></div>`;
 }
