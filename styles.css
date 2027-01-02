@@ -1084,6 +1084,17 @@ details[open] > summary::after { transform: rotate(225deg); }
 .text-button { min-height: 32px; margin-left: 4px; padding: 0 6px; border: 0; background: none; color: var(--green-dark); font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .card-statements .card-dates div { align-items: center; }
 .record-date.due { color: var(--red); font-weight: 600; }
+.expected-box { margin: 12px 0 14px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.expected-box.needed { border-color: var(--green-line); background: var(--green-soft); }
+.expected-box summary { display: flex; align-items: center; gap: 10px; min-height: 42px; cursor: pointer; font-size: 13px; font-weight: 600; }
+.expected-box summary strong { margin-left: auto; font-size: 14px; }
+.expected-box[open] { padding-bottom: 14px; }
+.expected-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 10px 0; }
+.expected-form .input-field { flex: 1 1 170px; min-width: 0; }
+.expected-box .hide-realized-filter { margin: 10px 0; }
+.flow-bar.expected, .flow-expected { fill: var(--gold); opacity: .45; }
+.expected-dot { background: var(--gold); opacity: .45; }
+.line-key.flow-expected { background: var(--gold); }
 .uncategorized-panel { margin-top: 16px; }
 .uncategorized-panel select { min-width: 0; max-width: 170px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); font-size: 12px; }
 .cost-realized-checkbox { margin-top: 7px; }

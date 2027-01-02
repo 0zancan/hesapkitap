@@ -367,7 +367,10 @@ function updateWorkspaceAccess() {
 }
 
 function currentLedger() {
-  return { transactions, recurringCosts, plannedCosts, monthlyCashByMonth };
+  return {
+    transactions, recurringCosts, plannedCosts, monthlyCashByMonth,
+    expectedSpending: readExpectedSpending(cashSettings, cards, transactions)
+  };
 }
 
 function calculateForecast() {
@@ -395,9 +398,9 @@ function renderMonthlyCash(current, syncInput = true) {
   document.getElementById("monthlyCashIncomeDetail").textContent = current.hasCash
     ? `Toplam nakit ${format(monthlyCashByMonth[month])} + ödenmiş gider ${format(current.realizedExpenses)} + bekleyen gelir ${format(current.income - current.realizedIncome)}`
     : `Önceki aydan devreden ${format(current.opening)} + bu ayın geliri ${format(current.income)}`;
-  document.getElementById("monthlyCashExpenses").textContent = format(current.expenses);
+  document.getElementById("monthlyCashExpenses").textContent = format(current.expenses + current.expected);
   document.getElementById("monthlyCashExpensesDetail").textContent =
-    `Hareket ${format(current.transactionExpenses)} + sabit ${format(current.recurringExpenses)} + planlanan ${format(current.plannedExpenses)}${current.overdueExpenses > 0 ? ` + geciken ${format(current.overdueExpenses)}` : ""} · Ödenmiş ${format(current.realizedExpenses)}, bekleyen ${format(current.expenses - current.realizedExpenses)}`;
+    `Hareket ${format(current.transactionExpenses)} + sabit ${format(current.recurringExpenses)} + planlanan ${format(current.plannedExpenses)}${current.overdueExpenses > 0 ? ` + geciken ${format(current.overdueExpenses)}` : ""}${current.expected > 0 ? ` + beklenen harcama ${format(current.expected)}` : ""} · Ödenmiş ${format(current.realizedExpenses)}, bekleyen ${format(current.expenses - current.realizedExpenses)}`;
   const netElement = document.getElementById("monthlyCashNet");
   netElement.textContent = installmentCurrency.format(net);
   netElement.classList.toggle("negative", net < 0);
@@ -525,7 +528,7 @@ function renderForecast(forecast) {
       <td>${escapeHtml(monthLabel(item.month, true))}</td>
       <td class="numeric-cell">${start ? "—" : format(item.opening)}</td>
       <td class="numeric-cell amount-cell income">${format(start + item.income)}${start ? `<small>${item.hasCash ? "nakit" : "devreden"} dahil</small>` : ""}</td>
-      <td class="numeric-cell amount-cell expense">${format(item.expenses)}</td>
+      <td class="numeric-cell amount-cell expense">${format(item.expenses + item.expected)}${item.expected > 0 ? `<small>${format(item.expected)} beklenen</small>` : ""}</td>
       <td class="${balanceClass(item.net)}">${format(item.net)}</td>
     </tr>
   `;
@@ -1130,6 +1133,7 @@ function renderOverview(syncInput = true) {
   drawForecastChart = () => drawForecast(forecast);
   drawForecastChart();
   renderForecast(forecast);
+  renderExpectedSpending();
   renderDailyBudget();
 }
 

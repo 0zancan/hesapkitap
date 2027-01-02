@@ -481,7 +481,7 @@ function drawForecast(months) {
   const margin = { top: 12, right: 6, bottom: 24, left: 52 };
   const starts = months.map(startingMoney);
   document.getElementById("cashLegend").hidden = !starts.some(start => start > 0);
-  const amounts = months.flatMap((item, index) => [starts[index] + item.income, item.expenses, item.net, 0]);
+  const amounts = months.flatMap((item, index) => [starts[index] + item.income, item.expenses + item.expected, item.net, 0]);
   const lowest = Math.min(...amounts);
   const allTicks = niceTicks(lowest, Math.max(...amounts));
   const step = allTicks[1] - allTicks[0];
@@ -518,7 +518,13 @@ function drawForecast(months) {
         svgElement("rect", { class: "flow-bar cash", x: left, y: y(start), width: barWidth, height: y(0) - y(start) }),
         svgElement("rect", { class: "flow-gap", x: left, y: y(start) - 2, width: barWidth, height: 2 }));
     } else if (start + item.income > 0) group.append(bar(left, start + item.income, start > 0 ? "cash" : "income"));
-    if (item.expenses > 0) group.append(bar(center(index) + 1, item.expenses, "expense"));
+    // Recorded expenses at the bottom, expected spending on top.
+    const right = center(index) + 1;
+    if (item.expected > 0) group.append(bar(right, item.expenses + item.expected, "expected"));
+    if (item.expenses > 0 && item.expected > 0) {
+      group.append(svgElement("rect", { class: "flow-bar expense", x: right, y: y(item.expenses), width: barWidth, height: y(0) - y(item.expenses) }),
+        svgElement("rect", { class: "flow-gap", x: right, y: y(item.expenses) - 2, width: barWidth, height: 2 }));
+    } else if (item.expenses > 0) group.append(bar(right, item.expenses, "expense"));
     const label = monthLabel(item.month);
     svg.append(svgElement("text", { x: center(index), y: height - 7, "text-anchor": "middle" }, slot < 30 ? label.slice(0, 1) : label), group);
     return group;
@@ -533,7 +539,8 @@ function drawForecast(months) {
     bindMarkTooltip(container, group, longMonthLabel(item.month), [
       ...(starts[index] > 0 ? [[installmentCurrency.format(starts[index]), item.hasCash ? "eldeki nakit" : "devreden", "flow-cash"]] : []),
       [installmentCurrency.format(item.income), "gelir", "value"],
-      [installmentCurrency.format(item.expenses), "çıkış", "flow-expense"],
+      [installmentCurrency.format(item.expenses), item.expected > 0 ? "kayıtlı çıkış" : "çıkış", "flow-expense"],
+      ...(item.expected > 0 ? [[installmentCurrency.format(item.expected), "beklenen harcama", "flow-expected"]] : []),
       [installmentCurrency.format(item.net), "ay sonu kalan", "flow-net"]
     ], center(index));
   });

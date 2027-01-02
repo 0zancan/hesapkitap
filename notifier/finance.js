@@ -163,7 +163,9 @@ function calculateLedgerMonth(ledger, month, carriedBalance, today) {
     transactionExpenses: 0,
     recurringExpenses: 0,
     plannedExpenses: 0,
-    overdueExpenses: 0
+    overdueExpenses: 0,
+    // Kept apart from the recorded expenses, which it is not part of.
+    expected: expectedSpendingForMonth(ledger, month, today)
   };
   const addExpense = (key, amount, realized) => {
     result[key] += amount;
@@ -209,7 +211,7 @@ function calculateLedgerMonth(ledger, month, carriedBalance, today) {
     ? cash + result.realizedExpenses - result.realizedIncome
     : carriedBalance;
   // Round to kuruş so installment fractions do not accumulate; + 0 avoids "-0".
-  result.net = Math.round((result.opening + result.income - result.expenses) * 100) / 100 + 0;
+  result.net = Math.round((result.opening + result.income - result.expenses - result.expected) * 100) / 100 + 0;
   return result;
 }
 
@@ -447,6 +449,51 @@ function cardDueMonth(card, date) {
   return card.dueDay > card.statementDay ? statementMonth : monthOffset(statementMonth, 1);
 }
 
+// The day the statement due in this month is closed.
+function statementCloseDate(card, dueMonth) {
+  const month = card.dueDay > card.statementDay ? dueMonth : monthOffset(dueMonth, -1);
+  return dueDateForMonth("transactions", { payDay: card.statementDay }, month);
+}
+
+// What the owner expects to spend a month besides installments and regular expenses, from
+// settings/cash: { amount, cards }, where no cards means it is paid at once. Null when not used.
+function readExpectedSpending(settings, cards, transactions) {
+  const amount = Number(settings?.expected) || 0;
+  if (!(amount > 0) || settings.expectedOff === true) return null;
+  const tracked = cards.filter(card => transactions.some(item => item.cardBalance === "statement" && item.cardId === card.id));
+  return { amount, cards: settings.expectedPay === "cash" ? [] : tracked.length ? tracked : cards };
+}
+
+// The part of a month's expected spending that is not in the records yet. Later months take all of
+// it. The period that runs now takes the days after the last known amount, so every update
+// replaces a piece of the estimate; a closed statement does too until its final amount is entered.
+function expectedSpendingForMonth({ expectedSpending, transactions }, month, today) {
+  if (!expectedSpending) return 0;
+  const { amount, cards } = expectedSpending;
+  const thisMonth = today.slice(0, 7);
+  if (!cards.length) {
+    if (month !== thisMonth) return month > thisMonth ? amount : 0;
+    const lastDay = Number(dueDateForMonth("transactions", { payDay: 31 }, month).slice(8));
+    return amount * (lastDay - Number(today.slice(8))) / lastDay;
+  }
+  return cards.reduce((total, card) => {
+    const openMonth = cardDueMonth(card, today);
+    if (month > openMonth) return total + amount / cards.length;
+    if (month < monthOffset(openMonth, -1)) return total;
+    const items = transactions.filter(item => item.type === "expense" && item.cardId === card.id && transactionBudgetMonth(item) === month);
+    const statement = items.find(item => item.cardBalance === "statement");
+    if (month < openMonth && (!statement || statement.isFinal || statement.realized === true
+      || dueDateForMonth("transactions", { payDay: card.dueDay }, month) < today)) return total;
+    const start = statementCloseDate(card, monthOffset(month, -1));
+    const end = statementCloseDate(card, month);
+    const lastUpdate = (statement?.balanceUpdates || []).reduce((last, item) => item.date > last ? item.date : last, "");
+    // Without updates, purchases recorded one by one are known up to today.
+    const known = lastUpdate || (items.some(item => !item.cardBalance && !(Number(item.installments) > 1)) ? today : start);
+    const left = Math.min(1, Math.max(0, daysUntil(end, known) / daysUntil(end, start)));
+    return total + amount / cards.length * left;
+  }, 0);
+}
+
 // Unpaid card payments as { kind, record, month, amount }.
 function cardPayments(card, transactions) {
   return transactions.filter(item => item.type === "expense" && item.cardId === card.id)
@@ -639,6 +686,9 @@ if (typeof module !== "undefined") {
     isCostRealizedForMonth,
     calculateLedgerMonth,
     calculateLedgerForecast,
+    statementCloseDate,
+    readExpectedSpending,
+    expectedSpendingForMonth,
     transactionExpenseForMonth,
     transactionInstallmentMonths,
     realizedMonthsForTransaction,

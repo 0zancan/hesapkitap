@@ -237,6 +237,51 @@ async function saveCashSettings(changes, message) {
   renderDailyBudget();
 }
 
+// The monthly spending that the forecast adds to every later month.
+function renderExpectedSpending() {
+  const amount = Number(cashSettings.expected) || 0;
+  const isUsed = amount > 0 && cashSettings.expectedOff !== true;
+  const canEdit = canEditWorkspace() && cashSettingsLoaded;
+  const format = value => currency.format(value);
+  const input = document.getElementById("expectedAmount");
+  const select = document.getElementById("expectedPay");
+  const suggestion = suggestExpectedSpending(transactions, localDate());
+  if (!document.getElementById("expectedForm").contains(document.activeElement)) {
+    input.value = amount ? String(amount).replace(".", ",") : "";
+    select.value = cashSettings.expectedPay === "cash" ? "cash" : "card";
+  }
+  select.closest("label").hidden = !cards.length;
+  document.getElementById("expectedForm").hidden = !canEdit;
+  const toggle = document.getElementById("expectedOn");
+  toggle.checked = isUsed;
+  toggle.disabled = !canEdit;
+  toggle.closest("label").hidden = !amount;
+  const button = document.getElementById("expectedSuggestion");
+  button.hidden = !canEdit || !suggestion || suggestion === amount;
+  button.dataset.amount = suggestion || "";
+  button.textContent = suggestion ? `Kayıtlarına göre ayda ${format(suggestion)} · kullan` : "";
+  document.getElementById("expectedState").textContent = isUsed ? `Ayda ${format(amount)}` : amount ? "Kapalı" : "Girilmedi";
+  document.getElementById("expectedBox").classList.toggle("needed", !amount);
+  document.getElementById("expectedLegend").hidden = !isUsed;
+  document.getElementById("expectedNote").textContent = isUsed
+    ? "Gelecek aylara taksit ve düzenli giderlerin üstüne eklenir. İçinde olduğun dönemde, tutarını güncelledikçe azalır."
+    : amount ? "Tahmin şu an yalnızca kayıtlı ödemeleri sayıyor." : "Tahmin şu an yalnızca kayıtlı ödemeleri sayıyor; gelecek aylarda yapacağın harcamalar içinde yok.";
+}
+
+async function saveExpectedSpending(event) {
+  event.preventDefault();
+  const typed = document.getElementById("expectedAmount").value.trim();
+  const amount = parseAmount(typed);
+  if (!(amount > 0) && !/^0*$/.test(typed)) {
+    showToast("Rakamla yaz. Örneğin 30.000");
+    return;
+  }
+  document.activeElement?.blur();
+  await saveCashSettings({ expected: amount > 0 ? amount : 0, expectedOff: false, expectedPay: document.getElementById("expectedPay").value },
+    amount > 0 ? "Beklenen harcama tahmine eklendi." : "Beklenen harcama kaldırıldı.");
+  render();
+}
+
 // What is left after this month's payments, spread over its remaining days.
 function renderDailyBudget() {
   const today = localDate();
@@ -251,7 +296,8 @@ function renderDailyBudget() {
   const lastDay = new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate();
   const days = lastDay - Number(today.slice(8)) + 1;
   const reserve = Number(cashSettings.reserve) || 0;
-  const free = current.net - reserve;
+  // The day's money is what expected spending is paid from, so that is not taken off here.
+  const free = current.net + current.expected - reserve;
   const hasCash = current.hasCash;
   const amount = document.getElementById("dailyBudget");
   amount.textContent = hasCash ? format(Math.max(0, Math.floor(free / days))) : "—";
@@ -280,6 +326,16 @@ function bindPaymentEvents() {
     { auto: event.target.checked },
     event.target.checked ? "Ödendi/yattı işaretleyince Toplam Nakit de değişecek." : "Toplam Nakit'i yine sen güncelleyeceksin."
   ));
+  document.getElementById("expectedForm").addEventListener("submit", saveExpectedSpending);
+  document.getElementById("expectedSuggestion").addEventListener("click", event => {
+    document.getElementById("expectedAmount").value = event.target.dataset.amount;
+    document.getElementById("expectedForm").requestSubmit();
+  });
+  document.getElementById("expectedOn").addEventListener("change", async event => {
+    const isOn = event.target.checked;
+    await saveCashSettings({ expectedOff: !isOn }, isOn ? "Beklenen harcama tahmine katıldı." : "Tahmin yalnızca kayıtlı ödemeleri gösteriyor.");
+    render();
+  });
   document.getElementById("cashReserve").addEventListener("change", event => {
     if (event.target.reportValidity()) saveCashSettings({ reserve: Number(event.target.value) || 0 }, "Kaydedildi.");
   });

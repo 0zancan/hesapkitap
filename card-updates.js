@@ -282,7 +282,7 @@ function renderCardSheet() {
     return `<button type="button" data-sheet-offset="${offset}" aria-pressed="${offset === sheetOffset}"><span>${offset ? escapeHtml(name) : "Bu dönem"}</span><small>${total > 0 ? escapeHtml(currency.format(total)) : "—"}</small></button>`;
   }).join("");
   document.getElementById("cardSheetNote").textContent = sheetOffset
-    ? "O ekstrede ödeyeceğin toplamı yaz: taksitler ve bildiğin harcamalar. Ay, son ödeme ayıdır. Silmek için 0 yaz."
+    ? `O ekstrede şimdiden belli olan toplamı yaz, örneğin taksitler.${currentLedger().expectedSpending ? " Yeni harcamaların beklenen harcamadan ayrıca eklenir." : ""} Ay, son ödeme ayıdır. Silmek için 0 yaz.`
     : "Bankada gördüğün dönem içi tutarı yaz; eskisinin yerine geçer. Değişmeyen kartı boş bırak.";
   document.getElementById("cardSheetList").innerHTML = cards.map((card, index) => {
     const { amount, isKnown, state } = sheetEntry(card, sheetOffset);

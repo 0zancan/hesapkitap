@@ -115,3 +115,7 @@ The public repository `0zancan/hesapkitap` publishes the repository root from th
 - Loan scenario sheet: represented by the app's forward cash-flow projection
 
 The source workbook is used as a model for the app's features; its actual transaction rows and amounts are not copied into this project.
+
+## Expected spending
+
+The owner can enter what they usually spend a month besides installments and regular expenses (`expected`, `expectedPay`, and `expectedOff` in `settings/cash`). The forecast adds it to every later month, shown apart from the recorded expenses. Paid by card, it goes to the statements; the running period only takes the share of the days after the last card update, so each update replaces part of the estimate. The daily budget does not take it off, because that is the money it is spent from. Reports and the calendar only show records.

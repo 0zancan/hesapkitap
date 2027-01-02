@@ -11,12 +11,6 @@ function findCardStatement(card, transactions, month) {
   return transactions.find(item => item.cardBalance === "statement" && item.cardId === card.id && item.budgetMonth === month);
 }
 
-// The day the statement due in this month is closed.
-function statementCloseDate(card, dueMonth) {
-  const month = card.dueDay > card.statementDay ? dueMonth : monthOffset(dueMonth, -1);
-  return dueDateForMonth("transactions", { payDay: card.statementDay }, month);
-}
-
 // Everything the update form and the overview show about one card.
 function cardBalanceState(card, transactions, today) {
   const openMonth = cardDueMonth(card, today);
@@ -255,5 +249,5 @@ function cardUpdatesDue(cards, transactions, today, staleDays = 4) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { statementCloseDate, cardBalanceState, findReplaceable, findCardRecords, recordDueDate, convertToStatement, futureStatement, planFutureStatement, planCardBalance, spreadCardSpending, cardUpdatesDue };
+  module.exports = { cardBalanceState, findReplaceable, findCardRecords, recordDueDate, convertToStatement, futureStatement, planFutureStatement, planCardBalance, spreadCardSpending, cardUpdatesDue };
 }

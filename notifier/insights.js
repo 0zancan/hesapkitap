@@ -26,6 +26,15 @@ function everydaySpending(transactions) {
   return [...transactions.filter(isEverydayExpense), ...spreadCardSpending(transactions)];
 }
 
+// A month's everyday spending, from the last 90 days. Null with less than two weeks of records.
+function suggestExpectedSpending(transactions, today) {
+  const since = shiftDate(today, -90);
+  const items = everydaySpending(transactions).filter(item => item.date > since && item.date <= today);
+  const first = items.reduce((date, item) => item.date < date ? item.date : date, today);
+  const days = daysUntil(today, first) + 1;
+  return days >= 14 ? Math.round(sumAmounts(items) / days * 30.4 / 100) * 100 || null : null;
+}
+
 // Everyday spending by its own date, next to the same days of last month.
 function spendingPace(transactions, today) {
   const month = today.slice(0, 7);
@@ -204,6 +213,6 @@ if (typeof module !== "undefined") {
   module.exports = {
     largestExpenses, expenseKinds, weekdaySpending, categoryTrend, loanPayment,
     earliestAffordableMonth, lowestCashDay, upcomingInstallments, bestCardToday, monthsToGoal,
-    sumAmounts, sameText, daysInMonth, isEverydayExpense, everydaySpending, spendingPace, findLimitRisks, findDuplicates, findUnusualExpenses, findEndingDebts
+    sumAmounts, sameText, daysInMonth, isEverydayExpense, everydaySpending, suggestExpectedSpending, spendingPace, findLimitRisks, findDuplicates, findUnusualExpenses, findEndingDebts
   };
 }

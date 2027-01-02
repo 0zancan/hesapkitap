@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=47"></script>
-    <script src="privacy.js?v=47"></script>
-    <link rel="stylesheet" href="styles.css?v=47" />
+    <script src="theme.js?v=48"></script>
+    <script src="privacy.js?v=48"></script>
+    <link rel="stylesheet" href="styles.css?v=48" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true">
@@ -236,8 +236,20 @@
               <p class="eyebrow">ÖNÜMÜZDEKİ 12 AY</p>
               <h2>Nakit akışı tahmini</h2>
             </div>
-            <div class="chart-legend"><span id="cashLegend" hidden><i class="legend-dot cash-dot"></i>Eldeki nakit</span><span><i class="legend-dot income-dot"></i>Gelir</span><span><i class="legend-dot expense-dot"></i>Çıkış</span><span><i class="legend-line"></i>Ay sonu kalan</span></div>
+            <div class="chart-legend"><span id="cashLegend" hidden><i class="legend-dot cash-dot"></i>Eldeki nakit</span><span><i class="legend-dot income-dot"></i>Gelir</span><span><i class="legend-dot expense-dot"></i>Çıkış</span><span id="expectedLegend" hidden><i class="legend-dot expected-dot"></i>Beklenen harcama</span><span><i class="legend-line"></i>Ay sonu kalan</span></div>
           </div>
+          <details id="expectedBox" class="expected-box">
+            <summary><span>Aylık beklenen harcama</span><strong id="expectedState"></strong></summary>
+            <p id="expectedNote" class="monthly-cash-note"></p>
+            <form id="expectedForm" class="expected-form">
+              <label class="input-field"><span>Ayda ortalama (₺)</span><input id="expectedAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="Örn. 30.000" /></label>
+              <label class="input-field"><span>Nasıl ödüyorsun?</span><select id="expectedPay"><option value="card">Kartla (ekstreye eklenir)</option><option value="cash">Nakit / banka kartı</option></select></label>
+              <button class="secondary-button" type="submit">Kaydet</button>
+            </form>
+            <button id="expectedSuggestion" class="table-action" type="button" hidden></button>
+            <label class="hide-realized-filter"><input id="expectedOn" type="checkbox" /><span>Tahmine kat</span></label>
+            <p class="monthly-cash-note">Market, yakıt, yeme içme gibi her ay yeniden yaptığın harcamaların toplamını yaz. Taksitleri, düzenli giderleri ve kredileri katma; onlar zaten sayılıyor.</p>
+          </details>
           <div id="cashFlowChart" class="chart forecast-chart"></div>
           <div class="table-scroll forecast-table-wrap">
             <table class="data-table forecast-table">
@@ -1404,30 +1416,30 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=47"></script>
-    <script src="notifier/portfolio.js?v=47"></script>
-    <script src="notifier/card-balance.js?v=47"></script>
-    <script src="notifier/insights.js?v=47"></script>
-    <script src="notifier/advisor.js?v=47"></script>
-    <script src="savings-view.js?v=47"></script>
-    <script src="charts.js?v=47"></script>
-    <script src="debts.js?v=47"></script>
-    <script src="backup.js?v=47"></script>
-    <script src="alarms.js?v=47"></script>
-    <script src="reports.js?v=47"></script>
-    <script src="cards.js?v=47"></script>
-    <script src="card-updates.js?v=47"></script>
-    <script src="quick-text.js?v=47"></script>
-    <script src="quick-add.js?v=47"></script>
-    <script src="payments.js?v=47"></script>
-    <script src="planning.js?v=47"></script>
-    <script src="overview.js?v=47"></script>
-    <script src="records.js?v=47"></script>
-    <script src="recurring.js?v=47"></script>
-    <script src="tools.js?v=47"></script>
-    <script src="refresh.js?v=47"></script>
-    <script src="savings.js?v=47"></script>
-    <script src="smart-insights.js?v=47"></script>
-    <script src="app.js?v=47"></script>
+    <script src="notifier/finance.js?v=48"></script>
+    <script src="notifier/portfolio.js?v=48"></script>
+    <script src="notifier/card-balance.js?v=48"></script>
+    <script src="notifier/insights.js?v=48"></script>
+    <script src="notifier/advisor.js?v=48"></script>
+    <script src="savings-view.js?v=48"></script>
+    <script src="charts.js?v=48"></script>
+    <script src="debts.js?v=48"></script>
+    <script src="backup.js?v=48"></script>
+    <script src="alarms.js?v=48"></script>
+    <script src="reports.js?v=48"></script>
+    <script src="cards.js?v=48"></script>
+    <script src="card-updates.js?v=48"></script>
+    <script src="quick-text.js?v=48"></script>
+    <script src="quick-add.js?v=48"></script>
+    <script src="payments.js?v=48"></script>
+    <script src="planning.js?v=48"></script>
+    <script src="overview.js?v=48"></script>
+    <script src="records.js?v=48"></script>
+    <script src="recurring.js?v=48"></script>
+    <script src="tools.js?v=48"></script>
+    <script src="refresh.js?v=48"></script>
+    <script src="savings.js?v=48"></script>
+    <script src="smart-insights.js?v=48"></script>
+    <script src="app.js?v=48"></script>
   </body>
 </html>

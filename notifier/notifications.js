@@ -2,6 +2,7 @@ const {
   DEFAULT_CATEGORIES,
   buildMonthlyReport,
   calculateLedgerForecast,
+  readExpectedSpending,
   daysUntil,
   describeChange,
   findOverdueExpenses,
@@ -165,12 +166,14 @@ async function loadCategories(db, workspaceUid) {
 async function loadLedger(db, workspaceUid) {
   const read = async name => (await db.collection(`users/${workspaceUid}/${name}`).get()).docs
     .map(doc => ({ ...doc.data(), id: doc.id }));
-  const [cards, transactions, recurringCosts, plannedCosts, monthlyCash] = await Promise.all([
+  const [cards, cash, transactions, recurringCosts, plannedCosts, monthlyCash] = await Promise.all([
     db.doc(`users/${workspaceUid}/settings/cards`).get(),
+    db.doc(`users/${workspaceUid}/settings/cash`).get(),
     ...["transactions", "recurringCosts", "plannedCosts", "monthlyCash"].map(read)
   ]);
   return {
     cards: cards.data()?.items || [],
+    expectedSpending: readExpectedSpending(cash.data(), cards.data()?.items || [], transactions),
     transactions,
     recurringCosts,
     plannedCosts,

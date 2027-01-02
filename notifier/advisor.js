@@ -479,7 +479,8 @@ function describeEntry(data, { description, amount, categoryId, installments = 1
   }
   if (sentences.length < 2 && amount / installments >= 100) {
     const [current] = calculateLedgerForecast(ledger, month, today);
-    const net = current.net - amount / installments;
+    // Spending that was expected is already taken off.
+    const net = current.net - Math.max(0, amount / installments - current.expected);
     if (current.hasCash) sentences.push(net >= 0 ? `Ay sonunda elinde ${format(net)} kalır.` : `Ay sonu açığın ${format(-net)} olur.`);
   }
   return sentences.join(" ");
