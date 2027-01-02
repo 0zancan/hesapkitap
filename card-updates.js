@@ -231,86 +231,144 @@ async function commitCardChanges({ changes, difference }, message, done = () => 
   }
 }
 
-// The usual way in: every card on one page, or the only card right away.
-function openCardSheet() {
+// The usual way in: every card on one page, for the open period or a later one. What is typed is
+// kept in "sheetDrafts" while other periods are looked at, and saved together.
+const SHEET_PERIODS = 12;
+let sheetOffset = 0;
+let sheetDrafts = {};
+
+function openCardSheet(offset = 0, cardId = "") {
   if (!canEditWorkspace()) return;
-  if (cards.length < 2) {
+  if (!cards.length) {
     openCardUpdate();
     return;
   }
-  const today = localDate();
-  const format = value => installmentCurrency.format(value);
-  const field = value => value > 0 ? String(Math.round(value * 100) / 100).replace(".", ",") : "";
-  document.getElementById("cardSheetList").innerHTML = cards.map((card, index) => {
-    const state = cardBalanceState(card, transactions, today);
-    const id = escapeHtml(card.id);
-    return `<div class="card-sheet-row" data-sheet-card="${id}">
-      <i class="card-debt-mark look-${index % 5 + 1}" aria-hidden="true"><svg class="icon"><use href="#icon-card"/></svg></i>
-      <label class="input-field"><span>${escapeHtml(card.name)}</span><input data-sheet-period type="text" inputmode="decimal" autocomplete="off" placeholder="${escapeHtml(state.lastUpdate ? format(state.open + state.openOthers) : "0,00")}" /></label>
-      <small data-sheet-hint>${escapeHtml(sheetHint(card, state))}</small>
-      ${state.needsFinalAmount ? `<label class="input-field sheet-final"><span>${escapeHtml(formatDay(statementCloseDate(card, state.closedMonth)))} günü kesilen ekstre</span><input data-sheet-closed type="text" inputmode="decimal" autocomplete="off" value="${field(state.closedAmount)}" /><small class="input-help">Kesilmeden önceki son tutar yazılı; bankadakiyle düzelt.</small></label>` : ""}
-    </div>`;
-  }).join("");
+  sheetDrafts = {};
+  sheetOffset = offset;
+  renderCardSheet();
   const dialog = document.getElementById("cardSheet");
   if (!dialog.open) dialog.showModal();
-  document.querySelector("[data-sheet-period]").focus();
+  document.querySelector('#cardSheetPeriods [aria-pressed="true"]').scrollIntoView({ block: "nearest", inline: "center" });
+  const row = [...document.querySelectorAll("[data-sheet-card]")].find(item => item.dataset.sheetCard === cardId);
+  (row || document).querySelector("[data-sheet-period]").focus();
 }
 
-function sheetHint(card, state) {
-  return `${state.lastUpdate ? cardUpdateAge(state.lastUpdate) : "Henüz girilmedi"} · kesim ${formatDay(state.closeDate)}`;
+function sheetMonth(card, offset) {
+  return monthOffset(cardDueMonth(card, localDate()), offset);
 }
 
-// Cards left empty stay as they are. Returns { plans, error }.
-function readCardSheet() {
+// What is saved for a card in a period: { amount, isKnown, hint }.
+function sheetEntry(card, offset) {
   const today = localDate();
-  const plans = [];
-  let failed = "";
-  document.querySelectorAll("[data-sheet-card]").forEach(row => {
-    const card = cards.find(item => item.id === row.dataset.sheetCard);
-    const typed = row.querySelector("[data-sheet-period]").value.trim();
-    const closedInput = row.querySelector("[data-sheet-closed]");
-    const isClosedChanged = closedInput && closedInput.value !== closedInput.defaultValue;
-    const hint = row.querySelector("[data-sheet-hint]");
-    const state = cardBalanceState(card, transactions, today);
-    hint.textContent = sheetHint(card, state);
-    hint.classList.remove("due");
-    if (!typed && !isClosedChanged) return;
-    const period = typed ? parseAmount(typed) : state.open + state.openOthers;
-    const isNumber = period > 0 || !typed || /^0+([.,]0*)?$/.test(typed);
-    const plan = isNumber ? planCardBalance(card, transactions, today, {
-      period, closed: closedInput ? parseAmount(closedInput.value) : 0, status: closedInput ? "unpaid" : ""
-    }) : { error: "number" };
-    if (plan.error) {
-      hint.textContent = plan.error === "number" ? "Rakamla yaz. Örneğin 12.450,90" : plan.error === "short"
-        ? `Tek tek kayıtlı ${installmentCurrency.format(plan.amount)} harcama var; dönem içi bundan az olamaz.` : cardUpdateError(plan);
-      hint.classList.add("due");
-      failed = failed || `${card.name}: ${hint.textContent}`;
-      return;
-    }
-    const change = period - state.open - state.openOthers;
-    if (state.lastUpdate && typed) hint.textContent = Math.abs(change) < 0.01 ? "Değişmedi" : `Son girdiğinden ${installmentCurrency.format(Math.abs(change))} ${change > 0 ? "fazla" : "az"}`;
-    plans.push({ card, plan });
-  });
-  return { plans, failed };
+  const month = sheetMonth(card, offset);
+  const dates = `kesim ${dayLabel(statementCloseDate(card, month))} · son ödeme ${dayLabel(dueDateForMonth("transactions", { payDay: card.dueDay }, month))}`;
+  if (offset) {
+    const { record, amount } = futureStatement(card, transactions, month);
+    return { amount, isKnown: amount > 0, hint: `${record?.updatedOn ? `${cardUpdateAge(record.updatedOn)} · ` : ""}${dates}` };
+  }
+  const state = cardBalanceState(card, transactions, today);
+  const amount = state.open + state.openOthers;
+  return { amount, isKnown: amount > 0 || Boolean(state.updates.length), hint: `${cardUpdateAge(state.lastUpdate)} · ${dates}`, state };
+}
+
+function renderCardSheet() {
+  const format = value => installmentCurrency.format(value);
+  const field = value => value > 0 ? String(Math.round(value * 100) / 100).replace(".", ",") : "";
+  document.getElementById("cardSheetPeriods").innerHTML = Array.from({ length: SHEET_PERIODS }, (_, offset) => {
+    // Cards with different days may have their payment in different months.
+    const months = [...new Set(cards.map(card => sheetMonth(card, offset)))].sort();
+    const name = months.map(month => monthLabel(month, months.length === 1)).join("–");
+    const total = cards.reduce((sum, card) => sum + sheetEntry(card, offset).amount, 0);
+    return `<button type="button" data-sheet-offset="${offset}" aria-pressed="${offset === sheetOffset}"><span>${offset ? escapeHtml(name) : "Bu dönem"}</span><small>${total > 0 ? escapeHtml(currency.format(total)) : "—"}</small></button>`;
+  }).join("");
+  document.getElementById("cardSheetNote").textContent = sheetOffset
+    ? "O ekstrede ödeyeceğin toplamı yaz: taksitler ve bildiğin harcamalar. Ay, son ödeme ayıdır. Silmek için 0 yaz."
+    : "Bankada gördüğün dönem içi tutarı yaz; eskisinin yerine geçer. Değişmeyen kartı boş bırak.";
+  document.getElementById("cardSheetList").innerHTML = cards.map((card, index) => {
+    const { amount, isKnown, state } = sheetEntry(card, sheetOffset);
+    const draft = sheetDrafts[`${card.id}:${sheetOffset}`] || {};
+    return `<div class="card-sheet-row" data-sheet-card="${escapeHtml(card.id)}">
+      <i class="card-debt-mark look-${index % 5 + 1}" aria-hidden="true"><svg class="icon"><use href="#icon-card"/></svg></i>
+      <label class="input-field"><span>${escapeHtml(card.name)}</span><input data-sheet-period type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(draft.period || "")}" placeholder="${escapeHtml(isKnown ? format(amount) : "0,00")}" /></label>
+      <small data-sheet-hint></small>
+      ${state?.needsFinalAmount ? `<label class="input-field sheet-final"><span>${escapeHtml(formatDay(statementCloseDate(card, state.closedMonth)))} günü kesilen ekstre</span><input data-sheet-closed type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(draft.closed ?? field(state.closedAmount))}" /><small class="input-help">Kesilmeden önceki son tutar yazılı; bankadakiyle düzelt.</small></label>` : ""}
+    </div>`;
+  }).join("");
+  updateCardSheet();
+}
+
+// Returns { plan, hint, error } for what was typed for one card and period.
+function planSheetDraft(card, offset, { period: typed = "", closed }) {
+  const entry = sheetEntry(card, offset);
+  if (!typed && closed == null) return { hint: entry.hint };
+  const period = typed ? parseAmount(typed) : entry.amount;
+  const isNumber = !typed || period > 0 || /^0+([.,]0*)?$/.test(typed);
+  if (!isNumber) return { error: "Rakamla yaz. Örneğin 12.450,90" };
+  const plan = offset
+    ? planFutureStatement(card, transactions, localDate(), sheetMonth(card, offset), period)
+    : planCardBalance(card, transactions, localDate(), { period, closed: closed == null ? 0 : parseAmount(closed), status: closed == null ? "" : "unpaid" });
+  if (plan.error === "paid") return { error: "Bu ekstre ödendi olarak işaretli." };
+  if (plan.error === "short") return { error: `Bu döneme tek tek kayıtlı ${installmentCurrency.format(plan.amount)} var; tutar bundan az olamaz.` };
+  if (plan.error) return { error: cardUpdateError(plan) };
+  const change = period - entry.amount;
+  const hint = !entry.isKnown || !typed ? entry.hint
+    : Math.abs(change) < 0.01 ? "Değişmedi" : `Son girdiğinden ${installmentCurrency.format(Math.abs(change))} ${change > 0 ? "fazla" : "az"}`;
+  return { plan, hint };
+}
+
+// Every typed amount of every period: [{ card, offset, plan, error }].
+function sheetResults() {
+  return Object.entries(sheetDrafts).map(([key, draft]) => {
+    const split = key.lastIndexOf(":");
+    const card = cards.find(item => item.id === key.slice(0, split));
+    const offset = Number(key.slice(split + 1));
+    return { card, offset, ...planSheetDraft(card, offset, draft) };
+  }).filter(item => item.plan || item.error);
 }
 
 function updateCardSheet() {
-  const { plans } = readCardSheet();
-  document.getElementById("cardSheetSubmit").textContent = plans.length ? `${plans.length} kartı kaydet` : "Kaydet";
+  document.querySelectorAll("[data-sheet-card]").forEach(row => {
+    const card = cards.find(item => item.id === row.dataset.sheetCard);
+    const key = `${card.id}:${sheetOffset}`;
+    const period = row.querySelector("[data-sheet-period]").value.trim();
+    const closedInput = row.querySelector("[data-sheet-closed]");
+    const saved = closedInput ? String(Math.round(sheetEntry(card, 0).state.closedAmount * 100) / 100).replace(".", ",") : "";
+    const draft = {
+      ...(period ? { period } : {}),
+      // The final amount is saved with the period, or when it was corrected.
+      ...(closedInput && (period || closedInput.value !== saved) ? { closed: closedInput.value } : {})
+    };
+    if (Object.keys(draft).length) sheetDrafts[key] = draft;
+    else delete sheetDrafts[key];
+    const { hint, error } = planSheetDraft(card, sheetOffset, draft);
+    const line = row.querySelector("[data-sheet-hint]");
+    line.textContent = error || hint;
+    line.classList.toggle("due", Boolean(error));
+  });
+  const results = sheetResults();
+  const count = results.filter(item => item.plan).length;
+  document.getElementById("cardSheetSubmit").textContent = count ? `${count} tutarı kaydet` : "Kaydet";
+  document.querySelectorAll("[data-sheet-offset]").forEach(button =>
+    button.classList.toggle("edited", results.some(item => item.offset === Number(button.dataset.sheetOffset))));
 }
 
 async function saveCardSheet(event) {
   event.preventDefault();
-  const { plans, failed } = readCardSheet();
-  if (failed || !plans.length) {
-    showToast(failed || "Değişen kartın yanına yeni tutarı yaz.");
+  const results = sheetResults();
+  const failed = results.find(item => item.error);
+  if (failed || !results.length) {
+    if (failed && failed.offset !== sheetOffset) {
+      sheetOffset = failed.offset;
+      renderCardSheet();
+    }
+    showToast(failed ? `${failed.card.name}: ${failed.error}` : "Değişen kartın yanına yeni tutarı yaz.");
     return;
   }
   const button = document.getElementById("cardSheetSubmit");
   button.disabled = true;
   await commitCardChanges(cardPlanChanges({
-    changes: plans.flatMap(({ plan }) => plan.changes), payments: plans.flatMap(({ plan }) => plan.payments)
-  }), plans.length > 1 ? `${plans.length} kart güncellendi.` : `${plans[0].card.name} güncellendi.`, () => document.getElementById("cardSheet").close());
+    changes: results.flatMap(({ plan }) => plan.changes), payments: results.flatMap(({ plan }) => plan.payments)
+  }), results.length > 1 ? `${results.length} tutar güncellendi.` : `${results[0].card.name} güncellendi.`, () => document.getElementById("cardSheet").close());
   button.disabled = false;
 }
 
@@ -357,6 +415,18 @@ function renderCardSuggestions() {
     `<option value="${escapeHtml(record.id)}">${escapeHtml(`${record.description || "Gider"} · ${currency.format(Number(record.amount))} · ${formatDay(recordDueDate(record))}`)}</option>`).join("")}`, "");
 }
 
+// Later statements with a way to change each, and to add one.
+function renderFutureStatements(card) {
+  const openMonth = cardDueMonth(card, localDate());
+  const months = [...new Set(cardPayments(card, transactions).map(item => item.month))].filter(month => month > openMonth).sort();
+  const id = escapeHtml(card.id);
+  const button = (offset, text, style) => canEditWorkspace() && offset < SHEET_PERIODS
+    ? `<button class="${style}" type="button" data-update-cards data-card="${id}" data-offset="${offset}">${text}</button>` : "";
+  const rows = months.slice(0, 12).map(month => `<div><dt>${escapeHtml(longMonthLabel(month))}</dt><dd>${escapeHtml(installmentCurrency.format(futureStatement(card, transactions, month).amount))} ${button(monthsBetween(openMonth, month), "Değiştir", "text-button")}</dd></div>`);
+  const next = Array.from({ length: SHEET_PERIODS - 1 }, (_, index) => index + 1).find(offset => !months.includes(monthOffset(openMonth, offset)));
+  return `${rows.length ? `<details class="month-details card-statements"><summary>Sonraki ekstreler (${months.length})</summary><dl class="card-dates">${rows.join("")}</dl></details>` : ""}${next ? button(next, "Gelecek dönem tutarı ekle", "table-action future-button") : ""}`;
+}
+
 // The line of updates in the open period, with its table.
 function renderCardHistory(state) {
   if (!state.updates.length) return "";
@@ -378,7 +448,7 @@ function renderCardPanel() {
   panel.hidden = cards.length === 0 && !hasSuggestions;
   if (panel.hidden) return;
   document.getElementById("cardPanelAll").hidden = !canEditWorkspace() || cards.length === 0;
-  document.getElementById("cardPanelAll").textContent = cards.length > 1 ? "Kartları güncelle" : "Güncelle";
+  document.getElementById("cardPanelAll").textContent = "Tutarları güncelle";
   document.getElementById("cardPanelHint").hidden = !hasSuggestions;
   const due = cardUpdatesDue(cards, transactions, today);
   const rows = cards.map(card => ({ card, state: cardBalanceState(card, transactions, today) }));
@@ -423,7 +493,15 @@ function bindCardUpdateEvents() {
     updateCardPreview();
   }));
   document.addEventListener("click", event => {
-    if (event.target.closest("[data-update-cards]")) openCardSheet();
+    const sheet = event.target.closest("[data-update-cards]");
+    if (sheet) openCardSheet(Number(sheet.dataset.offset) || 0, sheet.dataset.card);
+    const period = event.target.closest("[data-sheet-offset]");
+    if (period) {
+      sheetOffset = Number(period.dataset.sheetOffset);
+      const { scrollLeft } = document.getElementById("cardSheetPeriods");
+      renderCardSheet();
+      document.getElementById("cardSheetPeriods").scrollLeft = scrollLeft;
+    }
     const convert = event.target.closest("[data-convert-record]");
     if (convert) convertCardRecord(convert.dataset.convertCard, convert.dataset.convertRecord);
     const source = event.target.closest("[data-card-from]");

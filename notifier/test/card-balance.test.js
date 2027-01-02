@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { cardBalanceState, cardUpdatesDue, convertToStatement, findCardRecords, findReplaceable, planCardBalance, spreadCardSpending } = require("../card-balance");
+const { cardBalanceState, cardUpdatesDue, convertToStatement, findCardRecords, findReplaceable, futureStatement, planCardBalance, planFutureStatement, spreadCardSpending } = require("../card-balance");
 
 // Closed on the 12th, paid on the 22nd.
 const card = { id: "k", name: "Bonus", statementDay: 12, dueDay: 22 };
@@ -168,4 +168,35 @@ test("a record updated by hand becomes the statement of its card", () => {
   const plan = planCardBalance(wings, records, "2027-01-04", { period: 84500 });
   assert.equal(plan.changes.length, 1);
   assert.equal(plan.changes[0].data.amount, 84500);
+});
+
+test("later statements can be set and changed one by one", () => {
+  const apply = (records, today, name, amount) => {
+    const { changes } = planFutureStatement(card, records, today, name, amount);
+    const result = records.map(item => ({ ...item }));
+    changes.forEach(({ record, data }) => {
+      const found = record && result.find(item => item.id === record.id);
+      if (!found) result.push({ id: `f${nextId += 1}`, ...data });
+      else if (data) Object.assign(found, data);
+      else result.splice(result.indexOf(found), 1);
+    });
+    return result;
+  };
+  const installment = { id: "t", type: "expense", date: "2027-03-14", budgetMonth: "2027-04", description: "Telefon", amount: 6000, cardId: "k", installments: 6 };
+  let records = save([installment], "2027-03-15", { period: 3000 });
+  records = apply(records, "2027-03-15", "2027-05", 4000);
+  assert.equal(month(records, "2027-05").amount, 3000);
+  assert.equal(futureStatement(card, records, "2027-05").amount, 4000);
+  assert.deepEqual(planFutureStatement(card, records, "2027-03-15", "2027-05", 500), { error: "short", amount: 1000 });
+  records = apply(records, "2027-03-16", "2027-05", 4500);
+  assert.equal(records.filter(item => item.budgetMonth === "2027-05").length, 1);
+  // Updating the open period leaves the later ones alone.
+  records = save(records, "2027-03-17", { period: 3200 });
+  assert.equal(month(records, "2027-05").amount, 3500);
+  // Its turn comes: what was expected is replaced by what the bank shows.
+  records = save(records, "2027-04-20", { period: 5000 });
+  assert.equal(month(records, "2027-05").amount, 4000);
+  assert.equal(month(records, "2027-05").startAmount, 3500);
+  assert.equal(month(apply(records, "2027-04-20", "2027-06", 2000), "2027-06").amount, 1000);
+  assert.equal(month(apply(apply(records, "2027-04-20", "2027-06", 2000), "2027-04-20", "2027-06", 1000), "2027-06"), undefined);
 });

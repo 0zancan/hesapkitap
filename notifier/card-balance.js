@@ -100,6 +100,35 @@ function convertToStatement(card, record, transactions, today) {
   };
 }
 
+function newStatement(card, month, today) {
+  return {
+    type: "expense", date: today, budgetMonth: month, description: `${card.name} ekstresi`, categoryId: "kredi-karti",
+    cardId: card.id, cardBalance: "statement", realized: false, installmentInputMode: "total", installments: 1, payDay: card.dueDay
+  };
+}
+
+// What is known about a statement that has not begun: { record, others, amount }, where "others" are
+// installments recorded one by one and "amount" is everything due with it.
+function futureStatement(card, transactions, month) {
+  const payments = cardPayments(card, transactions).filter(item => item.month === month);
+  const record = findCardStatement(card, transactions, month);
+  const sum = items => items.reduce((total, item) => total + item.amount, 0);
+  return { record, others: sum(payments.filter(item => item.record !== record)), amount: sum(payments) };
+}
+
+// Sets the whole amount of a later statement; 0 takes it away. Same result as planCardBalance.
+function planFutureStatement(card, transactions, today, month, amount) {
+  const { record, others } = futureStatement(card, transactions, month);
+  if (record && isTransactionRealizedForMonth(record, month)) return { error: "paid" };
+  const own = Math.round((amount - others) * 100) / 100;
+  if (own < 0) return { error: "short", amount: others };
+  const changes = own > 0
+    ? [record ? { record, data: { amount: own, updatedOn: today } }
+      : { record: null, data: { ...newStatement(card, month, today), amount: own, updatedOn: today, balanceUpdates: [] } }]
+    : record ? [{ record, data: null }] : [];
+  return { changes, payments: [] };
+}
+
 // Turns what was typed into record changes. input: { period } for what the bank shows for the open
 // period, or { total } for the whole debt, with { closed, status, part, paid, future,
 // futureMonths, replacedIds }. "closed" is the whole last statement and "status" says whether it is
@@ -127,10 +156,7 @@ function planCardBalance(card, transactions, today, input) {
   const open = round(isPeriod ? input.period - state.openOthers : input.total - closedLeft - state.openOthers - future);
   if (open < 0) return { error: "short", amount: round((isPeriod ? input.period : input.total) - open) };
 
-  const base = month => ({
-    type: "expense", date: today, budgetMonth: month, description: `${card.name} ekstresi`, categoryId: "kredi-karti",
-    cardId: card.id, cardBalance: "statement", realized: false, installmentInputMode: "total", installments: 1, payDay: card.dueDay
-  });
+  const base = month => newStatement(card, month, today);
   const changes = replaced.map(record => ({ record, data: null }));
   const payments = [];
   // A bank shows the unpaid rest of a statement in the total, but not in the spending of the period.
@@ -229,5 +255,5 @@ function cardUpdatesDue(cards, transactions, today, staleDays = 4) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { statementCloseDate, cardBalanceState, findReplaceable, findCardRecords, recordDueDate, convertToStatement, planCardBalance, spreadCardSpending, cardUpdatesDue };
+  module.exports = { statementCloseDate, cardBalanceState, findReplaceable, findCardRecords, recordDueDate, convertToStatement, futureStatement, planFutureStatement, planCardBalance, spreadCardSpending, cardUpdatesDue };
 }

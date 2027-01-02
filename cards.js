@@ -22,7 +22,7 @@ function renderCards() {
   bestText.hidden = !best;
   if (best) bestText.textContent = `Bugün ${best.card.name} ile alışveriş yaparsan ${formatDay(best.dueDate)} günü ödersin; ${best.days} gün vaden olur.`;
   renderCardSuggestions();
-  document.getElementById("cardSheetButton").hidden = cards.length < 2 || !canEditWorkspace();
+  document.getElementById("cardSheetButton").hidden = !cards.length || !canEditWorkspace();
   document.getElementById("cardList").innerHTML = cards.map((card, index) => {
     const summary = summarizeCard(card, transactions, today);
     const percent = card.limit > 0 ? summary.used / card.limit * 100 : 0;
@@ -30,10 +30,6 @@ function renderCards() {
     const state = cardBalanceState(card, transactions, today);
     const isLate = summary.dueDate && summary.dueDate < today;
     const id = escapeHtml(card.id);
-    const openMonth = cardDueMonth(card, today);
-    const statements = new Map();
-    cardPayments(card, transactions).filter(item => item.month > openMonth)
-      .forEach(item => statements.set(item.month, (statements.get(item.month) || 0) + item.amount));
     return `<div class="category-row card-row">
       <div class="bank-card look-${index % 5 + 1}">
         <div class="bank-card-top"><strong>${escapeHtml(card.name)}</strong><i class="bank-card-chip" aria-hidden="true"></i></div>
@@ -49,8 +45,7 @@ function renderCards() {
         ${state.isTracked ? `<div><dt>Borç bilgisi</dt><dd>${escapeHtml(cardUpdateAge(state.lastUpdate))}</dd></div>` : ""}
       </dl>
       ${renderCardHistory(state)}
-      ${statements.size ? `<details class="month-details card-statements"><summary>Sonraki ekstreler (${statements.size})</summary><dl class="card-dates">${[...statements].slice(0, 12).map(([month, amount]) =>
-        `<div><dt>${escapeHtml(longMonthLabel(month))}</dt><dd>${escapeHtml(format(amount))}</dd></div>`).join("")}</dl></details>` : ""}
+      ${renderFutureStatements(card)}
       ${canEditWorkspace() ? `<div class="row-actions card-actions">
         <button class="primary-button card-update-button" type="button" data-update-card="${id}">Dönem içini güncelle</button>
         ${summary.dueAmount > 0 ? `<button class="table-action" type="button" data-card-action="pay" data-id="${id}">Ekstreyi ödedim</button>` : ""}

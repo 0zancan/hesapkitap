@@ -12,9 +12,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <script src="theme.js?v=45"></script>
-    <script src="privacy.js?v=45"></script>
-    <link rel="stylesheet" href="styles.css?v=45" />
+    <script src="theme.js?v=46"></script>
+    <script src="privacy.js?v=46"></script>
+    <link rel="stylesheet" href="styles.css?v=46" />
   </head>
   <body>
     <svg class="icon-sprite" aria-hidden="true">
@@ -591,7 +591,7 @@
           </div>
         </section>
         <section class="panel savings-section">
-          <button id="cardSheetButton" class="primary-button" type="button" data-update-cards hidden>Kartları güncelle</button>
+          <button id="cardSheetButton" class="primary-button" type="button" data-update-cards hidden>Tutarları güncelle</button>
           <p id="bestCard" class="sharing-message best-card" hidden></p>
           <div id="cardSuggestions" class="card-replace" hidden>
             <strong>Bu kayıtlar kart borcu mu?</strong>
@@ -1225,7 +1225,7 @@
           <h2>Borç ve kart</h2>
           <details><summary>Kredimi nasıl girerim?</summary><p>Taksitli gider olarak ya da bitiş ayı olan düzenli gider olarak gir. İkisi de Borçlar sayfasında görünür. <a href="#debts">Borçlar</a></p></details>
           <details><summary>Krediyi erken kapattım</summary><p>Borçlar'da o borcun yanındaki "Kalanı kapattım"a dokun; kalan taksitlerin hepsi ödendi olur. <a href="#debts">Borçlar</a></p></details>
-          <details><summary>Kredi kartı nasıl çalışıyor?</summary><p>Kartının kesim ve son ödeme gününü bir kez gir. Sonra bankanın uygulamasında gördüğün dönem içi tutarı yaz ve arttıkça güncelle; her yazışın öncekinin yerine geçer; ekstre kesilince kesin tutarını girersin, ödeme günü kendiliğinden hatırlatılır. İstersen harcamaları tek tek de ekleyebilirsin. <a href="#cards">Kartlar</a></p></details>
+          <details><summary>Kredi kartı nasıl çalışıyor?</summary><p>Kartının kesim ve son ödeme gününü bir kez gir. Sonra bankanın uygulamasında gördüğün dönem içi tutarı yaz ve arttıkça güncelle; her yazışın öncekinin yerine geçer; üstten dönem seçip gelecek ekstreleri de yazabilirsin; ekstre kesilince kesin tutarını girersin, ödeme günü kendiliğinden hatırlatılır. İstersen harcamaları tek tek de ekleyebilirsin. <a href="#cards">Kartlar</a></p></details>
         </section>
         <section class="panel form-page-panel savings-section help-section">
           <h2>Plan ve birikim</h2>
@@ -1333,8 +1333,9 @@
     </dialog>
     <dialog id="cardSheet" class="quick-add" aria-labelledby="cardSheetTitle">
       <form id="cardSheetForm" class="entry-form" novalidate>
-        <div class="section-heading"><h2 id="cardSheetTitle">Dönem içi toplamlar</h2><button id="cardSheetClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
-        <p class="monthly-cash-note">Bankada gördüğün dönem içi tutarı yaz; eskisinin yerine geçer. Değişmeyen kartı boş bırak.</p>
+        <div class="section-heading"><h2 id="cardSheetTitle">Kart tutarları</h2><button id="cardSheetClose" class="table-action" type="button" aria-label="Kapat">✕</button></div>
+        <div id="cardSheetPeriods" class="sheet-periods" role="group" aria-label="Ekstre dönemi"></div>
+        <p id="cardSheetNote" class="monthly-cash-note"></p>
         <div id="cardSheetList" class="card-sheet"></div>
         <button id="cardSheetSubmit" class="primary-button" type="submit">Kaydet</button>
       </form>
@@ -1402,30 +1403,30 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
     <script src="firebase-config.js?v=1"></script>
-    <script src="notifier/finance.js?v=45"></script>
-    <script src="notifier/portfolio.js?v=45"></script>
-    <script src="notifier/card-balance.js?v=45"></script>
-    <script src="notifier/insights.js?v=45"></script>
-    <script src="notifier/advisor.js?v=45"></script>
-    <script src="savings-view.js?v=45"></script>
-    <script src="charts.js?v=45"></script>
-    <script src="debts.js?v=45"></script>
-    <script src="backup.js?v=45"></script>
-    <script src="alarms.js?v=45"></script>
-    <script src="reports.js?v=45"></script>
-    <script src="cards.js?v=45"></script>
-    <script src="card-updates.js?v=45"></script>
-    <script src="quick-text.js?v=45"></script>
-    <script src="quick-add.js?v=45"></script>
-    <script src="payments.js?v=45"></script>
-    <script src="planning.js?v=45"></script>
-    <script src="overview.js?v=45"></script>
-    <script src="records.js?v=45"></script>
-    <script src="recurring.js?v=45"></script>
-    <script src="tools.js?v=45"></script>
-    <script src="refresh.js?v=45"></script>
-    <script src="savings.js?v=45"></script>
-    <script src="smart-insights.js?v=45"></script>
-    <script src="app.js?v=45"></script>
+    <script src="notifier/finance.js?v=46"></script>
+    <script src="notifier/portfolio.js?v=46"></script>
+    <script src="notifier/card-balance.js?v=46"></script>
+    <script src="notifier/insights.js?v=46"></script>
+    <script src="notifier/advisor.js?v=46"></script>
+    <script src="savings-view.js?v=46"></script>
+    <script src="charts.js?v=46"></script>
+    <script src="debts.js?v=46"></script>
+    <script src="backup.js?v=46"></script>
+    <script src="alarms.js?v=46"></script>
+    <script src="reports.js?v=46"></script>
+    <script src="cards.js?v=46"></script>
+    <script src="card-updates.js?v=46"></script>
+    <script src="quick-text.js?v=46"></script>
+    <script src="quick-add.js?v=46"></script>
+    <script src="payments.js?v=46"></script>
+    <script src="planning.js?v=46"></script>
+    <script src="overview.js?v=46"></script>
+    <script src="records.js?v=46"></script>
+    <script src="recurring.js?v=46"></script>
+    <script src="tools.js?v=46"></script>
+    <script src="refresh.js?v=46"></script>
+    <script src="savings.js?v=46"></script>
+    <script src="smart-insights.js?v=46"></script>
+    <script src="app.js?v=46"></script>
   </body>
 </html>
